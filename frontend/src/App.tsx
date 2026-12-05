@@ -1,57 +1,131 @@
-import React, { useState, useEffect } from 'react';
-import { Sidebar } from './components/Sidebar';
-import { TopNav } from './components/TopNav';
-import { HeroInput } from './components/HeroInput';
-import { NotesViewer } from './components/NotesViewer';
-import { ChatBox } from './components/ChatBox';
-import { AuthModal } from './components/AuthModal';
-import { KeySettingsModal } from './components/KeySettingsModal';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Loader2, X } from 'lucide-react';
 import {
-  fetchChats,
-  fetchChatById,
-  requestGenerateNotes,
-  requestGenerateFromFile,
-  sendChatMessage,
+  cancelJob,
+  createBookmarkApi,
+  createFolderApi,
+  deleteBookmarkApi,
   deleteChatSession,
+  deleteFolderApi,
+  discoverPlaylist,
+  downloadLecturePdf,
+  fetchBookmarks,
+  fetchChatById,
+  fetchChats,
   fetchCurrentUser,
-  removeToken,
+  fetchFolders,
+  fetchPracticeHistory,
+  fetchQuota,
+  fetchUserJobs,
   getToken,
+  removeToken,
+  renameFolderApi,
+  savePersonalNoteApi,
+  savePracticeAttemptApi,
+  sendChatMessage,
+  startPlaylistQueue,
+  startUploadJob,
+  startYouTubeJob,
+  subscribeToJobProgress,
+  updateChatSession,
+  updateUserPreferences,
 } from './api';
-import { ChatSummary, ChatDetail, ChatMessage, User } from './types';
-import { getChatTitle } from './utils/chatTitle';
+import { AuthModal } from './components/AuthModal';
+import { ChapterNavigation } from './components/ChapterNavigation';
+import { GenerationProgress } from './components/GenerationProgress';
+import { HeroInput } from './components/HeroInput';
+import { LibraryView } from './components/LibraryView';
+import { CenterTab, NotesViewer } from './components/NotesViewer';
+import { Sidebar, SidebarNavKey } from './components/Sidebar';
+import { StudyCompanion } from './components/StudyCompanion';
+import { ThemeSettings } from './components/ThemeSettings';
+import { TopNav } from './components/TopNav';
 import {
-  Loader2,
-  AlertCircle,
-  X,
-  MessageSquare,
-} from 'lucide-react';
+  Bookmark,
+  ChatDetail,
+  ChatMessage,
+  ChatSummary,
+  Folder,
+  GenerationJob,
+  LanguageMode,
+  NotesFontMode,
+  PracticeAttempt,
+  StudyStyleMode,
+  ThemeMode,
+  User,
+  UserQuota,
+} from './types';
+import { getChatTitle } from './utils/chatTitle';
 
 export const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [quota, setQuota] = useState<UserQuota | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const saved = localStorage.getItem('notesgen_theme');
+    return saved === 'dark' ? 'dark' : 'light';
+  });
+  const [notesFont, setNotesFont] = useState<NotesFontMode>(() => {
+    const saved = localStorage.getItem('notesgen_font');
+    return saved === 'handwritten' ? 'handwritten' : 'standard';
+  });
 
   const [chats, setChats] = useState<ChatSummary[]>([]);
-  const [activeChatId, setActiveChatId] = useState<string | null>(null);
-  const [activeChat, setActiveChat] = useState<ChatDetail | null>(null);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [practiceHistory, setPracticeHistory] = useState<PracticeAttempt[]>([]);
 
-  const [isLoadingChats, setIsLoadingChats] = useState(false);
+  const [activeNav, setActiveNav] = useState<SidebarNavKey>('home');
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [activeChat, setActiveChat] = useState<ChatDetail | null>(null);
+  const [centerTab, setCenterTab] = useState<CenterTab>('understand');
+  const [activeChapterId, setActiveChapterId] = useState<string>('');
+  const [seekSeconds, setSeekSeconds] = useState<number | null>(null);
+  const [seekTrigger, setSeekTrigger] = useState(0);
+
+  const [activeJob, setActiveJob] = useState<GenerationJob | null>(null);
+  const [deferredPlaylistQueue, setDeferredPlaylistQueue] = useState<{
+    urls: string[];
+    language: LanguageMode;
+    style: StudyStyleMode;
+    subject_hint?: string;
+    folder_id?: string;
+  } | null>(null);
+  const unsubJobRef = useRef<(() => void) | null>(null);
+
+  const [isSubmittingJob, setIsSubmittingJob] = useState(false);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
   const [isSendingChat, setIsSendingChat] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // View mode when a chat is open: 'split' | 'notes' | 'chat'
-  const [viewMode, setViewMode] = useState<'split' | 'notes' | 'chat'>('split');
-  // Sidebar state: open by default on desktop, collapsible for full screen
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const [showLeftPanel, setShowLeftPanel] = useState(true);
+  const [showRightPanel, setShowRightPanel] = useState(true);
+  const [focusMode, setFocusMode] = useState(false);
 
-  // Check auth and load user profile on startup
   useEffect(() => {
-    initAuthAndChats();
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('notesgen_theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('notesgen_font', notesFont);
+  }, [notesFont]);
+
+  useEffect(() => {
+    initSession();
+    return () => {
+      unsubJobRef.current?.();
+    };
   }, []);
 
-  const initAuthAndChats = async () => {
+  const initSession = async () => {
     const token = getToken();
     if (!token) {
       setIsAuthModalOpen(true);
@@ -60,7 +134,19 @@ export const App: React.FC = () => {
     try {
       const user = await fetchCurrentUser();
       setCurrentUser(user);
-      loadChatList();
+      if (user.theme_preference) setTheme(user.theme_preference);
+      if (user.notes_font_preference) setNotesFont(user.notes_font_preference);
+      if (user.quota) setQuota(user.quota);
+      await refreshWorkspaceData();
+
+      // Resume any active background job if the user refreshed or navigated away
+      const jobs = await fetchUserJobs();
+      const running = jobs.find(
+        (j) => j.status !== 'COMPLETED' && j.status !== 'FAILED' && j.status !== 'CANCELLED'
+      );
+      if (running) {
+        attachJobStream(running);
+      }
     } catch {
       removeToken();
       setCurrentUser(null);
@@ -68,386 +154,593 @@ export const App: React.FC = () => {
     }
   };
 
-  const loadChatList = async () => {
-    try {
-      setIsLoadingChats(true);
-      const list = await fetchChats();
-      setChats(list);
-    } catch (err: any) {
-      console.error('Failed to fetch chats:', err);
-    } finally {
-      setIsLoadingChats(false);
-    }
+  const refreshWorkspaceData = async () => {
+    const [chatList, folderList, bookmarkList, practiceList, q] = await Promise.all([
+      fetchChats(),
+      fetchFolders(),
+      fetchBookmarks(),
+      fetchPracticeHistory(),
+      fetchQuota().catch(() => null),
+    ]);
+    setChats(chatList);
+    setFolders(folderList);
+    setBookmarks(bookmarkList);
+    setPracticeHistory(practiceList);
+    if (q) setQuota(q);
   };
 
-  const handleAuthSuccess = (user: User) => {
+  const attachJobStream = (job: GenerationJob) => {
+    unsubJobRef.current?.();
+    setActiveJob(job);
+    setActiveChat(null);
+
+    unsubJobRef.current = subscribeToJobProgress(
+      job.id,
+      async (updated) => {
+        setActiveJob(updated);
+        if (updated.status === 'COMPLETED' && updated.chat_id) {
+          await refreshWorkspaceData();
+          await handleSelectChat(updated.chat_id, 'understand');
+          setActiveJob(null);
+
+          // Automatically advance next deferred playlist item if queued
+          setDeferredPlaylistQueue((prev) => {
+            if (!prev || prev.urls.length === 0) return null;
+            const [nextUrl, ...rest] = prev.urls;
+            startYouTubeJob({
+              url: nextUrl,
+              language: prev.language,
+              style: prev.style,
+              subject_hint: prev.subject_hint,
+              folder_id: prev.folder_id,
+            })
+              .then((nextJob) => attachJobStream(nextJob))
+              .catch((err) => setErrorMessage(err.message));
+            return rest.length > 0 ? { ...prev, urls: rest } : null;
+          });
+        }
+      },
+      (err) => {
+        setErrorMessage(err.message);
+      }
+    );
+  };
+
+  const handleAuthSuccess = async (user: User) => {
     setCurrentUser(user);
-    loadChatList();
-    if (!user.has_groq_key) {
-      setIsKeyModalOpen(true);
-    }
+    if (user.theme_preference) setTheme(user.theme_preference);
+    if (user.notes_font_preference) setNotesFont(user.notes_font_preference);
+    await refreshWorkspaceData();
   };
 
   const handleLogout = () => {
+    unsubJobRef.current?.();
     removeToken();
     setCurrentUser(null);
     setChats([]);
-    setActiveChatId(null);
+    setFolders([]);
+    setBookmarks([]);
     setActiveChat(null);
+    setActiveJob(null);
     setIsAuthModalOpen(true);
   };
 
-  const handleKeyUpdated = async () => {
+  const handleSelectChat = async (
+    chatId: string,
+    initialTab: CenterTab = 'understand'
+  ) => {
     try {
-      const user = await fetchCurrentUser();
-      setCurrentUser(user);
-    } catch (err) {
-      console.error('Failed to refresh user profile:', err);
-    }
-  };
-
-  // Select an existing chat session
-  const handleSelectChat = async (id: string) => {
-    try {
-      setActiveChatId(id);
       setIsLoadingDetail(true);
       setErrorMessage(null);
-      const detail = await fetchChatById(id);
+      const detail = await fetchChatById(chatId);
       setActiveChat(detail);
-      setViewMode('notes');
+      setCenterTab(initialTab);
+      const firstChapterId =
+        detail.last_chapter_id ||
+        detail.structured_notes?.chapters?.[0]?.id ||
+        '';
+      setActiveChapterId(firstChapterId);
+      setSeekSeconds(null);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to load note');
+      setErrorMessage(err.message || 'Failed to load lecture');
     } finally {
       setIsLoadingDetail(false);
     }
   };
 
-  // Start a new chat (return to Hero view)
-  const handleNewChat = () => {
-    setActiveChatId(null);
+  const handleNewNotes = () => {
     setActiveChat(null);
+    setActiveNav('home');
     setErrorMessage(null);
   };
 
-  // Delete chat session
-  const handleDeleteChat = async (id: string) => {
+  const handleStartYouTube = async (payload: Parameters<typeof startYouTubeJob>[0]) => {
+    if (!currentUser) {
+      setIsAuthModalOpen(true);
+      return;
+    }
     try {
-      await deleteChatSession(id);
-      setChats((prev) => prev.filter((c) => c.id !== id));
-      if (activeChatId === id) {
-        handleNewChat();
+      setIsSubmittingJob(true);
+      setErrorMessage(null);
+      const job = await startYouTubeJob(payload);
+      attachJobStream(job);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Could not start note generation');
+    } finally {
+      setIsSubmittingJob(false);
+    }
+  };
+
+  const handleStartPlaylistQueue = async (payload: {
+    urls: string[];
+    language: LanguageMode;
+    style: StudyStyleMode;
+    subject_hint?: string;
+    folder_id?: string;
+  }) => {
+    if (!currentUser) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    try {
+      setIsSubmittingJob(true);
+      setErrorMessage(null);
+      const res = await startPlaylistQueue(payload);
+      if (res.deferred_urls.length > 0) {
+        setDeferredPlaylistQueue({
+          urls: res.deferred_urls,
+          language: payload.language,
+          style: payload.style,
+          subject_hint: payload.subject_hint,
+          folder_id: payload.folder_id,
+        });
       }
+      if (res.skipped_due_to_quota.length > 0) {
+        setErrorMessage(
+          `Queued ${res.accepted_urls.length} lecture(s) within today's quota. ${res.skipped_due_to_quota.length} skipped due to daily limit.`
+        );
+      }
+      attachJobStream(res.started_job);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to delete note');
-    }
-  };
-
-  // Generate new notes from YouTube URL
-  const handleGenerateNotes = async (
-    url: string,
-    language: 'hinglish' | 'english',
-    style: 'detailed' | 'cheatsheet',
-    timelineMode: 'full' | 'custom' = 'full',
-    startTime?: string,
-    endTime?: string
-  ) => {
-    if (!currentUser) {
-      setIsAuthModalOpen(true);
-      return;
-    }
-    if (!currentUser.has_groq_key) {
-      setIsKeyModalOpen(true);
-      setErrorMessage('Please configure your free Groq API key in Settings to generate notes.');
-      return;
-    }
-
-    try {
-      setIsGenerating(true);
-      setErrorMessage(null);
-      const result = await requestGenerateNotes({
-        url,
-        language,
-        style,
-        timeline_mode: timelineMode,
-        start_time: startTime,
-        end_time: endTime,
-      });
-
-      // Update state with newly created chat
-      setChats((prev) => [
-        {
-          id: result.id,
-          user_id: result.user_id,
-          title: result.title,
-          video_url: result.video_url,
-          language: result.language,
-          note_style: result.note_style,
-          created_at: result.created_at,
-        },
-        ...prev.filter((c) => c.id !== result.id),
-      ]);
-      setActiveChatId(result.id);
-      setActiveChat(result);
-      setViewMode('notes');
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Error generating notes. Please check the URL or try again.');
+      setErrorMessage(err.message || 'Failed to queue playlist');
     } finally {
-      setIsGenerating(false);
+      setIsSubmittingJob(false);
     }
   };
 
-  // Generate new notes from direct Audio / Video file upload
-  const handleGenerateFromFile = async (
+  const handleStartUpload = async (
     file: File,
-    language: 'hinglish' | 'english',
-    style: 'detailed' | 'cheatsheet'
+    language: LanguageMode,
+    style: StudyStyleMode,
+    subjectHint?: string,
+    folderId?: string
   ) => {
     if (!currentUser) {
       setIsAuthModalOpen(true);
       return;
     }
-    if (!currentUser.has_groq_key) {
-      setIsKeyModalOpen(true);
-      setErrorMessage('Please configure your free Groq API key in Settings to generate notes.');
-      return;
-    }
-
     try {
-      setIsGenerating(true);
+      setIsSubmittingJob(true);
       setErrorMessage(null);
-      const result = await requestGenerateFromFile(file, language, style);
-
-      setChats((prev) => [
-        {
-          id: result.id,
-          user_id: result.user_id,
-          title: result.title,
-          video_url: result.video_url,
-          language: result.language,
-          note_style: result.note_style,
-          created_at: result.created_at,
-        },
-        ...prev.filter((c) => c.id !== result.id),
-      ]);
-      setActiveChatId(result.id);
-      setActiveChat(result);
-      setViewMode('notes');
+      const job = await startUploadJob(file, language, style, subjectHint, folderId);
+      attachJobStream(job);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Error generating notes from file.');
+      setErrorMessage(err.message || 'Failed to upload lecture file');
     } finally {
-      setIsGenerating(false);
+      setIsSubmittingJob(false);
     }
   };
 
-  // Send a chat message for the active video session
+  const handleSeekTimestamp = (seconds: number) => {
+    setSeekSeconds(seconds);
+    setSeekTrigger((n) => n + 1);
+    if (!showRightPanel && !focusMode) setShowRightPanel(true);
+  };
+
+  const handleSelectChapter = async (chapterId: string) => {
+    setActiveChapterId(chapterId);
+    if (activeChat) {
+      updateChatSession(activeChat.id, { last_chapter_id: chapterId }).catch(() => {});
+    }
+  };
+
+  const handleSelectConcept = (chapterId: string, conceptId: string) => {
+    handleSelectChapter(chapterId);
+    setCenterTab('understand');
+    setTimeout(() => {
+      document.getElementById(`concept-${conceptId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const handleToggleUnderstood = async (chapterId: string) => {
+    if (!activeChat) return;
+    const current = activeChat.progress?.understood_chapters || [];
+    const next = current.includes(chapterId)
+      ? current.filter((id) => id !== chapterId)
+      : [...current, chapterId];
+    const updated = await updateChatSession(activeChat.id, {
+      progress: { understood_chapters: next },
+    });
+    setActiveChat(updated);
+    setChats((prev) => prev.map((c) => (c.id === updated.id ? { ...c, progress: updated.progress } : c)));
+  };
+
   const handleSendChatMessage = async (question: string) => {
     if (!currentUser) {
       setIsAuthModalOpen(true);
       return;
     }
-    if (!currentUser.has_groq_key) {
-      setIsKeyModalOpen(true);
-      return;
-    }
     if (!activeChat) return;
 
-    // Optimistically add user message
-    const tempUserMsg: ChatMessage = {
+    const tempMsg: ChatMessage = {
       id: `temp-${Date.now()}`,
       chat_id: activeChat.id,
       role: 'user',
       content: question,
       created_at: new Date().toISOString(),
     };
-
-    setActiveChat((prev) => (prev ? { ...prev, messages: [...prev.messages, tempUserMsg] } : null));
+    setActiveChat((prev) => (prev ? { ...prev, messages: [...prev.messages, tempMsg] } : null));
 
     try {
       setIsSendingChat(true);
       const res = await sendChatMessage(activeChat.id, question);
-      // Replace with confirmed messages from backend
-      setActiveChat((prev) => {
-        if (!prev) return null;
-        const filtered = prev.messages.filter((m) => m.id !== tempUserMsg.id);
-        return {
-          ...prev,
-          messages: [...filtered, res.user_message, res.assistant_message],
-        };
-      });
+      setActiveChat((prev) =>
+        prev
+          ? {
+              ...prev,
+              messages: [...prev.messages.filter((m) => m.id !== tempMsg.id), res.user_message, res.assistant_message],
+            }
+          : null
+      );
+      fetchQuota().then(setQuota).catch(() => {});
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to send question');
       setActiveChat((prev) =>
-        prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== tempUserMsg.id) } : null
+        prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== tempMsg.id) } : null
       );
     } finally {
       setIsSendingChat(false);
     }
   };
 
+  const handleBookmarkConcept = async (payload: {
+    chapter_id: string;
+    concept_id?: string;
+    title: string;
+    timestamp_sec?: number;
+  }) => {
+    if (!activeChat) return;
+    const existing = (activeChat.bookmarks || []).find(
+      (b) => b.concept_id && b.concept_id === payload.concept_id
+    );
+    if (existing) {
+      await deleteBookmarkApi(existing.id);
+      setActiveChat((prev) =>
+        prev ? { ...prev, bookmarks: (prev.bookmarks || []).filter((b) => b.id !== existing.id) } : null
+      );
+    } else {
+      const created = await createBookmarkApi({ chat_id: activeChat.id, ...payload });
+      setActiveChat((prev) =>
+        prev ? { ...prev, bookmarks: [created, ...(prev.bookmarks || [])] } : null
+      );
+    }
+    fetchBookmarks().then(setBookmarks).catch(() => {});
+  };
+
+  const handleToggleTheme = async (nextTheme?: ThemeMode) => {
+    const target = nextTheme || (theme === 'light' ? 'dark' : 'light');
+    setTheme(target);
+    if (currentUser) {
+      updateUserPreferences({ theme_preference: target }).catch(() => {});
+    }
+  };
+
+  const handleChangeNotesFont = async (font: NotesFontMode) => {
+    setNotesFont(font);
+    if (currentUser) {
+      updateUserPreferences({ notes_font_preference: font }).catch(() => {});
+    }
+  };
+
+  const chapters = activeChat?.structured_notes?.chapters || [];
+  const activeChapter = chapters.find((c) => c.id === activeChapterId) || chapters[0];
+  const bookmarkedConceptIds = useMemo(
+    () =>
+      new Set(
+        (activeChat?.bookmarks || [])
+          .map((b) => b.concept_id)
+          .filter((id): id is string => Boolean(id))
+      ),
+    [activeChat?.bookmarks]
+  );
+
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#FBF9F5] text-[#1C1917] font-['Plus_Jakarta_Sans',sans-serif] antialiased">
-      {/* Auth & Key Management Modals */}
+    <div
+      data-theme={theme}
+      className="flex h-screen w-screen overflow-hidden bg-[var(--ng-bg)] text-[var(--ng-text)] antialiased"
+    >
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         onAuthSuccess={handleAuthSuccess}
       />
-      <KeySettingsModal
-        isOpen={isKeyModalOpen}
-        onClose={() => setIsKeyModalOpen(false)}
-        hasGroqKey={Boolean(currentUser?.has_groq_key)}
-        hasLangsmithKey={Boolean(currentUser?.has_langsmith_key)}
-        onKeyUpdated={handleKeyUpdated}
+      <ThemeSettings
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        theme={theme}
+        notesFont={notesFont}
+        quota={quota}
+        onChangeTheme={handleToggleTheme}
+        onChangeNotesFont={handleChangeNotesFont}
       />
 
       {/* Mobile Sidebar Backdrop */}
-      {sidebarOpen && (
+      {sidebarOpen && !focusMode && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Sidebar: Private chat history per user */}
-      <div
-        className={`fixed inset-y-0 left-0 z-50 transform md:relative md:translate-x-0 transition-all duration-300 ease-in-out shrink-0 ${
-          sidebarOpen ? 'w-64 translate-x-0' : 'w-0 -translate-x-full md:translate-x-0 overflow-hidden'
-        }`}
-      >
-        <Sidebar
-          chats={chats}
-          activeChatId={activeChatId}
-          onSelectChat={handleSelectChat}
-          onNewChat={handleNewChat}
-          onDeleteChat={handleDeleteChat}
-          onToggleSidebar={() => setSidebarOpen(false)}
-        />
-      </div>
+      {/* App Sidebar */}
+      {!focusMode && (
+        <div
+          className={`fixed inset-y-0 left-0 z-40 lg:relative transition-all duration-200 ${
+            sidebarOpen ? 'w-64 translate-x-0' : 'w-0 -translate-x-full lg:w-0 overflow-hidden'
+          }`}
+        >
+          <Sidebar
+            chats={chats}
+            folders={folders}
+            activeChatId={activeChat?.id || null}
+            activeNav={activeNav}
+            selectedFolderId={selectedFolderId}
+            searchQuery={searchQuery}
+            user={currentUser}
+            onSearchChange={setSearchQuery}
+            onNavigate={(nav) => {
+              setActiveChat(null);
+              setActiveNav(nav);
+              if (nav === 'home') setSelectedFolderId(null);
+            }}
+            onSelectFolder={setSelectedFolderId}
+            onCreateFolder={async (name) => {
+              const f = await createFolderApi(name);
+              setFolders((prev) => [...prev, f]);
+            }}
+            onSelectChat={(id) => handleSelectChat(id, 'understand')}
+            onNewNotes={handleNewNotes}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onToggleSidebar={() => setSidebarOpen(false)}
+          />
+        </div>
+      )}
 
-      {/* Main Content Workspace */}
-      <div className="flex-1 flex flex-col h-screen min-w-0 overflow-hidden bg-[#FBF9F5]">
-        {/* Top Navigation */}
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
         <TopNav
-          isSidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+          isSidebarOpen={sidebarOpen && !focusMode}
+          onToggleSidebar={() => {
+            if (focusMode) setFocusMode(false);
+            setSidebarOpen(!sidebarOpen);
+          }}
           activeChat={activeChat}
-          onNewChat={handleNewChat}
-          viewMode={viewMode}
-          onSetViewMode={setViewMode}
+          onNewNotes={handleNewNotes}
+          showLeftPanel={showLeftPanel}
+          showRightPanel={showRightPanel}
+          onToggleLeftPanel={() => {
+            setFocusMode(false);
+            setShowLeftPanel(!showLeftPanel);
+          }}
+          onToggleRightPanel={() => {
+            setFocusMode(false);
+            setShowRightPanel(!showRightPanel);
+          }}
+          focusMode={focusMode}
+          onToggleFocusMode={() => setFocusMode(!focusMode)}
+          theme={theme}
+          notesFont={notesFont}
+          onToggleTheme={() => handleToggleTheme()}
+          onExportPdf={async (opts) => {
+            if (!activeChat) return;
+            const safeTitle = getChatTitle(activeChat).replace(/[^a-zA-Z0-9_-]/g, '_');
+            await downloadLecturePdf(activeChat.id, `${safeTitle}_${opts.mode}.pdf`, {
+              theme: opts.theme,
+              style: opts.style,
+              mode: opts.mode,
+              chapterId: opts.chapterOnly ? activeChapterId : undefined,
+            });
+          }}
           user={currentUser}
           onOpenAuth={() => setIsAuthModalOpen(true)}
-          onOpenKeySettings={() => setIsKeyModalOpen(true)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
           onLogout={handleLogout}
         />
 
-        {/* Global Error Banner */}
         {errorMessage && (
-          <div className="mx-6 mt-3 p-3 bg-[#FEF2F2] border border-[#FCA5A5] text-red-700 rounded-xl text-xs md:text-sm flex items-center justify-between gap-3 shadow-xs shrink-0 animate-in fade-in duration-200">
+          <div className="mx-4 mt-3 px-4 py-2.5 rounded-xl border border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 text-xs flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <AlertCircle className="w-4 h-4 text-[#B83826] shrink-0" />
-              <span className="font-medium truncate">{errorMessage}</span>
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span className="truncate">{errorMessage}</span>
             </div>
-            <button
-              onClick={() => setErrorMessage(null)}
-              className="text-[#B83826] hover:text-[#A32E1E] p-1 cursor-pointer shrink-0"
-            >
+            <button onClick={() => setErrorMessage(null)} className="p-1 cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        {/* Main Body */}
-        <div className="flex-1 overflow-hidden relative">
-          {isGenerating ? (
-            /* Loading State while generating notes */
-            <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-4 animate-in fade-in duration-300">
-              <div className="w-12 h-12 rounded-2xl bg-[#F2EFE9] text-[#B83826] border border-[#E5DDD1] flex items-center justify-center shadow-xs">
-                <Loader2 className="w-6 h-6 animate-spin" />
-              </div>
-              <div className="space-y-1.5 max-w-md">
-                <h2 className="text-xl font-serif font-bold text-[#1C1917] tracking-tight">
-                  Generating study notes...
-                </h2>
-                <p className="text-xs md:text-sm text-[#78716C] leading-relaxed">
-                  Extracting instructor's exact analogies, covering concepts topic-wise, and compiling structured notes in flowing language.
-                </p>
-              </div>
-              <div className="text-[11px] font-semibold text-[#8C827A] bg-[#FAF8F5] border border-[#E5DDD1] px-3.5 py-1.5 rounded-full">
-                Powered by Groq High-Speed Inference
-              </div>
-            </div>
-          ) : isLoadingDetail ? (
-            /* Loading State when loading an existing chat */
+        <main className="flex-1 overflow-hidden">
+          {isLoadingDetail ? (
             <div className="h-full flex items-center justify-center">
-              <Loader2 className="w-6 h-6 animate-spin text-[#B83826]" />
+              <Loader2 className="w-6 h-6 animate-spin text-[var(--ng-accent)]" />
+            </div>
+          ) : activeJob && !activeChat ? (
+            <div className="h-full overflow-y-auto">
+              <GenerationProgress
+                job={activeJob}
+                onCancel={async () => {
+                  const cancelled = await cancelJob(activeJob.id);
+                  setActiveJob(cancelled);
+                }}
+                onBackHome={() => {
+                  unsubJobRef.current?.();
+                  setActiveJob(null);
+                  setActiveNav('home');
+                }}
+              />
             </div>
           ) : activeChat ? (
-            /* Active Notes & Chat View */
+            /* Three-Panel Learning Workspace (Responsive on Mobile, Tablet & Desktop) */
             <div className="h-full flex overflow-hidden relative">
-              {/* Notes Pane */}
-              <div
-                className={`h-full overflow-hidden transition-all duration-200 ${
-                  viewMode === 'split'
-                    ? 'w-full lg:w-[58%] block'
-                    : viewMode === 'notes'
-                    ? 'w-full block'
-                    : 'hidden'
-                }`}
-              >
+              {/* Left Panel: Chapter Navigation */}
+              {!focusMode && showLeftPanel && chapters.length > 0 && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+                    onClick={() => setShowLeftPanel(false)}
+                  />
+                  <div className="fixed inset-y-14 left-0 z-40 w-64 lg:static lg:z-auto shrink-0 h-[calc(100vh-3.5rem)] lg:h-full overflow-hidden shadow-xl lg:shadow-none">
+                    <ChapterNavigation
+                      chapters={chapters}
+                      activeChapterId={activeChapterId}
+                      understoodChapters={activeChat.progress?.understood_chapters || []}
+                      onSelectChapter={(cid) => {
+                        handleSelectChapter(cid);
+                        document.getElementById(`chapter-${cid}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                      onSelectConcept={handleSelectConcept}
+                      onToggleUnderstood={handleToggleUnderstood}
+                      onSeekTimestamp={handleSeekTimestamp}
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* Center Panel: Structured Learning Content */}
+              <div className="flex-1 min-w-0 h-full overflow-hidden">
                 <NotesViewer
                   chat={activeChat}
-                  onOpenChat={() => setViewMode('split')}
-                  isChatOpen={viewMode === 'split'}
+                  theme={theme}
+                  notesFont={notesFont}
+                  activeTab={centerTab}
+                  onChangeTab={setCenterTab}
+                  activeChapterId={activeChapterId}
+                  onSelectChapter={handleSelectChapter}
+                  onSeekTimestamp={handleSeekTimestamp}
+                  onBookmarkConcept={handleBookmarkConcept}
+                  onSubmitPracticeAttempt={async (payload) => {
+                    const attempt = await savePracticeAttemptApi(activeChat.id, payload);
+                    setActiveChat((prev) =>
+                      prev
+                        ? { ...prev, practice_attempts: [attempt, ...(prev.practice_attempts || [])] }
+                        : null
+                    );
+                    fetchPracticeHistory().then(setPracticeHistory).catch(() => {});
+                  }}
+                  onToggleUnderstood={handleToggleUnderstood}
+                  understoodChapters={activeChat.progress?.understood_chapters || []}
+                  bookmarkedConceptIds={bookmarkedConceptIds}
                 />
               </div>
 
-              {/* Chat Pane */}
-              <div
-                className={`h-full overflow-hidden transition-all duration-200 ${
-                  viewMode === 'split'
-                    ? 'w-full lg:w-[42%] block border-l border-[#E5DDD1]'
-                    : viewMode === 'chat'
-                    ? 'w-full block'
-                    : 'hidden'
-                }`}
-              >
-                <ChatBox
-                  chatId={activeChat.id}
-                  videoTitle={getChatTitle(activeChat)}
-                  messages={activeChat.messages}
-                  onSendMessage={handleSendChatMessage}
-                  isSending={isSendingChat}
-                  onCloseChat={() => setViewMode('notes')}
-                  onMaximizeChat={() => setViewMode(viewMode === 'chat' ? 'split' : 'chat')}
-                  isMaximized={viewMode === 'chat'}
-                />
-              </div>
-
-              {/* Floating Open Chat button when Notes are in Full Screen mode */}
-              {viewMode === 'notes' && (
-                <button
-                  onClick={() => setViewMode('split')}
-                  className="absolute bottom-6 right-6 px-4 py-2.5 bg-[#B83826] hover:bg-[#A32E1E] text-white rounded-full shadow-lg font-medium text-xs flex items-center gap-2 transition hover:scale-105 active:scale-95 cursor-pointer z-10"
-                  title="Open doubt assistant"
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  <span>Ask Doubt ({activeChat.messages.length})</span>
-                </button>
+              {/* Right Panel: Study Companion */}
+              {!focusMode && showRightPanel && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30 bg-black/40 md:hidden"
+                    onClick={() => setShowRightPanel(false)}
+                  />
+                  <div className="fixed inset-y-14 right-0 z-40 w-full max-w-sm md:static md:z-auto md:w-80 xl:w-96 shrink-0 h-[calc(100vh-3.5rem)] md:h-full overflow-hidden shadow-xl md:shadow-none">
+                    <StudyCompanion
+                      chat={activeChat}
+                      activeChapter={activeChapter}
+                      seekToSeconds={seekSeconds}
+                      seekTrigger={seekTrigger}
+                      onSendMessage={handleSendChatMessage}
+                      isSendingChat={isSendingChat}
+                      onSavePersonalNote={async (chapId, content) => {
+                        const saved = await savePersonalNoteApi(activeChat.id, chapId, content);
+                        setActiveChat((prev) => {
+                          if (!prev) return null;
+                          const others = (prev.personal_notes || []).filter((n) => n.chapter_id !== chapId);
+                          return { ...prev, personal_notes: [saved, ...others] };
+                        });
+                      }}
+                      onDeleteBookmark={async (bmId) => {
+                        await deleteBookmarkApi(bmId);
+                        setActiveChat((prev) =>
+                          prev ? { ...prev, bookmarks: (prev.bookmarks || []).filter((b) => b.id !== bmId) } : null
+                        );
+                        fetchBookmarks().then(setBookmarks).catch(() => {});
+                      }}
+                      onSeekTimestamp={handleSeekTimestamp}
+                    />
+                  </div>
+                </>
               )}
             </div>
+          ) : activeNav !== 'home' ? (
+            <div className="h-full overflow-y-auto">
+              <LibraryView
+                mode={activeNav}
+                chats={chats}
+                folders={folders}
+                bookmarks={bookmarks}
+                practiceHistory={practiceHistory}
+                selectedFolderId={selectedFolderId}
+                searchQuery={searchQuery}
+                onSelectChat={(id, tab) => handleSelectChat(id, tab || 'understand')}
+                onRenameChat={async (id, newTitle) => {
+                  const updated = await updateChatSession(id, { title: newTitle });
+                  setChats((prev) => prev.map((c) => (c.id === id ? { ...c, title: updated.title } : c)));
+                }}
+                onChangeChatFolder={async (id, folderId, subject) => {
+                  const updated = await updateChatSession(id, { folder_id: folderId, subject });
+                  setChats((prev) =>
+                    prev.map((c) => (c.id === id ? { ...c, folder_id: updated.folder_id, subject: updated.subject } : c))
+                  );
+                  fetchFolders().then(setFolders).catch(() => {});
+                }}
+                onDeleteChat={async (id) => {
+                  await deleteChatSession(id);
+                  setChats((prev) => prev.filter((c) => c.id !== id));
+                }}
+                onDeleteBookmark={async (id) => {
+                  await deleteBookmarkApi(id);
+                  setBookmarks((prev) => prev.filter((b) => b.id !== id));
+                }}
+                onRenameFolder={async (id, name) => {
+                  const updated = await renameFolderApi(id, name);
+                  setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, name: updated.name, subject: updated.subject } : f)));
+                }}
+                onDeleteFolder={async (id) => {
+                  await deleteFolderApi(id);
+                  setFolders((prev) => prev.filter((f) => f.id !== id));
+                  setSelectedFolderId(null);
+                }}
+                onClearFolderFilter={() => setSelectedFolderId(null)}
+              />
+            </div>
           ) : (
-            /* Home / Hero View */
             <div className="h-full overflow-y-auto">
               <HeroInput
-                onGenerate={handleGenerateNotes}
-                onGenerateFile={handleGenerateFromFile}
-                isLoading={isGenerating}
+                onStartYouTube={handleStartYouTube}
+                onDiscoverPlaylist={discoverPlaylist}
+                onStartPlaylistQueue={handleStartPlaylistQueue}
+                onStartUpload={handleStartUpload}
+                isSubmitting={isSubmittingJob}
                 recentChats={chats}
-                onSelectChat={handleSelectChat}
+                folders={folders}
+                onSelectChat={(id) => handleSelectChat(id, 'understand')}
+                onSelectFolderFilter={(fId) => {
+                  setSelectedFolderId(fId);
+                  setActiveNav('library');
+                }}
               />
             </div>
           )}
-        </div>
+        </main>
       </div>
     </div>
   );

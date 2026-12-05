@@ -1,5 +1,5 @@
 ---
-title: NotesGen AI (LectureCraft)
+title: NotesGen AI 2.0
 emoji: 📚
 colorFrom: amber
 colorTo: red
@@ -7,20 +7,20 @@ sdk: docker
 app_port: 8000
 pinned: true
 license: mit
-short_description: Turn video lectures into structured, analogy-preserving study notes with an AI doubt tutor
+short_description: Multimodal AI learning platform turning lectures into structured notes, revision sheets, interactive practice, and grounded doubt tutoring
 ---
 
 <div align="center">
 
-# 📚 NotesGen AI (LectureCraft)
-### *Paste a lecture. Get notes you will actually finish.*
+# 📚 NotesGen AI 2.0
+### *Don't just watch. Understand.*
 
-An intelligent, analogy-preserving study companion that transforms long educational YouTube lectures and video recordings into comprehensive, structured notes with chapter navigation, native Hinglish support, and an isolated AI doubt tutor.
+Turn lectures into structured notes, visual explanations, revision sheets, and interactive practice—without configuring API keys, extracting transcripts, or manually downloading videos.
 
-[![Live Deployment](https://img.shields.io/badge/Live%20App-Railway-000000?style=for-the-badge&logo=railway&logoColor=white)](https://notesgenai-production.up.railway.app)
+[![Deployed on Render](https://img.shields.io/badge/Deployed%20on-Render-46E3B7?style=for-the-badge&logo=render&logoColor=000000)](https://render.com)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React 19](https://img.shields.io/badge/React%2019-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev)
-[![LangChain](https://img.shields.io/badge/LangChain-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white)](https://langchain.com)
+[![Gemini](https://img.shields.io/badge/Google%20GenAI-Gemini%20Video-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev)
 [![Groq](https://img.shields.io/badge/Groq%20Cloud-F55036?style=for-the-badge&logo=groq&logoColor=white)](https://groq.com)
 [![LangSmith](https://img.shields.io/badge/LangSmith-Observability-blue?style=for-the-badge&logo=langchain)](https://smith.langchain.com)
 
@@ -28,182 +28,129 @@ An intelligent, analogy-preserving study companion that transforms long educatio
 
 ---
 
-## 💡 App Name Suggestions
+## ✨ What's New in NotesGen AI 2.0
 
-If you are rebranding or choosing the official name for this project, here are the top curated options:
-
-| Name | Vibe / Tagline | Why it works |
-|------|----------------|--------------|
-| **LectureCraft** *(Top Pick)* | *"Crafting lectures into notes you'll actually finish"* | Sounds professional, memorable, and directly describes the editorial craftsmanship of the generated notes. |
-| **NotesGen AI** *(Current)* | *"Turn videos into smart notes"* | Clean, direct, and already established across your GitHub and Railway deployment. |
-| **CruxNotes** | *"Never miss the teacher's analogy"* | Highlights the unique value proposition: extracting the core *crux* and real-world examples. |
-| **SamajhAI** *(Hinglish Focus)* | *"Pehle idea samjho, phir code"* | Exceptional for student communities in India and South Asia who learn tech/DSA in Hinglish. |
-| **MarginNote AI** | *"Your personal lecture tutor in the margin"* | Evokes the classic study feeling of annotations and side-by-side doubt clearing. |
-
----
-
-## 🎯 The Problem
-
-Students, engineers, and lifelong learners spend hundreds of hours watching technical lectures, university courses, and tutorials on YouTube (Data Structures & Algorithms, System Design, Machine Learning, GATE, UPSC). 
-
-However, modern online video learning suffers from four major pain points:
-
-1. **Manual Note-Taking Kills Flow:** Writing down every formula, diagram, and code snippet forces students to constantly pause and rewind. Most students abandon taking notes halfway through a 2-hour lecture.
-2. **Generic AI Summarizers Omit 80% of Nuance:** Standard AI tools generate lazy, high-level 5-bullet summaries. They miss edge cases, mathematical steps, and crucially **the teacher's intuitive analogies** (e.g., *"think of recursion like Russian nesting dolls"*) that actually make complex topics stick.
-3. **The "Hinglish" Language Gap:** The vast majority of top technical tutorials in India and South Asia are taught in natural, conversational Hinglish (Roman Hindi + English technical terms). Standard summarizers force robotic English translations that strip away the instructor's conversational clarity.
-4. **Unanswered Doubts & Closed Captions Blockades:** When students review their notes days later, they have specific doubts. Re-watching a 90-minute video to answer a 1-minute question is frustrating. Furthermore, if a YouTube video has captions disabled by the creator, typical AI tools crash completely.
+- **Zero-BYOK Centralized AI Credentials**: Server-managed Gemini, Groq, and optional LangSmith credentials—students simply sign in and paste a link.
+- **Direct YouTube Video Understanding (`google-genai`)**: Analyzes spoken explanations, whiteboard drawings, presentation slides, code on screen, formulas, diagrams, analogies, and solved examples directly from public YouTube URLs.
+- **Automatic Compliant Fallbacks**: Falls back to authorized YouTube captions (`youtube-transcript-api`) or user-uploaded audio/video files (FFmpeg + Groq Cloud Whisper) without unauthorized downloading or access-control circumvention.
+- **Playlist Discovery & Queuing**: Inspect public playlists (via YouTube Data API v3 or official public playlist feed), select lectures, and queue safely within quota.
+- **Structured Schema (`schemaVersion: 2`)**: Pydantic-validated chapters and concepts rendered with dedicated UI blocks (`definition`, `intuition`, `analogy`, `example`, `step_list`, `table`, `formula` via KaTeX, `code` with copy button, `diagram` via Mermaid, `dry_run`, `warning`, `key_takeaway`, `comparison`, `question`, `solution`). Legacy v1 Markdown notes remain supported.
+- **Subject-Aware Prompts & Honest Attribution**: Tailored templates for **DSA**, **Programming**, **Mathematics**, **Science & Engineering**, **System Design & AI**, and **General Theory**, separating `Instructor` observations from `AI Explanation` / `AI Example`.
+- **Three-Panel Learning Workspace**:
+  - **Left**: Collapsible chapter & concept outline, reading progress, and *Mark Understood*.
+  - **Center**: `Understand` | `Revise` (summaries, formulas, flip flashcards, checklist) | `Practice` (MCQ, True/False, Short Answer, Explain, Numerical, Coding) | `Source` (timestamped transcript & multimodal observations).
+  - **Right**: Embedded seekable YouTube player, topic-isolated RAG Doubt Tutor, personal chapter notes, bookmarks, and takeaways—plus full-screen Focus mode.
+- **Persistent Jobs, Multi-Layer Caching & Cost Controls**: SQLite-backed background jobs with SSE progress streaming, per-chapter checkpoints, public lecture caching, per-user/global rate limiting, circuit breakers, and `ALLOW_PAID_USAGE=false` safeguards.
+- **Theme, Typography & PDF Export**: Light (`#F8F7F2`) and Dark (`#111111`) themes, standard editorial (`Fraunces` + `Inter`) or handwritten (`Patrick Hand`) note typography, and zero-AI-call ReportLab PDF export.
 
 ---
 
-## 🚀 The Solution
+## 🔄 System Architecture
 
-**NotesGen AI** is an end-to-end lecture-to-notes system tailored specifically for deep academic learning:
-
-- **100% Concept Crux with Instructor's Exact Analogies:** Breaks down lectures into timestamped chapters (`00:00 Problem statement`, `01:00 Core intuition`), highlights key terms, extracts the exact real-world stories used by the instructor, and summarizes actionable *crux points to note down*.
-- **Native Bilingual Fluency:** Seamlessly generates structured notes in natural, flowing conversational Hinglish or clear academic English.
-- **Topic-Isolated AI Doubt Tutor (RAG):** An interactive assistant placed right beside the notes. Grounded strictly in the video transcript, it explains concepts in simple language without hallucinating.
-- **Zero Caption Lockout (Dual Ingestion):** Pulls captions directly in milliseconds; if captions are disabled, it automatically falls back to audio download or lets users upload local video/audio files (`.mp3`, `.mp4`, `.m4a`).
-- **Bring Your Own Key (BYOK) Architecture:** Users provide their free personal Groq API key. The host incurs **$0 in LLM inference costs**, while users enjoy blazing-fast sub-second generation.
-- **LangSmith Observability Layer:** Real-time token telemetry (TPM limit monitoring, prompt/completion token tracking, latency) and HTTP 429 rate-limit diagnostics.
-- **Editorial Paper Aesthetic:** A distraction-free UI styled with warm cream paper tones (`#FBF9F5`), Newsreader serif typography, chapter reading progress, and instant PDF/Markdown export.
-
----
-
-## 🏗️ Technical Architecture & Implementation
-
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        React 19 + TypeScript SPA                       │
-│  (Editorial Paper Theme, Newsreader Serif, Chapter Index, Doubt Chat) │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ HTTP / REST
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                          FastAPI Backend Core                          │
-│         (Auth, SQLite WAL, Rate-Limit Protection, BYOK Key Store)      │
-└────────┬──────────────────────────┬───────────────────────────┬────────┘
-         │                          │                           │
-         ▼                          ▼                           ▼
-┌──────────────────┐      ┌──────────────────┐        ┌──────────────────┐
-│ Ingestion Layer  │      │ LLM LCEL Chains  │        │   Isolated RAG   │
-│ • Captions API   │      │ • gpt-oss-120b   │        │ • TFIDF Index    │
-│ • Cloud Whisper  │      │ • gpt-oss-20b    │        │ • Strict Topic   │
-│ • File Upload    │      │ • Safe 8k TPM    │        │   Guardrails     │
-└──────────────────┘      └─────────┬────────┘        └──────────────────┘
-                                    │
-                                    ▼
-                          ┌──────────────────┐
-                          │ LangSmith Layer  │
-                          │ • Live Telemetry │
-                          │ • 429 Diagnostic │
-                          │ • Token Tracking │
-                          └──────────────────┘
+```text
+React 19 + TypeScript + Vite SPA (Light/Dark, KaTeX, Mermaid, YouTube IFrame)
+        │ REST + Bearer JWT + SSE (/api/jobs/{id}/stream)
+        ▼
+FastAPI Server (server.py)
+  ├── Security & Auth (core/auth.py): bcrypt + legacy PBKDF2 upgrade, HS256 JWT, rate limiter, CSP
+  ├── Persistence (core/db.py): SQLite WAL (users, folders, chats, messages, bookmarks, jobs, cache, usage)
+  ├── Job Manager (core/job_manager.py): Bounded worker pool, checkpoints, SSE, multi-layer cache (core/cache.py)
+  ├── Ingestion:
+  │     ├── Primary: Gemini Video Understanding (core/gemini_video.py via google-genai)
+  │     ├── Fallback 1: Authorized YouTube Captions (core/youtube_helper.py)
+  │     └── Fallback 2: User File Upload -> FFmpeg 64kbps MP3 -> Groq Whisper (core/audio_processor.py, core/transcriber.py)
+  ├── Structured Generation (core/notes_generator.py, core/schemas.py, core/prompts.py)
+  ├── Guardrails & Evals (core/guardrail.py, core/evaluator.py, core/rate_limiter.py)
+  ├── PDF Export (core/pdf_exporter.py via ReportLab)
+  └── Topic-Isolated RAG (rag/isolated_engine.py, rag/retrieval.py via TF-IDF < 1MB RAM)
 ```
 
-### 1. Multi-Stage Ingestion Pipeline
-- **Fast Caption Path:** Evaluates YouTube URLs using `youtube-transcript-api` with language prioritization (`en`, `hi`, `en-US`, `auto`). Fetches timestamped transcripts in `< 250ms`.
-- **Cloud Whisper Fallback:** If subtitles are disabled by the video owner, the backend extracts the audio stream using `yt-dlp` in ultra-compact 32k mono MP3 chunks and transcribes them via **Groq Cloud Whisper** (`whisper-large-v3-turbo`) in parallel.
-- **Offline File Upload:** Users can directly upload `.mp3`, `.wav`, `.m4a`, or `.mp4` recordings via `/api/generate-from-file`, bypassing YouTube bot-detection entirely.
+---
 
-### 2. Rate-Limit Protection & Model Pool Rotation
-Groq free-tier imposes a strict **8,000 Tokens-Per-Minute (TPM)** limit per model (`input_tokens + max_completion_tokens`).
-- **Chunk Sizing:** Transcripts are partitioned into `SAFE_CHUNK_SIZE = 12000` characters (~3,000 tokens) with `SAFE_MAX_TOKENS = 1400`, ensuring any single request caps at ~4,400 tokens — safely beneath the 8k threshold.
-- **Dynamic Pool Rotation:** If a model hits a temporary 429 rate limit, the engine automatically catches the exception, logs diagnostic telemetry, and rotates across independent model pools:
-  $$\text{openai/gpt-oss-120b} \longrightarrow \text{openai/gpt-oss-20b} \longrightarrow \text{qwen/qwen3.8-27b}$$
+## 🔐 Environment Variables
 
-### 3. Topic-Isolated RAG Engine
-- To prevent cloud Out-Of-Memory (OOM) crashes on 512 MB memory instances, heavyweight embeddings and vector databases (PyTorch/ChromaDB) are replaced with an ultra-lightweight **TF-IDF Retriever** (`< 1 MB RAM`).
-- Each lecture maintains an isolated JSON index on disk. When asking doubts, the LLM is injected with strict system guardrails enforcing refusal of off-topic queries and mandating the use of the instructor's metaphors.
+Copy `.env.example` to `.env` for local runs, or configure these in Render's **Environment** tab:
 
-### 4. LangSmith Observability & Telemetry
-- Automatic tracing integration with LangSmith via `LANGCHAIN_TRACING_V2`.
-- Inspects `response.response_metadata["token_usage"]` and `AIMessage.usage_metadata` on every generation pass to log:
-  ```text
-  📊 [LangSmith/Token Telemetry] Model: openai/gpt-oss-120b | Prompt: 2,845 tokens | Output: 1,120 tokens | Total: 3,965 tokens (~49.6% of Groq 8k TPM limit)
-  ```
-- If an HTTP 429 occurs, `log_rate_limit_diagnostic` prints exact token overflow counts and wait times.
+| Variable | Required | Description |
+|---|---|---|
+| `JWT_SECRET` | **Required in cloud** | Strong random secret used to sign `HS256` user session tokens. |
+| `GEMINI_API_KEY` | **Recommended** | Server-side Google Gemini API key for multimodal YouTube video understanding. |
+| `GEMINI_MODEL` | Optional | Default `gemini-2.5-flash` (free-tier eligible; auto-falls back across `gemini-3.8-flash` / `gemini-4-hydrogen`). |
+| `GEMINI_LIGHT_MODEL` | Optional | Default `gemini-2.5-flash` (used for classification/outlines/repair). |
+| `GROQ_API_KEY` | **Recommended** | Server-side Groq key for Whisper upload transcription and text LLM fallback. |
+| `GROQ_MODEL` | Optional | Default `openai/gpt-oss-120b`. |
+| `YOUTUBE_DATA_API_KEY` | Optional | Official YouTube Data API v3 key for full playlist pagination & durations. |
+| `LANGCHAIN_TRACING_V2` | Optional | `true` or `false` (auto-enabled when `LANGCHAIN_API_KEY` is set unless explicitly `false`) for server-side LangSmith tracing. |
+| `LANGCHAIN_API_KEY` | Optional | Server-side LangSmith API key. |
+| `LANGCHAIN_PROJECT` | Optional | Default `NotesGen-AI`. |
+| `DATA_DIR` | Optional | Storage path for SQLite DB, RAG JSON indexes, and temp uploads (e.g., `/var/data` on Render). |
+| `ALLOW_PAID_USAGE` | Optional | Default `false`. Blocks paid-only Gemini models in the application router (also set hard billing caps in your provider console!). |
+| `DAILY_GENERATION_LIMIT` | Optional | Default `2` generations/user/day. |
+| `DAILY_CHAT_LIMIT` | Optional | Default `20` RAG messages/user/day. |
+| `MAX_VIDEO_DURATION_MINUTES` | Optional | Default `60`. |
+| `MAX_CONCURRENT_JOBS_PER_USER` | Optional | Default `1`. |
+| `CORS_ORIGINS` | Optional | Comma-separated allowed origins. |
+
+> **Cost-Protection Note**: Setting `ALLOW_PAID_USAGE=false` prevents the application from selecting paid-only Gemini models (`gemini-4-neon`, `gemini-4-carbon`) and enforces daily/duration caps, **but actual billing prevention depends on keeping billing unlinked or setting hard spending caps in Google AI Studio and Groq Console**.
 
 ---
 
-## 💻 Tech Stack
+## 💻 Local Setup
 
-| Layer | Technologies |
-|---|---|
-| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, React Markdown |
-| **Typography** | Newsreader (Editorial Serif), Plus Jakarta Sans, JetBrains Mono |
-| **Backend API** | Python 3.11, FastAPI, Uvicorn, Pydantic v2 |
-| **LLM & Orchestration** | LangChain Core (LCEL), ChatGroq, LangSmith SDK |
-| **Speech-to-Text** | Groq Cloud Whisper (`whisper-large-v3-turbo`), yt-dlp |
-| **Database & Auth** | SQLite (WAL Mode), Passlib PBKDF2 Password Hashing, JWT Bearer Tokens |
-| **Observability** | LangSmith (`smith.langchain.com`), real-time stdout token telemetry |
-| **Deployment** | Docker multi-stage build, Railway Cloud / Hugging Face Spaces |
-
----
-
-## ⚡ Quick Start (Local Setup)
-
-### Prerequisites
-- Python 3.10+
-- Node.js 18+ & npm
-- A free Groq API key from [console.groq.com](https://console.groq.com)
-
-### 1. Clone & Set Up Backend
-
+### 1. Backend
 ```bash
-# Clone the repository
-git clone https://github.com/anishgupta07/NotesGen_AI.git
-cd NotesGen_AI
-
-# Create and activate virtual environment
 python -m venv .venv
 # Windows:
 .venv\Scripts\activate
 # Linux/macOS:
 source .venv/bin/activate
 
-# Install dependencies
 pip install -r requirements.txt
+cp .env.example .env
+# Edit .env with your server keys and JWT_SECRET
 ```
 
-### 2. Configure Environment Variables
-
-Create a `.env` file in the project root:
-
-```env
-JWT_SECRET=your_super_secret_jwt_key_here
-GROQ_API_KEY=gsk_your_groq_api_key_optional_host_default
-
-# Optional LangSmith Tracing
-LANGCHAIN_TRACING_V2=true
-LANGCHAIN_API_KEY=lsv2_pt_your_langsmith_api_key
-LANGCHAIN_PROJECT=NotesGen-AI
-```
-
-### 3. Build Frontend & Run
-
+### 2. Frontend Build & Run
 ```bash
-# Install frontend dependencies and build assets
 cd frontend
 npm install
 npm run build
 cd ..
 
-# Start FastAPI server
 python server.py
 ```
-
-The application will be live at **`http://localhost:8000`** (or your assigned `$PORT`).
+Open `http://localhost:8000` (or run `npm run dev` inside `frontend/` on port `5173` during development).
 
 ---
 
-## 🔒 Security & Privacy (BYOK Model)
+## 🚀 Docker & Render Deployment
 
-- **User Data Isolation:** SQLite ensures chat sessions and notes are strictly scoped to the authenticated user's ID.
-- **Zero Host LLM Bills:** Personal Groq and LangSmith keys are stored per user in the encrypted database. Inference is executed under their personal account quota.
-- **Safe Sandboxing:** Audio files processed during Whisper transcription are cleaned up immediately following completion to maintain zero disk footprint.
+1. Create a **Web Service** on [Render](https://dashboard.render.com) connected to your repo with **Runtime: Docker** (`./Dockerfile`).
+2. Set **Health Check Path** to `/api/health`.
+3. **Attach a Render Persistent Disk** (recommended) mounted at `/var/data` and set `DATA_DIR=/var/data` so `notesgen.db` and `vector_db/` persist across redeploys. Without a persistent disk, Render's container filesystem is ephemeral and resets on deploy/restart.
+4. Set `JWT_SECRET`, `GEMINI_API_KEY`, `GROQ_API_KEY`, and `ALLOW_PAID_USAGE=false` in Render Environment Variables.
+
+---
+
+## 🧪 Running Tests
+
+```bash
+# Backend unit, integration, migration, and evaluation tests (mocked providers)
+.venv\Scripts\python.exe -m pytest tests/unit tests/integration tests/evaluation -v
+
+# Frontend TypeScript check & production bundle
+cd frontend && npm run build
+```
+
+---
+
+## ⚠️ Operational & Terms Checklist Before Public Launch
+
+- **Gemini API Terms**: Free-tier Gemini API requests may be reviewed/used by Google for product improvement; link a billing account (paid tier) with hard budget caps if processing confidential or user-uploaded private data.
+- **YouTube Terms & Limits**: Only public YouTube videos are supported by Gemini video understanding; private, age-restricted, or region-locked videos cannot be analyzed directly and will prompt users to upload their own authorized recording. Free-tier Gemini imposes daily YouTube video duration limits (e.g., 8 hours/day).
 
 ---
 
 ## 📜 License
 
-Distributed under the **MIT License**. See `LICENSE` for more information.
+Distributed under the **MIT License**.

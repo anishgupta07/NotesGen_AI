@@ -1,317 +1,539 @@
-import React, { useState, useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  Sparkles,
-  Loader2,
   ChevronDown,
+  ChevronRight,
+  FolderOpen,
+  ListVideo,
+  Loader2,
+  Play,
+  SlidersHorizontal,
+  Sparkles,
   Upload,
   Video,
-  Clock,
-  ArrowRight,
 } from 'lucide-react';
-import { ChatSummary } from '../types';
+import {
+  ChatSummary,
+  Folder,
+  LanguageMode,
+  PlaylistDiscovery,
+  StudyStyleMode,
+} from '../types';
 import { getChatTitle } from '../utils/chatTitle';
+import { formatSeconds } from '../utils/formatTime';
 
 interface HeroInputProps {
-  onGenerate: (
-    url: string,
-    language: 'hinglish' | 'english',
-    style: 'detailed' | 'cheatsheet',
-    timelineMode: 'full' | 'custom',
-    startTime?: string,
-    endTime?: string
-  ) => void;
-  onGenerateFile?: (
+  onStartYouTube: (payload: {
+    url: string;
+    language: LanguageMode;
+    style: StudyStyleMode;
+    timeline_mode: 'full' | 'custom';
+    start_time?: string;
+    end_time?: string;
+    subject_hint?: string;
+    folder_id?: string;
+  }) => void;
+  onDiscoverPlaylist: (url: string) => Promise<PlaylistDiscovery>;
+  onStartPlaylistQueue: (payload: {
+    urls: string[];
+    language: LanguageMode;
+    style: StudyStyleMode;
+    subject_hint?: string;
+    folder_id?: string;
+  }) => void;
+  onStartUpload: (
     file: File,
-    language: 'hinglish' | 'english',
-    style: 'detailed' | 'cheatsheet'
+    language: LanguageMode,
+    style: StudyStyleMode,
+    subjectHint?: string,
+    folderId?: string
   ) => void;
-  isLoading: boolean;
-  recentChats?: ChatSummary[];
-  onSelectChat?: (id: string) => void;
+  isSubmitting: boolean;
+  recentChats: ChatSummary[];
+  folders: Folder[];
+  onSelectChat: (id: string) => void;
+  onSelectFolderFilter: (folderId: string) => void;
 }
 
+const EXAMPLE_LECTURE_URL = 'https://www.youtube.com/watch?v=8hly31xKli0';
+
 export const HeroInput: React.FC<HeroInputProps> = ({
-  onGenerate,
-  onGenerateFile,
-  isLoading,
-  recentChats = [],
+  onStartYouTube,
+  onDiscoverPlaylist,
+  onStartPlaylistQueue,
+  onStartUpload,
+  isSubmitting,
+  recentChats,
+  folders,
   onSelectChat,
+  onSelectFolderFilter,
 }) => {
-  const [inputMode, setInputMode] = useState<'url' | 'file'>('url');
+  const [inputMode, setInputMode] = useState<'youtube' | 'playlist' | 'upload'>('youtube');
   const [url, setUrl] = useState('');
+  const [playlistUrl, setPlaylistUrl] = useState('');
+  const [playlistData, setPlaylistData] = useState<PlaylistDiscovery | null>(null);
+  const [selectedPlaylistUrls, setSelectedPlaylistUrls] = useState<Set<string>>(new Set());
+  const [discoveringPlaylist, setDiscoveringPlaylist] = useState(false);
+  const [playlistError, setPlaylistError] = useState<string | null>(null);
+
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [language, setLanguage] = useState<'hinglish' | 'english'>('hinglish');
-  const [style, setStyle] = useState<'detailed' | 'cheatsheet'>('detailed');
+  const [language, setLanguage] = useState<LanguageMode>('english');
+  const [style, setStyle] = useState<StudyStyleMode>('detailed');
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [timelineMode, setTimelineMode] = useState<'full' | 'custom'>('full');
   const [startTime, setStartTime] = useState('00:00');
-  const [endTime, setEndTime] = useState('05:00');
+  const [endTime, setEndTime] = useState('15:00');
+  const [subjectHint, setSubjectHint] = useState('');
+  const [folderId, setFolderId] = useState('');
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading) return;
+    if (isSubmitting) return;
 
-    if (inputMode === 'url') {
-      if (url.trim()) {
-        onGenerate(
-          url.trim(),
+    if (inputMode === 'youtube') {
+      if (!url.trim()) return;
+      onStartYouTube({
+        url: url.trim(),
+        language,
+        style,
+        timeline_mode: timelineMode,
+        start_time: timelineMode === 'custom' ? startTime : undefined,
+        end_time: timelineMode === 'custom' ? endTime : undefined,
+        subject_hint: subjectHint.trim() || undefined,
+        folder_id: folderId || undefined,
+      });
+    } else if (inputMode === 'upload') {
+      if (!selectedFile) return;
+      onStartUpload(
+        selectedFile,
+        language,
+        style,
+        subjectHint.trim() || undefined,
+        folderId || undefined
+      );
+    } else if (inputMode === 'playlist') {
+      if (!playlistData) {
+        await handleFetchPlaylist();
+      } else if (selectedPlaylistUrls.size > 0) {
+        onStartPlaylistQueue({
+          urls: Array.from(selectedPlaylistUrls),
           language,
           style,
-          timelineMode,
-          timelineMode === 'custom' ? startTime : undefined,
-          timelineMode === 'custom' ? endTime : undefined
-        );
-      }
-    } else {
-      if (selectedFile && onGenerateFile) {
-        onGenerateFile(selectedFile, language, style);
+          subject_hint: subjectHint.trim() || playlistData.title,
+          folder_id: folderId || undefined,
+        });
       }
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
+  const handleFetchPlaylist = async () => {
+    if (!playlistUrl.trim()) return;
+    setDiscoveringPlaylist(true);
+    setPlaylistError(null);
+    try {
+      const data = await onDiscoverPlaylist(playlistUrl.trim());
+      setPlaylistData(data);
+      setSelectedPlaylistUrls(new Set(data.videos.slice(0, 2).map((v) => v.url)));
+    } catch (err: any) {
+      setPlaylistError(err.message || 'Could not load playlist');
+      setPlaylistData(null);
+    } finally {
+      setDiscoveringPlaylist(false);
     }
   };
 
-  const formatChatTime = (dateStr: string) => {
-    const d = new Date(dateStr);
-    const today = new Date();
-    const isToday =
-      d.getDate() === today.getDate() &&
-      d.getMonth() === today.getMonth() &&
-      d.getFullYear() === today.getFullYear();
-
-    const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    return isToday ? `Today, ${time}` : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const togglePlaylistItem = (itemUrl: string) => {
+    setSelectedPlaylistUrls((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemUrl)) next.delete(itemUrl);
+      else next.add(itemUrl);
+      return next;
+    });
   };
+
+  const continueLearning = recentChats.filter((c) => {
+    const done = c.progress?.understood_chapters?.length || 0;
+    const total = c.coverage_report?.chaptersCovered || 0;
+    return c.last_chapter_id || (total > 0 && done < total);
+  });
 
   return (
-    <div className="max-w-4xl mx-auto py-12 md:py-16 px-6 flex flex-col items-center text-center font-['Plus_Jakarta_Sans',sans-serif]">
-      {/* Top Tag */}
-      <div className="text-[11px] font-bold tracking-widest uppercase text-[#B83826] mb-3">
-        ANY EDUCATIONAL VIDEO, ONE SET OF NOTES
+    <div className="max-w-4xl mx-auto py-10 md:py-14 px-4 md:px-6 space-y-12 text-[var(--ng-text)]">
+      {/* Hero Header */}
+      <div className="text-center space-y-3">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--ng-surface-alt)] border border-[var(--ng-border)] text-[11px] font-semibold text-[var(--ng-accent)]">
+          <Sparkles className="w-3 h-3" />
+          <span>Multimodal Lecture Intelligence</span>
+        </div>
+
+        <h1 className="text-3xl md:text-5xl font-serif font-bold tracking-tight leading-[1.12]">
+          Don&apos;t just watch. Understand.
+        </h1>
+
+        <p className="text-sm md:text-base text-[var(--ng-muted)] max-w-xl mx-auto leading-relaxed">
+          Turn lectures into structured notes, visual explanations, revision sheets and interactive practice.
+        </p>
       </div>
 
-      {/* Main Serif Headline */}
-      <h1 className="text-4xl md:text-5xl lg:text-6xl font-serif font-bold text-[#1C1917] tracking-tight leading-[1.12]">
-        Paste a lecture. Get notes<br />
-        you will actually finish.
-      </h1>
+      {/* Input Workspace Card */}
+      <form
+        onSubmit={handleSubmit}
+        className="bg-[var(--ng-surface)] border border-[var(--ng-border)] rounded-2xl shadow-xs p-4 md:p-5 space-y-4"
+      >
+        {/* Mode Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ng-border)] pb-3">
+          <div className="flex items-center gap-1 bg-[var(--ng-surface-alt)] p-1 rounded-xl border border-[var(--ng-border)]">
+            {[
+              { id: 'youtube', label: 'YouTube Video', icon: <Video className="w-3.5 h-3.5" /> },
+              { id: 'playlist', label: 'Playlist', icon: <ListVideo className="w-3.5 h-3.5" /> },
+              { id: 'upload', label: 'Upload Audio / Video', icon: <Upload className="w-3.5 h-3.5" /> },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setInputMode(tab.id as any)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+                  inputMode === tab.id
+                    ? 'bg-[var(--ng-surface)] text-[var(--ng-text)] shadow-2xs font-semibold'
+                    : 'text-[var(--ng-muted)] hover:text-[var(--ng-text)]'
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
 
-      {/* Subtitle */}
-      <p className="text-base md:text-lg font-serif italic text-[#78716C] max-w-xl leading-relaxed mt-4">
-        Lectures, tutorials, explainers, any subject. Chapters, key ideas and a quick check after every section, in Hinglish or English.
-      </p>
+          {inputMode === 'youtube' && (
+            <button
+              type="button"
+              onClick={() => {
+                setUrl(EXAMPLE_LECTURE_URL);
+                setSubjectHint('Data Structures');
+              }}
+              className="text-xs font-medium text-[var(--ng-learning)] hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <Play className="w-3 h-3" />
+              <span>Try example lecture</span>
+            </button>
+          )}
+        </div>
 
-      {/* Form Container */}
-      <form onSubmit={handleSubmit} className="w-full mt-10 max-w-3xl flex flex-col gap-3">
-        {/* Main Input Box Card */}
-        <div className="w-full bg-[#FFFFFF] rounded-2xl border border-[#E5DDD1] shadow-sm p-2 md:p-2.5 flex flex-col md:flex-row items-center gap-2.5 transition-all focus-within:border-[#B83826]/60 focus-within:ring-2 focus-within:ring-[#B83826]/10">
-          {inputMode === 'url' ? (
-            <div className="flex-1 flex items-center w-full px-3">
+        {/* Input Field */}
+        {inputMode === 'youtube' && (
+          <div className="flex flex-col md:flex-row gap-2.5">
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="Paste a public YouTube lecture URL (e.g. https://www.youtube.com/watch?v=...)"
+              className="flex-1 bg-[var(--ng-bg)] border border-[var(--ng-border)] focus:border-[var(--ng-accent)] rounded-xl px-4 py-3 text-sm outline-none"
+              required
+            />
+          </div>
+        )}
+
+        {inputMode === 'playlist' && (
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="url"
-                placeholder="Paste an educational YouTube link (captions required)"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                disabled={isLoading}
-                className="w-full text-xs md:text-sm text-[#1C1917] placeholder-[#8C827A] focus:outline-none bg-transparent"
-                required
-              />
-            </div>
-          ) : (
-            <div className="flex-1 flex items-center gap-2 w-full px-3">
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                accept="audio/*,video/*,.mp3,.wav,.m4a,.mp4,.webm"
-                className="hidden"
+                value={playlistUrl}
+                onChange={(e) => setPlaylistUrl(e.target.value)}
+                placeholder="Paste a public YouTube playlist URL (?list=...)"
+                className="flex-1 bg-[var(--ng-bg)] border border-[var(--ng-border)] focus:border-[var(--ng-accent)] rounded-xl px-4 py-2.5 text-sm outline-none"
               />
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-2.5 py-1 bg-[#F2EFE9] hover:bg-[#E5DDD1] text-[#B83826] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                onClick={handleFetchPlaylist}
+                disabled={discoveringPlaylist || !playlistUrl.trim()}
+                className="px-4 py-2.5 rounded-xl bg-[var(--ng-surface-alt)] border border-[var(--ng-border)] hover:border-[var(--ng-accent)] text-xs font-semibold cursor-pointer disabled:opacity-40 flex items-center justify-center gap-1.5"
               >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Browse</span>
+                {discoveringPlaylist ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                <span>Load Lectures</span>
               </button>
-              <span
-                onClick={() => fileInputRef.current?.click()}
-                className="text-xs text-[#1C1917] truncate cursor-pointer flex-1 text-left"
-              >
-                {selectedFile ? (
-                  <span className="font-semibold text-[#B83826]">{selectedFile.name}</span>
-                ) : (
-                  <span className="text-[#8C827A]">Choose audio / video file (.mp3, .mp4, .m4a)</span>
-                )}
-              </span>
             </div>
-          )}
+            {playlistError && (
+              <div className="text-xs text-red-600 dark:text-red-400">{playlistError}</div>
+            )}
+            {playlistData && (
+              <div className="rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg)] p-3 space-y-2 max-h-56 overflow-y-auto">
+                <div className="text-xs font-semibold flex items-center justify-between">
+                  <span>{playlistData.title}</span>
+                  <span className="text-[11px] text-[var(--ng-muted)]">
+                    {selectedPlaylistUrls.size} selected
+                  </span>
+                </div>
+                {playlistData.videos.map((v, idx) => (
+                  <label
+                    key={v.video_id}
+                    className="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-[var(--ng-surface)] cursor-pointer text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={selectedPlaylistUrls.has(v.url)}
+                        onChange={() => togglePlaylistItem(v.url)}
+                        className="accent-[var(--ng-accent)]"
+                      />
+                      <span className="font-mono text-[11px] text-[var(--ng-muted)]">{idx + 1}.</span>
+                      <span className="truncate">{v.title}</span>
+                    </div>
+                    {typeof v.duration_seconds === 'number' && (
+                      <span className="font-mono text-[11px] text-[var(--ng-muted)] shrink-0">
+                        {formatSeconds(v.duration_seconds)}
+                      </span>
+                    )}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
-          {/* Selectors & Generate Button */}
-          <div className="flex items-center gap-2 w-full md:w-auto shrink-0 justify-end pt-2 md:pt-0 border-t md:border-t-0 border-[#F2EFE9]">
-            {/* Style Selector */}
-            <div className="relative">
-              <select
-                value={style}
-                onChange={(e) => setStyle(e.target.value as any)}
-                disabled={isLoading}
-                className="text-xs font-medium text-[#1C1917] bg-[#FAF8F5] hover:bg-[#F2EFE9] pl-3 pr-7 py-2 rounded-xl border border-[#E5DDD1] focus:outline-none cursor-pointer appearance-none transition"
-              >
-                <option value="detailed">Detailed notes</option>
-                <option value="cheatsheet">Cheat sheet</option>
-              </select>
-              <ChevronDown className="w-3 h-3 text-[#8C827A] absolute right-2.5 top-3 pointer-events-none" />
-            </div>
+        {inputMode === 'upload' && (
+          <div className="flex flex-col sm:flex-row items-center gap-3 p-4 rounded-xl border border-dashed border-[var(--ng-border)] bg-[var(--ng-bg)]">
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              accept="audio/*,video/*,.mp3,.wav,.m4a,.mp4,.webm,.ogg"
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="px-4 py-2 rounded-xl bg-[var(--ng-surface)] border border-[var(--ng-border)] hover:border-[var(--ng-accent)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-[var(--ng-accent)]" />
+              <span>Choose File</span>
+            </button>
+            <span className="text-xs text-[var(--ng-muted)] truncate flex-1">
+              {selectedFile ? selectedFile.name : 'MP3, WAV, M4A, MP4, or WebM lecture recording'}
+            </span>
+          </div>
+        )}
 
+        {/* Controls Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Language Selector */}
             <div className="relative">
               <select
                 value={language}
-                onChange={(e) => setLanguage(e.target.value as any)}
-                disabled={isLoading}
-                className="text-xs font-medium text-[#1C1917] bg-[#FAF8F5] hover:bg-[#F2EFE9] pl-3 pr-7 py-2 rounded-xl border border-[#E5DDD1] focus:outline-none cursor-pointer appearance-none transition"
+                onChange={(e) => setLanguage(e.target.value as LanguageMode)}
+                className="text-xs font-medium bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl pl-3 pr-7 py-2 appearance-none cursor-pointer outline-none"
               >
-                <option value="hinglish">Hinglish</option>
                 <option value="english">English</option>
+                <option value="hinglish">Hinglish</option>
               </select>
-              <ChevronDown className="w-3 h-3 text-[#8C827A] absolute right-2.5 top-3 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--ng-muted)] absolute right-2 top-2.5 pointer-events-none" />
             </div>
 
-            {/* Generate Button (Solid Terracotta Red) */}
+            {/* Study Format Selector */}
+            <div className="relative">
+              <select
+                value={style}
+                onChange={(e) => setStyle(e.target.value as StudyStyleMode)}
+                className="text-xs font-medium bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl pl-3 pr-7 py-2 appearance-none cursor-pointer outline-none"
+              >
+                <option value="detailed">Detailed Study Notes</option>
+                <option value="cheatsheet">Quick Cheat Sheet</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--ng-muted)] absolute right-2 top-2.5 pointer-events-none" />
+            </div>
+
+            {/* Collapsed Advanced Options Toggle */}
             <button
-              type="submit"
-              disabled={isLoading || (inputMode === 'url' ? !url.trim() : !selectedFile)}
-              className="px-5 py-2.5 bg-[#B83826] hover:bg-[#A32E1E] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl font-medium text-xs md:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap"
+              type="button"
+              onClick={() => setShowAdvanced(!showAdvanced)}
+              className="text-xs text-[var(--ng-muted)] hover:text-[var(--ng-text)] px-2.5 py-2 rounded-xl border border-transparent hover:border-[var(--ng-border)] flex items-center gap-1 cursor-pointer"
             >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Processing...</span>
-                </>
-              ) : (
-                <span>Generate</span>
-              )}
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Advanced</span>
+              {showAdvanced ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
             </button>
           </div>
+
+          <button
+            type="submit"
+            disabled={
+              isSubmitting ||
+              (inputMode === 'youtube' && !url.trim()) ||
+              (inputMode === 'upload' && !selectedFile) ||
+              (inputMode === 'playlist' && !playlistUrl.trim() && selectedPlaylistUrls.size === 0)
+            }
+            className="px-5 py-2.5 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] disabled:opacity-40 text-white text-xs md:text-sm font-semibold flex items-center gap-2 transition cursor-pointer"
+          >
+            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            <span>
+              {inputMode === 'playlist' && playlistData
+                ? `Generate Selected (${selectedPlaylistUrls.size})`
+                : 'Generate Notes'}
+            </span>
+          </button>
         </div>
 
-        {/* Sub-bar: Timeline options and file fallback link */}
-        <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-[#8C827A] px-2 gap-2 mt-1">
-          {/* Timeline toggle */}
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setInputMode('url');
-                setTimelineMode('full');
-              }}
-              className={`font-medium transition cursor-pointer ${
-                inputMode === 'url' && timelineMode === 'full'
-                  ? 'text-[#1C1917] font-semibold underline decoration-[#B83826] underline-offset-4'
-                  : 'text-[#8C827A] hover:text-[#1C1917]'
-              }`}
-            >
-              Full video
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setInputMode('url');
-                setTimelineMode('custom');
-              }}
-              className={`font-medium transition cursor-pointer ${
-                inputMode === 'url' && timelineMode === 'custom'
-                  ? 'text-[#1C1917] font-semibold underline decoration-[#B83826] underline-offset-4'
-                  : 'text-[#8C827A] hover:text-[#1C1917]'
-              }`}
-            >
-              Custom range
-            </button>
+        {/* Collapsed Advanced Options */}
+        {showAdvanced && (
+          <div className="pt-3 border-t border-[var(--ng-border)] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div>
+              <label className="block text-[11px] font-semibold text-[var(--ng-muted)] mb-1">
+                Subject / Course (optional)
+              </label>
+              <input
+                type="text"
+                value={subjectHint}
+                onChange={(e) => setSubjectHint(e.target.value)}
+                placeholder="Auto-detected if blank"
+                className="w-full bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl px-3 py-2 outline-none"
+              />
+            </div>
 
-            {timelineMode === 'custom' && inputMode === 'url' && (
-              <div className="flex items-center gap-1.5 ml-2 animate-in fade-in duration-150">
-                <input
-                  type="text"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  placeholder="00:00"
-                  className="w-12 px-1.5 py-0.5 text-center bg-[#FAF8F5] text-[#1C1917] border border-[#E5DDD1] rounded font-mono text-[11px] focus:outline-none focus:border-[#B83826]"
-                />
-                <span>-</span>
-                <input
-                  type="text"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  placeholder="05:00"
-                  className="w-12 px-1.5 py-0.5 text-center bg-[#FAF8F5] text-[#1C1917] border border-[#E5DDD1] rounded font-mono text-[11px] focus:outline-none focus:border-[#B83826]"
-                />
+            <div>
+              <label className="block text-[11px] font-semibold text-[var(--ng-muted)] mb-1">
+                Save to Folder
+              </label>
+              <select
+                value={folderId}
+                onChange={(e) => setFolderId(e.target.value)}
+                className="w-full bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl px-3 py-2 outline-none"
+              >
+                <option value="">Auto-assign by subject</option>
+                {folders.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {inputMode === 'youtube' && (
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--ng-muted)] mb-1">
+                  Timeline Range
+                </label>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={timelineMode}
+                    onChange={(e) => setTimelineMode(e.target.value as any)}
+                    className="bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl px-2.5 py-2 outline-none"
+                  >
+                    <option value="full">Full video</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  {timelineMode === 'custom' && (
+                    <>
+                      <input
+                        type="text"
+                        value={startTime}
+                        onChange={(e) => setStartTime(e.target.value)}
+                        placeholder="00:00"
+                        className="w-16 bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl px-2 py-2 font-mono text-center"
+                      />
+                      <span>–</span>
+                      <input
+                        type="text"
+                        value={endTime}
+                        onChange={(e) => setEndTime(e.target.value)}
+                        placeholder="15:00"
+                        className="w-16 bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl px-2 py-2 font-mono text-center"
+                      />
+                    </>
+                  )}
+                </div>
               </div>
             )}
           </div>
-
-          {/* Fallback upload link */}
-          <div className="text-[11px]">
-            {inputMode === 'url' ? (
-              <span>
-                The video needs captions turned on. No captions?{' '}
-                <button
-                  type="button"
-                  onClick={() => setInputMode('file')}
-                  className="underline text-[#B83826] font-medium hover:text-[#A32E1E] cursor-pointer"
-                >
-                  Upload its audio or video instead.
-                </button>
-              </span>
-            ) : (
-              <span>
-                Want to paste a YouTube link instead?{' '}
-                <button
-                  type="button"
-                  onClick={() => setInputMode('url')}
-                  className="underline text-[#B83826] font-medium hover:text-[#A32E1E] cursor-pointer"
-                >
-                  Switch to YouTube link.
-                </button>
-              </span>
-            )}
-          </div>
-        </div>
+        )}
       </form>
 
-      {/* Pick up where you left off Section */}
-      {recentChats.length > 0 && (
-        <div className="w-full max-w-3xl mt-16 text-left">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl md:text-2xl font-serif font-bold text-[#1C1917]">
-              Pick up where you left off
-            </h2>
-            <span className="text-xs text-[#8C827A]">
-              All {recentChats.length} notes
-            </span>
+      {/* Continue Learning */}
+      {continueLearning.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-serif font-bold">Continue Learning</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {continueLearning.slice(0, 2).map((chat) => {
+              const done = chat.progress?.understood_chapters?.length || 0;
+              const total = chat.coverage_report?.chaptersCovered || 1;
+              return (
+                <button
+                  key={chat.id}
+                  type="button"
+                  onClick={() => onSelectChat(chat.id)}
+                  className="text-left p-4 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:border-[var(--ng-learning)] transition cursor-pointer flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ng-learning)]">
+                      {chat.subject || 'Lecture'}
+                    </div>
+                    <div className="text-sm font-semibold truncate mt-0.5">{getChatTitle(chat)}</div>
+                    <div className="text-[11px] text-[var(--ng-muted)] mt-1">
+                      {done}/{total} chapters understood
+                    </div>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-xl bg-[var(--ng-learning)]/12 text-[var(--ng-learning)] text-xs font-semibold shrink-0">
+                    Resume
+                  </span>
+                </button>
+              );
+            })}
           </div>
+        </section>
+      )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            {recentChats.slice(0, 3).map((chat) => (
-              <div
-                key={chat.id}
-                onClick={() => onSelectChat && onSelectChat(chat.id)}
-                className="bg-[#FFFFFF] border border-[#E5DDD1] rounded-2xl p-4.5 hover:border-[#B83826]/50 hover:shadow-md transition cursor-pointer flex flex-col justify-between min-h-[120px] group"
+      {/* Subject Folders */}
+      {folders.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-serif font-bold">Subject Folders</h2>
+          <div className="flex flex-wrap gap-2.5">
+            {folders.map((folder) => (
+              <button
+                key={folder.id}
+                type="button"
+                onClick={() => onSelectFolderFilter(folder.id)}
+                className="px-3.5 py-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:border-[var(--ng-accent)] text-xs font-medium flex items-center gap-2 cursor-pointer transition"
               >
-                <div className="font-semibold text-sm text-[#1C1917] line-clamp-2 group-hover:text-[#B83826] transition">
-                  {getChatTitle(chat)}
-                </div>
-                <div className="text-[11px] text-[#8C827A] mt-4 flex items-center justify-between">
-                  <span>{chat.language === 'hinglish' ? 'Hinglish' : 'English'}</span>
-                  <span>{formatChatTime(chat.created_at)}</span>
-                </div>
-              </div>
+                <FolderOpen className="w-3.5 h-3.5 text-[var(--ng-accent)]" />
+                <span>{folder.name}</span>
+                <span className="text-[11px] font-mono text-[var(--ng-muted)]">
+                  {folder.chat_count || 0}
+                </span>
+              </button>
             ))}
           </div>
-        </div>
+        </section>
+      )}
+
+      {/* Recent Notes */}
+      {recentChats.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-serif font-bold">Recent Notes</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            {recentChats.slice(0, 6).map((chat) => (
+              <button
+                key={chat.id}
+                type="button"
+                onClick={() => onSelectChat(chat.id)}
+                className="text-left p-4 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:border-[var(--ng-accent)]/60 transition cursor-pointer flex flex-col justify-between min-h-[115px]"
+              >
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ng-accent)]">
+                    {chat.subject || 'General'}
+                  </div>
+                  <div className="text-sm font-semibold line-clamp-2 mt-1">
+                    {getChatTitle(chat)}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-[var(--ng-muted)] mt-3">
+                  <span>{chat.language === 'hinglish' ? 'Hinglish' : 'English'}</span>
+                  <span>{new Date(chat.created_at).toLocaleDateString()}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

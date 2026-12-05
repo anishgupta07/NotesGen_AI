@@ -1,46 +1,35 @@
-# ── NotesGen AI ── requirements.txt ──────────────────────────────────────────
-# IMPORTANT: Heavy ML packages (torch, openai-whisper, sentence-transformers,
-# chromadb) have been intentionally removed to keep startup RAM under 512 MB
-# (Render free-tier limit). Cloud transcription uses Groq Whisper API instead.
+# ── NotesGen AI 2.0 ── requirements.txt ──────────────────────────────────────
+# Optimized for low-memory Docker / Render free-tier deployments (< 512 MB RAM).
+# Heavy local ML packages (torch, whisper, sentence-transformers, chromadb) are
+# intentionally omitted; video understanding uses Gemini API & uploads use Groq Whisper.
 
-# ── YouTube Transcript ────────────────────────────────────────────────────────
+# ── Multimodal Video & Transcript Ingestion ──────────────────────────────────
+google-genai>=1.0.0
 youtube_transcript_api>=0.6.2
+static-ffmpeg>=2.5
+groq>=0.9.0
 
-# ── Audio / Video Acquisition & Conversion ───────────────────────────────────
-yt-dlp>=2024.4.9                  # Download audio from YouTube URLs
-pydub>=0.25.1                     # Audio file manipulation / format conversion
-ffmpeg-python>=0.2.0              # FFmpeg bindings
-static-ffmpeg>=2.5                # Provides self-contained FFmpeg & FFprobe binaries
-
-# ── Speech-to-Text (Cloud Groq Whisper) ──────────────────────────────────────
-groq>=0.9.0                       # Groq Cloud Whisper (whisper-large-v3-turbo) & LLM
-
-# ── Translation (Hindi → English) ─────────────────────────────────────────────
-deep-translator>=1.11.4           # Translation wrapper (Google backend)
-
-# ── LLM Orchestration — LangChain LCEL + Multi-Provider ──────────────────────
+# ── LLM Orchestration & Observability ────────────────────────────────────────
 langchain>=0.2.0
 langchain-core>=0.2.0
 langchain-community>=0.2.0
-langchain-groq>=0.1.0             # Groq provider (Llama-3.3-70b / Qwen)
-langchain-google-genai>=1.0.0     # Google Gemini fallback provider
-langsmith>=0.1.0                  # LangSmith observability, token usage & rate-limit telemetry
+langchain-text-splitters>=0.2.0
+langchain-groq>=0.1.0
+langchain-google-genai>=1.0.0
+langsmith>=0.1.0
 
-# ── RAG Pipeline (lightweight TFIDF — no torch/chromadb needed) ───────────────
-tiktoken>=0.7.0                   # Token counting for text splitting
-scikit-learn>=1.4.0               # TFIDFRetriever dependency
+# ── Lightweight Topic-Isolated RAG ───────────────────────────────────────────
+scikit-learn>=1.4.0
+numpy>=1.26.0
 
-# ── Backend API & Server ──────────────────────────────────────────────────────
+# ── Backend API, Security & Validation ───────────────────────────────────────
 fastapi>=0.110.0
 uvicorn>=0.28.0
 python-multipart>=0.0.9
+pydantic>=2.7.0
+bcrypt>=4.1.0
 
-# ── Document & Export Utilities ───────────────────────────────────────────────
-reportlab>=4.2.0                  # PDF generation
-fpdf2>=2.7.9                      # Lightweight PDF alternative
-
-# ── Utilities ─────────────────────────────────────────────────────────────────
-python-dotenv>=1.0.0              # Load environment variables
-numpy>=1.26.0
-tqdm>=4.66.0
+# ── PDF Export & Utilities ───────────────────────────────────────────────────
+reportlab>=4.2.0
+python-dotenv>=1.0.0
 requests>=2.32.0

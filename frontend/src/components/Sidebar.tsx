@@ -1,236 +1,267 @@
 import React, { useState } from 'react';
 import {
+  Bookmark,
+  FolderOpen,
+  FolderPlus,
+  HelpCircle,
+  Home,
+  Layers,
+  Library,
+  PanelLeftClose,
   Plus,
   Search,
-  MoreVertical,
-  Trash2,
-  Bookmark,
-  PanelLeftClose,
+  Settings,
+  User as UserIcon,
 } from 'lucide-react';
-import { ChatSummary } from '../types';
+import { ChatSummary, Folder, User } from '../types';
 import { getChatTitle } from '../utils/chatTitle';
+
+export type SidebarNavKey = 'home' | 'library' | 'bookmarks' | 'revision' | 'practice';
 
 interface SidebarProps {
   chats: ChatSummary[];
+  folders: Folder[];
   activeChatId: string | null;
+  activeNav: SidebarNavKey;
+  selectedFolderId: string | null;
+  searchQuery: string;
+  user: User | null;
+  onSearchChange: (q: string) => void;
+  onNavigate: (nav: SidebarNavKey) => void;
+  onSelectFolder: (folderId: string | null) => void;
+  onCreateFolder: (name: string) => Promise<void>;
   onSelectChat: (id: string) => void;
-  onNewChat: () => void;
-  onDeleteChat: (id: string) => void;
-  onToggleSidebar?: () => void;
+  onNewNotes: () => void;
+  onOpenSettings: () => void;
+  onOpenAuth: () => void;
+  onToggleSidebar: () => void;
 }
+
+const DEFAULT_SUBJECTS = [
+  'Data Structures',
+  'AI Engineering',
+  'Computer Science',
+  'Mathematics',
+  'Other Subjects',
+];
 
 export const Sidebar: React.FC<SidebarProps> = ({
   chats,
+  folders,
   activeChatId,
+  activeNav,
+  selectedFolderId,
+  searchQuery,
+  user,
+  onSearchChange,
+  onNavigate,
+  onSelectFolder,
+  onCreateFolder,
   onSelectChat,
-  onNewChat,
-  onDeleteChat,
+  onNewNotes,
+  onOpenSettings,
+  onOpenAuth,
   onToggleSidebar,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
 
-  const filteredChats = chats.filter((c) =>
-    getChatTitle(c).toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const isToday = (dateStr: string) => {
-    const d = new Date(dateStr);
-    const today = new Date();
-    return (
-      d.getDate() === today.getDate() &&
-      d.getMonth() === today.getMonth() &&
-      d.getFullYear() === today.getFullYear()
-    );
+  const handleCreateFolderSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFolderName.trim()) return;
+    await onCreateFolder(newFolderName.trim());
+    setNewFolderName('');
+    setCreatingFolder(false);
   };
 
-  const todayChats = filteredChats.filter((c) => isToday(c.created_at));
-  const earlierChats = filteredChats.filter((c) => !isToday(c.created_at));
+  const navItems: { id: SidebarNavKey; label: string; icon: React.ReactNode }[] = [
+    { id: 'home', label: 'Home', icon: <Home className="w-4 h-4" /> },
+    { id: 'library', label: 'My Library', icon: <Library className="w-4 h-4" /> },
+    { id: 'bookmarks', label: 'Bookmarks', icon: <Bookmark className="w-4 h-4" /> },
+    { id: 'revision', label: 'Revision', icon: <Layers className="w-4 h-4" /> },
+    { id: 'practice', label: 'Practice', icon: <HelpCircle className="w-4 h-4" /> },
+  ];
 
-  const formatTime = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  };
-
-  const formatDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-  };
+  const subjectFolders =
+    folders.length > 0
+      ? folders
+      : DEFAULT_SUBJECTS.map((name) => ({ id: `subject:${name}`, user_id: '', name, subject: name, chat_count: 0, created_at: '' }));
 
   return (
-    <aside className="w-64 bg-[#F2EFE9] border-r border-[#E5DDD1] flex flex-col h-screen shrink-0 select-none text-[#1C1917]">
-      {/* Top action: + New video note */}
-      <div className="p-3.5 pb-2">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onNewChat}
-            className="flex-1 py-2.5 px-3.5 bg-[#B83826] hover:bg-[#A32E1E] active:scale-[0.98] text-white rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>+ New video note</span>
-          </button>
-
-          {onToggleSidebar && (
-            <button
-              onClick={onToggleSidebar}
-              className="p-2 rounded-lg text-[#8C827A] hover:text-[#1C1917] hover:bg-[#E5DDD1] transition md:hidden cursor-pointer"
-              title="Close sidebar"
-            >
-              <PanelLeftClose className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+    <aside className="w-64 h-screen bg-[var(--ng-sidebar)] border-r border-[var(--ng-border)] text-[var(--ng-text)] flex flex-col shrink-0 select-none">
+      {/* Brand + Collapse */}
+      <div className="px-4 py-3.5 flex items-center justify-between border-b border-[var(--ng-border)]">
+        <button
+          type="button"
+          onClick={onNewNotes}
+          className="font-serif font-bold text-base tracking-tight flex items-center gap-2 cursor-pointer"
+        >
+          <span className="w-2.5 h-2.5 rounded-full bg-[var(--ng-accent)]" />
+          <span>NotesGen AI</span>
+        </button>
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          className="p-1.5 rounded-lg text-[var(--ng-muted)] hover:bg-[var(--ng-surface-alt)] cursor-pointer"
+          title="Collapse sidebar"
+        >
+          <PanelLeftClose className="w-4 h-4" />
+        </button>
       </div>
 
-      {/* Search Input */}
-      <div className="px-3.5 py-1.5">
-        <div className="relative flex items-center">
-          <Search className="w-3.5 h-3.5 text-[#8C827A] absolute left-3 pointer-events-none" />
+      {/* + New Notes & Search */}
+      <div className="p-3 space-y-2.5">
+        <button
+          type="button"
+          onClick={onNewNotes}
+          className="w-full py-2.5 px-3 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          <span>New Notes</span>
+        </button>
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-[var(--ng-muted)] absolute left-3 top-2.5 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search notes"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-2 bg-[#FAF8F5] border border-[#DDD6C8] focus:border-[#B83826] rounded-xl text-xs text-[#1C1917] placeholder-[#8C827A] focus:outline-none transition shadow-2xs"
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search Notes"
+            className="w-full pl-8 pr-3 py-2 rounded-xl bg-[var(--ng-bg)] border border-[var(--ng-border)] focus:border-[var(--ng-accent)] text-xs outline-none"
           />
         </div>
       </div>
 
-      {/* History List */}
-      <div
-        className="flex-1 overflow-y-auto px-2.5 py-2 space-y-4"
-        onClick={() => setMenuOpenId(null)}
-      >
-        {/* TODAY Section */}
-        {todayChats.length > 0 && (
-          <div className="space-y-1">
-            <div className="px-2 text-[10px] font-semibold text-[#8C827A] uppercase tracking-wider">
-              TODAY
-            </div>
-            {todayChats.map((chat) => (
-              <ChatItem
-                key={chat.id}
-                chat={chat}
-                subtitle={`Today, ${formatTime(chat.created_at)}`}
-                isActive={activeChatId === chat.id}
-                isMenuOpen={menuOpenId === chat.id}
-                onToggleMenu={(e) => {
-                  e.stopPropagation();
-                  setMenuOpenId(menuOpenId === chat.id ? null : chat.id);
-                }}
-                onSelect={() => onSelectChat(chat.id)}
-                onDelete={(e) => {
-                  e.stopPropagation();
-                  onDeleteChat(chat.id);
-                  setMenuOpenId(null);
-                }}
-              />
-            ))}
-          </div>
-        )}
+      {/* Main Nav + Subjects + Recent */}
+      <div className="flex-1 overflow-y-auto px-2.5 space-y-5 pb-4">
+        <nav className="space-y-0.5">
+          {navItems.map((item) => {
+            const active = activeNav === item.id && !activeChatId;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 transition cursor-pointer ${
+                  active
+                    ? 'bg-[var(--ng-surface)] text-[var(--ng-text)] font-semibold shadow-2xs'
+                    : 'text-[var(--ng-muted)] hover:text-[var(--ng-text)] hover:bg-[var(--ng-surface-alt)]'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-        {/* EARLIER Section */}
-        {earlierChats.length > 0 && (
-          <div className="space-y-1">
-            <div className="px-2 text-[10px] font-semibold text-[#8C827A] uppercase tracking-wider">
-              EARLIER
-            </div>
-            {earlierChats.map((chat) => (
-              <ChatItem
-                key={chat.id}
-                chat={chat}
-                subtitle={formatDate(chat.created_at)}
-                isActive={activeChatId === chat.id}
-                isMenuOpen={menuOpenId === chat.id}
-                onToggleMenu={(e) => {
-                  e.stopPropagation();
-                  setMenuOpenId(menuOpenId === chat.id ? null : chat.id);
-                }}
-                onSelect={() => onSelectChat(chat.id)}
-                onDelete={(e) => {
-                  e.stopPropagation();
-                  onDeleteChat(chat.id);
-                  setMenuOpenId(null);
-                }}
-              />
-            ))}
+        {/* MY SUBJECTS */}
+        <div className="space-y-1">
+          <div className="px-2.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[var(--ng-muted)]">
+            <span>MY SUBJECTS</span>
+            <button
+              type="button"
+              onClick={() => setCreatingFolder(!creatingFolder)}
+              className="hover:text-[var(--ng-accent)] cursor-pointer"
+              title="New subject folder"
+            >
+              <FolderPlus className="w-3.5 h-3.5" />
+            </button>
           </div>
-        )}
 
-        {filteredChats.length === 0 && (
-          <div className="px-3 py-10 text-center text-xs text-[#8C827A] leading-relaxed">
-            {searchQuery ? 'No notes matching search' : 'No notes yet.\nPaste a video link to start!'}
+          {creatingFolder && (
+            <form onSubmit={handleCreateFolderSubmit} className="px-2 py-1 flex gap-1">
+              <input
+                type="text"
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                placeholder="Folder name..."
+                className="flex-1 bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-lg px-2 py-1 text-xs outline-none"
+                autoFocus
+              />
+              <button
+                type="submit"
+                className="px-2 py-1 rounded-lg bg-[var(--ng-accent)] text-white text-[11px] cursor-pointer"
+              >
+                Add
+              </button>
+            </form>
+          )}
+
+          {subjectFolders.map((folder) => {
+            const isSelected = selectedFolderId === folder.id;
+            return (
+              <button
+                key={folder.id}
+                type="button"
+                onClick={() => {
+                  onSelectFolder(isSelected ? null : folder.id);
+                  onNavigate('library');
+                }}
+                className={`w-full px-3 py-1.5 rounded-xl text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-[var(--ng-surface)] text-[var(--ng-text)] font-semibold'
+                    : 'text-[var(--ng-muted)] hover:text-[var(--ng-text)] hover:bg-[var(--ng-surface-alt)]'
+                }`}
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <FolderOpen className="w-3.5 h-3.5 text-[var(--ng-accent)] shrink-0" />
+                  <span className="truncate">{folder.name}</span>
+                </span>
+                {typeof folder.chat_count === 'number' && folder.chat_count > 0 && (
+                  <span className="text-[10px] font-mono">{folder.chat_count}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* RECENT LECTURES */}
+        <div className="space-y-1">
+          <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ng-muted)]">
+            RECENT LECTURES
           </div>
-        )}
+          {chats.length === 0 ? (
+            <div className="px-3 py-2 text-[11px] text-[var(--ng-muted)]">No saved lectures yet</div>
+          ) : (
+            chats.slice(0, 8).map((chat) => (
+              <button
+                key={chat.id}
+                type="button"
+                onClick={() => onSelectChat(chat.id)}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs transition cursor-pointer truncate ${
+                  activeChatId === chat.id
+                    ? 'bg-[var(--ng-surface)] text-[var(--ng-text)] font-semibold border border-[var(--ng-accent)]/40'
+                    : 'text-[var(--ng-muted)] hover:text-[var(--ng-text)] hover:bg-[var(--ng-surface-alt)]'
+                }`}
+                title={getChatTitle(chat)}
+              >
+                {getChatTitle(chat)}
+              </button>
+            ))
+          )}
+        </div>
       </div>
 
-      {/* Bottom Footer: Notes saved count */}
-      <div className="p-3.5 border-t border-[#E5DDD1] flex items-center justify-between text-[11px] text-[#8C827A]">
-        <div className="flex items-center gap-1.5">
-          <Bookmark className="w-3.5 h-3.5 text-[#B83826]" />
-          <span>{chats.length} notes saved</span>
-        </div>
+      {/* Footer: Profile & Settings */}
+      <div className="p-2.5 border-t border-[var(--ng-border)] flex items-center justify-between gap-1">
+        <button
+          type="button"
+          onClick={user ? onOpenSettings : onOpenAuth}
+          className="flex-1 px-2.5 py-2 rounded-xl hover:bg-[var(--ng-surface-alt)] flex items-center gap-2 text-xs min-w-0 cursor-pointer"
+        >
+          <UserIcon className="w-4 h-4 text-[var(--ng-accent)] shrink-0" />
+          <span className="truncate font-medium">{user ? user.name : 'Sign In'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="p-2 rounded-xl text-[var(--ng-muted)] hover:text-[var(--ng-text)] hover:bg-[var(--ng-surface-alt)] cursor-pointer"
+          title="Settings"
+        >
+          <Settings className="w-4 h-4" />
+        </button>
       </div>
     </aside>
   );
 };
-
-interface ChatItemProps {
-  chat: ChatSummary;
-  subtitle: string;
-  isActive: boolean;
-  isMenuOpen: boolean;
-  onToggleMenu: (e: React.MouseEvent) => void;
-  onSelect: () => void;
-  onDelete: (e: React.MouseEvent) => void;
-}
-
-const ChatItem: React.FC<ChatItemProps> = ({
-  chat,
-  subtitle,
-  isActive,
-  isMenuOpen,
-  onToggleMenu,
-  onSelect,
-  onDelete,
-}) => (
-  <div
-    onClick={onSelect}
-    className={`group relative flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer text-left transition-all ${
-      isActive
-        ? 'bg-[#FAF8F5] text-[#1C1917] border border-[#3B82F6]/70 shadow-xs ring-1 ring-[#3B82F6]/30'
-        : 'hover:bg-[#EAE5DB] text-[#44403C] hover:text-[#1C1917] border border-transparent'
-    }`}
-  >
-    <div className="overflow-hidden pr-2">
-      <div className="text-xs truncate font-semibold text-[#1C1917]">
-        {getChatTitle(chat)}
-      </div>
-      <div className="text-[10px] text-[#8C827A] mt-0.5">{subtitle}</div>
-    </div>
-
-    {/* Options button */}
-    <div className="relative shrink-0">
-      <button
-        onClick={onToggleMenu}
-        className="p-1 text-[#8C827A] hover:text-[#1C1917] rounded-md hover:bg-[#DDD6C8] transition cursor-pointer"
-        title="Note options"
-      >
-        <MoreVertical className="w-3.5 h-3.5" />
-      </button>
-
-      {/* Dropdown Menu */}
-      {isMenuOpen && (
-        <div className="absolute right-0 top-6 z-30 w-28 bg-[#FFFFFF] border border-[#E5DDD1] rounded-xl shadow-lg py-1 text-xs animate-in fade-in duration-150">
-          <button
-            onClick={onDelete}
-            className="w-full px-3 py-1.5 text-left text-red-600 hover:bg-[#FDF2F2] flex items-center gap-1.5 transition cursor-pointer font-medium"
-          >
-            <Trash2 className="w-3 h-3" />
-            <span>Delete Note</span>
-          </button>
-        </div>
-      )}
-    </div>
-  </div>
-);

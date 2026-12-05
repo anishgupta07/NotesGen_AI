@@ -383,19 +383,30 @@ if run_btn:
 
             transcript = None
 
-            # 1. Fast path: check for YouTube subtitles
+            # 1. YouTube URL: Gemini video understanding or authorized captions
             if "youtube.com" in source or "youtu.be" in source:
                 update_step("transcript", "active")
-                transcript = get_youtube_transcript_with_timestamps(source)
+                from core.config import get_settings
+                from core.gemini_video import analyze_youtube_video_with_gemini, format_video_evidence_as_transcript
+                if get_settings().has_gemini():
+                    try:
+                        extracted = analyze_youtube_video_with_gemini(source)
+                        transcript = format_video_evidence_as_transcript(extracted)
+                    except Exception:
+                        transcript = None
+                if not transcript:
+                    transcript = get_youtube_transcript_with_timestamps(source)
                 if transcript:
                     update_step("transcript", "done")
-
-            # 2. Fallback: download audio and transcribe
-            if not transcript:
+            else:
+                # 2. Local file path: process audio and transcribe
                 update_step("transcript", "active")
                 chunks = process_input(source)
                 transcript = transcribe_all(chunks, language, auto_cleanup=True)
                 update_step("transcript", "done")
+
+            if not transcript:
+                raise RuntimeError("Could not retrieve video understanding or authorized captions. Please upload a local audio/video file instead.")
 
             # 3. Educational & Academic Guardrail Layer
             update_step("guardrail", "active")

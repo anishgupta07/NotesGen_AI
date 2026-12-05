@@ -6,9 +6,11 @@
 node_modules
 frontend/node_modules
 frontend/dist
-data/vector_db
-data/downloads
-data/notesgen.db
+data/
+downloades/
+downloads/
+.pytest_cache
+tests/
 __pycache__
 *.py[cod]
 .DS_Store

@@ -80,9 +80,14 @@ def is_cloud_environment() -> bool:
     )
 
 
+def _data_directory() -> Path:
+    root = Path(__file__).resolve().parents[1]
+    return (root / (os.getenv("DATA_DIR", "").strip() or "data")).resolve()
+
+
 def _resolve_jwt_secret() -> str:
     env_secret = (os.getenv("JWT_SECRET") or "").strip()
-    if env_secret:
+    if env_secret and env_secret != "change_this_to_a_long_random_secret_in_production":
         if len(env_secret) < 16:
             logger.warning("JWT_SECRET is shorter than 16 characters; configure a strong random secret.")
         return env_secret
@@ -92,11 +97,27 @@ def _resolve_jwt_secret() -> str:
             "JWT_SECRET environment variable is required in cloud/production deployments."
         )
 
-    logger.warning(
-        "JWT_SECRET is not set. Using an ephemeral runtime secret for local development; "
-        "existing sessions will invalidate on restart."
-    )
-    return secrets.token_urlsafe(32)
+    # Publish a complete key atomically, including on concurrent first starts.
+    import tempfile
+    directory = _data_directory()
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / ".session-key"
+    if not path.exists():
+        with tempfile.NamedTemporaryFile(dir=directory, delete=False) as tmp:
+            tmp.write(secrets.token_urlsafe(48).encode("ascii"))
+        try:
+            if os.name == "nt":
+                os.rename(tmp.name, path)  # Windows refuses to replace an existing key.
+            else:
+                os.link(tmp.name, path)
+        except FileExistsError:
+            pass
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+    secret = path.read_text(encoding="ascii").strip()
+    if len(secret) < 32:
+        raise RuntimeError("Invalid local session key. Configure JWT_SECRET.")
+    return secret
 
 
 @dataclass(frozen=True)
@@ -198,8 +219,7 @@ class Settings:
 
 
 def load_settings_from_env() -> Settings:
-    data_dir_env = (os.getenv("DATA_DIR") or "").strip()
-    data_dir = Path(data_dir_env) if data_dir_env else Path(__file__).resolve().parent.parent / "data"
+    data_dir = _data_directory()
 
     allow_paid = _parse_bool(os.getenv("ALLOW_PAID_USAGE"), False)
     gemini_model = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip() or "gemini-2.5-flash"

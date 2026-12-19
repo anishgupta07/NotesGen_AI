@@ -104,7 +104,7 @@ def transcribe_all(
                 text = transcribe_chunk(chunk, language=language)
                 offset_min = i * 10
                 if text.strip():
-                    segments.append(f"[{offset_min:02d}:00] {text.strip()}")
+                    segments.append(f"[{offset_min:02d}:00 - {offset_min + 9:02d}:59] {text.strip()}")
             finally:
                 if auto_cleanup and os.path.exists(chunk):
                     try:

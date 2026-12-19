@@ -11,7 +11,7 @@ from typing import List, Optional
 
 import static_ffmpeg
 
-static_ffmpeg.add_paths()
+static_ffmpeg.add_paths(weak=True)
 
 from core.config import get_settings
 
@@ -24,21 +24,11 @@ def get_downloads_dir() -> str:
     return str(settings.data_dir / "downloads")
 
 
-def cleanup_downloads_dir(preserve_paths: Optional[List[str]] = None) -> None:
-    """Remove temporary audio/upload files in data/downloads."""
-    download_dir = get_downloads_dir()
-    preserved = {os.path.abspath(p) for p in (preserve_paths or []) if p}
-    if not os.path.exists(download_dir):
-        return
-    for item in os.listdir(download_dir):
-        item_path = os.path.join(download_dir, item)
-        if os.path.abspath(item_path) in preserved:
-            continue
-        if os.path.isfile(item_path):
-            try:
-                os.remove(item_path)
-            except Exception:
-                pass
+def cleanup_upload(path: str) -> None:
+    """Only remove a server-created upload workspace, never the shared root."""
+    directory = Path(path).resolve().parent
+    if directory.parent == Path(get_downloads_dir()).resolve() and directory.name.startswith("job-"):
+        shutil.rmtree(directory, ignore_errors=True)
 
 
 def validate_uploaded_media_filename(filename: Optional[str]) -> str:
@@ -52,7 +42,7 @@ def validate_uploaded_media_filename(filename: Optional[str]) -> str:
 
 def convert_to_mp3(input_path: str) -> str:
     """Convert an uploaded local audio/video file to lightweight 64kbps mono 16kHz MP3 via FFmpeg."""
-    download_dir = get_downloads_dir()
+    download_dir = os.path.dirname(input_path)
     file_id = f"upload_{uuid.uuid4().hex[:8]}"
     output_path = os.path.join(download_dir, f"{file_id}.mp3")
     ffmpeg_exe = shutil.which("ffmpeg") or "ffmpeg"
@@ -79,14 +69,10 @@ def convert_to_mp3(input_path: str) -> str:
     return output_path
 
 
-def chunk_audio(audio_path: str, max_chunk_mb: int = 22) -> List[str]:
+def chunk_audio(audio_path: str) -> List[str]:
     """Split large MP3 files into <= 22MB / 10-minute chunks via streaming FFmpeg."""
     if not os.path.exists(audio_path):
         return []
-
-    file_size_mb = os.path.getsize(audio_path) / (1024 * 1024)
-    if file_size_mb <= max_chunk_mb:
-        return [audio_path]
 
     ffmpeg_exe = shutil.which("ffmpeg") or "ffmpeg"
     base_name = os.path.splitext(audio_path)[0]
@@ -136,7 +122,6 @@ def process_uploaded_media(file_path: str) -> List[str]:
     """Convert an uploaded local audio/video file into compressed 10-minute MP3 chunks."""
     if not os.path.exists(file_path):
         raise ValueError("Uploaded file could not be found on disk.")
-    cleanup_downloads_dir(preserve_paths=[file_path])
     mp3_path = convert_to_mp3(file_path)
     return chunk_audio(mp3_path)
 

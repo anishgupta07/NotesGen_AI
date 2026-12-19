@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import tempfile
+from starlette.concurrency import run_in_threadpool
 from contextlib import asynccontextmanager
 import json
 import logging
@@ -29,7 +31,7 @@ from core.auth import (
     needs_password_rehash,
     verify_password,
 )
-from core.audio_processor import cleanup_downloads_dir, get_downloads_dir, validate_uploaded_media_filename
+from core.audio_processor import cleanup_upload, get_downloads_dir, validate_uploaded_media_filename
 from core.config import get_settings
 from core.db import (
     add_message,
@@ -47,7 +49,8 @@ from core.db import (
     list_folders,
     list_personal_notes,
     list_practice_attempts,
-    record_usage,
+    reserve_chat_usage,
+    release_chat_usage,
     rename_folder,
     save_practice_attempt,
     update_chat_metadata,
@@ -62,10 +65,12 @@ from core.job_manager import (
     get_job,
     list_user_jobs,
     recover_stale_jobs,
+    start_pending_jobs,
+    resume_job,
 )
 from core.pdf_exporter import generate_lecture_pdf_bytes
 from core.provider_router import get_langsmith_status, redact_secrets
-from core.rate_limiter import QuotaExceededError, check_user_chat_quota, get_user_quota_summary
+from core.rate_limiter import QuotaExceededError, get_user_quota_summary
 from core.youtube_helper import discover_playlist_videos, normalize_youtube_url
 from rag.isolated_engine import query_isolated_rag
 
@@ -76,8 +81,8 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    cleanup_downloads_dir()
     recovered = recover_stale_jobs()
+    start_pending_jobs()
     if recovered:
         logger.info("Recovered %d interrupted generation job(s) from previous run.", recovered)
     yield
@@ -370,39 +375,46 @@ def api_queue_playlist_lectures(req: PlaylistQueueRequest, current_user: Dict[st
     """Queue selected lectures safely up to remaining user quota (never launches huge playlists at once)."""
     if not req.urls:
         raise HTTPException(status_code=400, detail="Select at least one lecture from the playlist.")
-    quota = get_user_quota_summary(current_user["id"])
-    remaining = max(0, int(quota["daily_generation_limit"]) - int(quota["daily_generation_used"]))
-    if remaining <= 0:
-        raise HTTPException(
-            status_code=429,
-            detail=f"Daily generation limit ({quota['daily_generation_limit']}/day) reached.",
-        )
-
-    # Queue only first selected lecture immediately when concurrency is 1, and return remaining queued metadata
-    selected = req.urls[: min(len(req.urls), max(1, remaining))]
-    first_url = selected[0]
     try:
-        job = enqueue_youtube_job(
-            user_id=current_user["id"],
-            url=first_url,
-            language=req.language,
-            note_style=req.style,
-            subject_hint=req.subject_hint,
-            folder_id=req.folder_id,
-            source_type="playlist_item",
-            run_async=True,
+        return enqueue_youtube_job(
+            user_id=current_user["id"], url=req.urls[0], playlist_urls=req.urls,
+            language=req.language, note_style=req.style, subject_hint=req.subject_hint,
+            folder_id=req.folder_id, source_type="playlist_item",
         )
     except QuotaExceededError as exc:
         raise HTTPException(status_code=429, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    return {
-        "started_job": job,
-        "accepted_urls": selected,
-        "deferred_urls": selected[1:],
-        "skipped_due_to_quota": req.urls[len(selected) :],
-    }
+
+@app.post("/api/jobs/{job_id}/resume")
+def api_resume_job(job_id: str, current_user: Dict[str, Any] = Depends(get_current_user)):
+    try:
+        return resume_job(job_id, current_user["id"])
+    except QuotaExceededError as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+async def _store_upload(file: UploadFile, ext: str, max_mb: int) -> str:
+    limit = max_mb * 1024 * 1024
+    directory = tempfile.mkdtemp(prefix="job-", dir=get_downloads_dir())
+    path = str(Path(directory) / ("source" + ext))
+    try:
+        size = 0
+        with open(path, "xb") as target:
+            while block := await file.read(1024 * 1024):
+                size += len(block)
+                if size > limit:
+                    raise HTTPException(status_code=413, detail=f"Upload exceeds {max_mb} MB.")
+                await run_in_threadpool(target.write, block)
+        if not size:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+        return path
+    except BaseException:
+        cleanup_upload(path)
+        raise
 
 
 @app.post("/api/jobs/upload")
@@ -421,21 +433,10 @@ async def api_create_upload_job(
         raise HTTPException(status_code=400, detail=str(exc))
 
     max_bytes = s.max_upload_mb * 1024 * 1024
-    contents = await file.read()
-    if not contents:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-    if len(contents) > max_bytes:
-        raise HTTPException(
-            status_code=413,
-            detail=f"Uploaded file exceeds the {s.max_upload_mb} MB server limit.",
-        )
-
-    temp_path = os.path.join(get_downloads_dir(), f"upload_{uuid.uuid4().hex[:10]}{ext}")
-    with open(temp_path, "wb") as f:
-        f.write(contents)
+    temp_path = await _store_upload(file, ext, s.max_upload_mb)
 
     try:
-        return enqueue_upload_job(
+        return await run_in_threadpool(enqueue_upload_job,
             user_id=current_user["id"],
             temp_file_path=temp_path,
             original_filename=os.path.basename(file.filename or f"upload{ext}"),
@@ -446,7 +447,11 @@ async def api_create_upload_job(
             run_async=True,
         )
     except QuotaExceededError as exc:
+        cleanup_upload(temp_path)
         raise HTTPException(status_code=429, detail=str(exc))
+    except Exception:
+        cleanup_upload(temp_path)
+        raise
 
 
 @app.get("/api/jobs")
@@ -473,22 +478,10 @@ def api_cancel_job(job_id: str, current_user: Dict[str, Any] = Depends(get_curre
 @app.get("/api/jobs/{job_id}/stream")
 async def api_stream_job(
     job_id: str,
-    token: Optional[str] = None,
-    authorization: Optional[str] = Header(None),
+    current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    """SSE endpoint streaming real generation stages (supports Authorization header or query token for EventSource)."""
-    raw_token = None
-    if authorization and authorization.startswith("Bearer "):
-        raw_token = authorization.split(" ", 1)[1].strip()
-    elif token:
-        raw_token = token.strip()
-    if not raw_token:
-        raise HTTPException(status_code=401, detail="Authentication required.")
-    payload = decode_access_token(raw_token)
-    if not payload or "user_id" not in payload:
-        raise HTTPException(status_code=401, detail="Invalid or expired token.")
-    user_id = payload["user_id"]
-
+    """Stream job updates using the same authenticated session as the workspace."""
+    user_id = current_user["id"]
     initial = get_job(job_id, user_id=user_id)
     if not initial:
         raise HTTPException(status_code=404, detail="Generation job not found.")
@@ -503,7 +496,7 @@ async def api_stream_job(
             if fingerprint != last_fingerprint:
                 last_fingerprint = fingerprint
                 yield f"data: {json.dumps(current, ensure_ascii=False)}\n\n"
-            if current["status"] in {"COMPLETED", "FAILED", "CANCELLED"}:
+            if current["status"] in {"COMPLETED", "FAILED", "CANCELLED", "PARTIALLY_COMPLETED"}:
                 break
             await asyncio.sleep(0.8)
 
@@ -558,16 +551,10 @@ async def api_generate_from_file(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    contents = await file.read()
-    if not contents or len(contents) > s.max_upload_mb * 1024 * 1024:
-        raise HTTPException(status_code=400, detail=f"File must be non-empty and <= {s.max_upload_mb} MB.")
-
-    temp_path = os.path.join(get_downloads_dir(), f"upload_{uuid.uuid4().hex[:10]}{ext}")
-    with open(temp_path, "wb") as f:
-        f.write(contents)
+    temp_path = await _store_upload(file, ext, s.max_upload_mb)
 
     try:
-        job = enqueue_upload_job(
+        job = await run_in_threadpool(enqueue_upload_job,
             user_id=current_user["id"],
             temp_file_path=temp_path,
             original_filename=os.path.basename(file.filename or f"upload{ext}"),
@@ -578,7 +565,11 @@ async def api_generate_from_file(
             run_async=False,
         )
     except QuotaExceededError as exc:
+        cleanup_upload(temp_path)
         raise HTTPException(status_code=429, detail=str(exc))
+    except Exception:
+        cleanup_upload(temp_path)
+        raise
 
     if job.get("status") != "COMPLETED" or not job.get("chat_id"):
         raise HTTPException(status_code=400, detail=job.get("error_message") or "Failed to process uploaded file.")
@@ -737,15 +728,18 @@ def api_ask_question(
     if not chat:
         raise HTTPException(status_code=404, detail="Lecture not found or access denied.")
 
-    allowed, quota_msg = check_user_chat_quota(current_user["id"])
-    if not allowed:
-        raise HTTPException(status_code=429, detail=quota_msg)
-
     question = req.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
-    user_msg = add_message(chat_id, "user", question)
+    reservation = reserve_chat_usage(current_user["id"])
+    if not reservation:
+        raise HTTPException(status_code=429, detail="Daily doubt-tutor chat limit reached.")
+    try:
+        user_msg = add_message(chat_id, "user", question)
+    except Exception:
+        release_chat_usage(reservation)
+        raise
     try:
         answer = query_isolated_rag(
             chat_id=chat_id,
@@ -759,8 +753,8 @@ def api_ask_question(
                 "tags": ["doubt_tutor"],
             },
         )
-        record_usage(current_user["id"], "chat", provider="rag")
     except Exception as exc:
+        release_chat_usage(reservation)
         logger.error(
             "RAG chat failed request_id=%s chat_id=%s err=%s",
             request_id,
@@ -814,7 +808,9 @@ if frontend_dist.exists():
     async def serve_react_app(full_path: str):
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Endpoint not found")
-        file_path = frontend_dist / full_path
+        file_path = (frontend_dist / full_path).resolve()
+        if not file_path.is_relative_to(frontend_dist.resolve()):
+            raise HTTPException(status_code=404, detail="File not found")
         if file_path.exists() and file_path.is_file():
             return FileResponse(file_path)
         return FileResponse(frontend_dist / "index.html")

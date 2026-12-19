@@ -238,6 +238,7 @@ SECURITY & GROUNDING RULES:
 4. HONEST GAP REPORTING: If the retrieved lecture context does not cover the asked detail, say clearly: "This specific detail was not covered in the lecture."
 5. ANALOGIES FIRST: Prefer the instructor's original analogies and examples from the context before textbook definitions.
 6. {lang_rule}
+7. If asked for a diagram, use a fenced mermaid code block with a complete flowchart TD or sequenceDiagram grounded in the lecture. Follow it with a brief explanation.
 
 {history_context}Retrieved Lecture Context:
 {{context}}"""

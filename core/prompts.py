@@ -123,7 +123,12 @@ STRICT AUTHORING & ATTRIBUTION RULES:
 3. HONEST ATTRIBUTION: If you add a clarifying intuition, supplementary explanation, or extra example to help the student understand better, you MUST set `sourceType: "ai_explanation"` or `sourceType: "ai_example"`. NEVER falsely label an AI-invented analogy as `"instructor"`.
 4. ADAPTIVE BLOCKS (DO NOT FORCE IRRELEVANT SECTIONS):
    - Use `paragraph`, `definition`, `intuition`, `analogy`, `example`, `step_list`, `bullet_list`, `table`, `formula`, `code`, `diagram`, `dry_run`, `observation`, `warning`, `key_takeaway`, `comparison`, `question`, `solution`, `source_reference`.
-   - Only emit `diagram` (valid Mermaid syntax, e.g., `flowchart TD` or `sequenceDiagram`) when a visual genuinely clarifies structure/flow. Quote labels containing parentheses.
+   - For a process, architecture, algorithm, or relationship include a diagram explaining the main idea.
+   - For type "diagram", put the COMPLETE Mermaid source in the "content" string, including the first line.
+     "diagramType" alone cannot draw anything. Never return empty content. Use a concise title and quote node labels.
+     Example: {{"type":"diagram","title":"Request path","diagramType":"flowchart TD","content":"flowchart TD\\n  A[\\"Client\\"] -->|Request| B[\\"Server\\"]","sourceType":"ai_explanation"}}
+     Only use entities supported by the lecture. Use plain text labels, no HTML, links, directives or markdown fences.
+     Follow the diagram with one sentence explaining how to read it.
    - Only emit `formula` (valid KaTeX LaTeX without outer `$$`) or `code` (set `language`) when relevant to the concept.
 5. SOURCE REFERENCES: Attach accurate `sourceReferences` (`startTime`, `endTime` in integer seconds) to each concept based on the evidence timestamps.
 6. REVISION & PRACTICE FOR THIS CHAPTER:

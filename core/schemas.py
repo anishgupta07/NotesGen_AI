@@ -61,7 +61,7 @@ class SourceReference(BaseModel):
 class ContentBlock(BaseModel):
     type: BlockType
     title: Optional[str] = None
-    content: Optional[str] = None
+    content: Optional[str] = Field(default=None, description="For diagram blocks, include the full Mermaid definition here, starting with flowchart TD or sequenceDiagram.")
     items: Optional[List[str]] = None
     headers: Optional[List[str]] = None
     rows: Optional[List[List[str]]] = None

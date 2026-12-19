@@ -6,6 +6,15 @@ import os
 import sys
 from pathlib import Path
 
+# Never trace test fixtures or initialize the user's live database during collection.
+import tempfile
+_test_root = tempfile.TemporaryDirectory()
+os.environ["DATA_DIR"] = _test_root.name
+os.environ["LANGCHAIN_TRACING_V2"] = "false"
+os.environ["LANGSMITH_TRACING"] = "false"
+os.environ["LANGCHAIN_API_KEY"] = ""
+os.environ["LANGSMITH_API_KEY"] = ""
+
 import pytest
 
 ROOT_DIR = Path(__file__).resolve().parent.parent

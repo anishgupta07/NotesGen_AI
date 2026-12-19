@@ -320,7 +320,7 @@ def test_gemini_fallback_to_authorized_transcript(isolated_env):
     with patch("core.job_manager.fetch_video_oembed_metadata", return_value={"title": "Fallback Lecture", "public": True}), \
          patch("core.job_manager.analyze_youtube_video_with_gemini", side_effect=GeminiVideoUnavailableError("Quota")), \
          patch("core.job_manager.get_youtube_transcript_with_timestamps", return_value="[00:00] BFS uses a queue for level order traversal in graphs."), \
-         patch("core.guardrail.check_video_educational", return_value=(True, "Educational")), \
+         patch("core.job_manager.check_video_educational", return_value=(True, "Educational")), \
          patch("core.notes_generator._invoke_structured_json", side_effect=[_mock_outline(), _mock_chapter_payload()]):
         res = client.post(
             "/api/generate-notes",
@@ -351,7 +351,7 @@ def test_file_upload_validation_and_playlist_discovery_and_job_cancel(isolated_e
     # Valid upload mocked
     with patch("core.job_manager.process_uploaded_media", return_value=["chunk.mp3"]), \
          patch("core.job_manager.transcribe_all", return_value="[00:00] Dynamic programming memoization tutorial."), \
-         patch("core.guardrail.check_video_educational", return_value=(True, "Educational")), \
+         patch("core.job_manager.check_video_educational", return_value=(True, "Educational")), \
          patch("core.notes_generator._invoke_structured_json", side_effect=[_mock_outline(), _mock_chapter_payload()]):
         good_up = client.post(
             "/api/generate-from-file",
@@ -403,3 +403,69 @@ def test_file_upload_validation_and_playlist_discovery_and_job_cancel(isolated_e
     db.close()
     assert recover_stale_jobs() == 1
 
+
+
+def test_interrupted_chapter_resumes_once_without_caching_partial(isolated_env):
+    from core import job_manager as jobs
+    from core.cache import build_cache_key, get_cached_payload
+    from core.db import create_user, get_daily_usage_count, get_all_chats
+
+    uid = create_user("A", "a@example.org", "unused")["id"]
+    outline = _mock_outline()
+    outline.chapters.append(outline.chapters[0].model_copy(update={"id": "chapter-2"}))
+    with patch.object(jobs, "fetch_video_oembed_metadata", return_value={"public": True}), \
+         patch.object(jobs, "analyze_youtube_video_with_gemini", return_value=_mock_video_evidence()), \
+         patch("core.notes_generator.time.sleep"), \
+         patch("core.notes_generator._invoke_structured_json",
+               side_effect=[outline, _mock_chapter_payload(), RuntimeError("interrupted")]):
+        job = jobs.enqueue_youtube_job(uid, "https://youtu.be/8hly31xKli0", run_async=False)
+    assert job["status"] == "PARTIALLY_COMPLETED"
+    assert job["completed_chapters"] == 1 and job["total_chapters"] == 2
+    key = build_cache_key("notes", "8hly31xKli0")
+    assert get_cached_payload(key) is None
+    assert get_daily_usage_count(uid, "generation") == 0
+    with patch.object(jobs._EXECUTOR, "submit", side_effect=lambda fn, *args: fn(*args)), \
+         patch("core.notes_generator._invoke_structured_json", return_value=_mock_chapter_payload()) as model:
+        result = jobs.resume_job(job["id"], uid)
+        assert result["status"] == "COMPLETED"
+        assert model.call_count == 1
+        jobs._run_job(job["id"])
+    assert len(get_cached_payload(key)["chapters"]) == 2
+    assert len(get_all_chats(uid)) == 1
+    assert get_daily_usage_count(uid, "generation") == 1
+
+
+def test_playlist_survives_restart_and_advances_without_browser(isolated_env):
+    from core import job_manager as jobs
+    from core.db import create_user
+    uid = create_user("B", "b@example.org", "unused")["id"]
+    urls = ["https://youtu.be/8hly31xKli0", "https://youtu.be/9bZkp7q19f0"]
+    with patch.object(jobs._EXECUTOR, "submit"):
+        result = jobs.enqueue_youtube_job(uid, urls[0], playlist_urls=urls, source_type="playlist_item")
+        assert result["accepted_urls"] == urls
+        jobs._update_job(result["started_job"]["id"], status="ANALYZING_VIDEO")
+    assert jobs.recover_stale_jobs() == 1
+    def finish(job_id):
+        jobs._update_job(job_id, status="COMPLETED")
+    with patch.object(jobs._EXECUTOR, "submit", side_effect=lambda fn, *args: fn(*args)), \
+         patch.object(jobs, "_execute_youtube_job", side_effect=finish) as worker:
+        jobs.start_pending_jobs()
+        assert worker.call_count == 2
+    assert [j["status"] for j in jobs.list_user_jobs(uid)] == ["COMPLETED", "COMPLETED"]
+
+
+def test_account_and_session_survive_local_restart(isolated_env, monkeypatch):
+    import server
+    from core import config
+    monkeypatch.delenv("JWT_SECRET")
+    monkeypatch.setattr(config, "is_cloud_environment", lambda: False)
+    reset_settings_cache()
+    client = TestClient(server.app)
+    account = client.post("/api/auth/register", json={
+        "name": "Student", "email": "student@example.org", "password": "testing123"
+    }).json()
+    reset_settings_cache()
+    init_db()
+    response = client.get("/api/auth/me", headers={"Authorization": "Bearer " + account["token"]})
+    assert response.status_code == 200
+    assert response.json()["id"] == account["user"]["id"]

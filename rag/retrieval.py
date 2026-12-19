@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
-from langchain_community.retrievers import TFIDFRetriever
+from sklearn.feature_extraction.text import TfidfVectorizer
 from langchain_core.documents import Document
 
 
@@ -33,40 +33,44 @@ def retrieve_relevant_documents(
         return []
 
     norm_q = normalize_query(question) or question
-    k_base = min(len(docs), max(k * 2, 8))
-    retriever = TFIDFRetriever.from_documents(docs, k=k_base)
-    candidates = retriever.invoke(norm_q)
+    # Score every chunk so a precise timestamp can win even with no keyword overlap.
+    vectorizer = TfidfVectorizer(token_pattern=r"(?u)\b\w+\b", ngram_range=(1, 2))
+    try:
+        matrix = vectorizer.fit_transform([doc.page_content for doc in docs])
+        similarity = (matrix @ vectorizer.transform([norm_q]).T).toarray().ravel()
+    except ValueError:
+        similarity = [0.0] * len(docs)
 
     target_sec = extract_query_timestamp_seconds(question)
     q_terms = set(re.findall(r"[a-z0-9]{3,}", norm_q.lower()))
 
     scored: List[tuple[float, int, Document]] = []
-    seen_contents = set()
-    for rank, doc in enumerate(candidates):
-        if doc.page_content in seen_contents:
-            continue
-        seen_contents.add(doc.page_content)
-
-        score = float(k_base - rank)
+    for rank, doc in enumerate(docs):
+        score = float(similarity[rank])
         meta: Dict[str, Any] = doc.metadata or {}
         start_sec = meta.get("start_time")
         end_sec = meta.get("end_time")
 
         if target_sec is not None and isinstance(start_sec, int) and isinstance(end_sec, int):
             if start_sec <= target_sec <= end_sec:
-                score += 10.0
+                score += 2.0
             elif abs(start_sec - target_sec) <= 90:
-                score += 4.0
+                score += 0.35
 
         chap_title = str(meta.get("chapter_title") or "").lower()
         concept_title = str(meta.get("concept_title") or "").lower()
         if q_terms and any(t in chap_title or t in concept_title for t in q_terms):
-            score += 2.5
+            score += 0.15
 
-        if meta.get("chunk_type") == "concept_note":
-            score += 1.0
+        if score <= 0:
+            continue
+        if meta.get("chunk_type") == "source_evidence":
+            score += 0.05
 
         scored.append((score, rank, doc))
 
     scored.sort(key=lambda item: (-item[0], item[1]))
-    return [item[2] for item in scored[:k]]
+    unique = {}
+    for _, _, doc in scored:
+        unique.setdefault(doc.page_content, doc)
+    return list(unique.values())[:k]

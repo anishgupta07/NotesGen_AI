@@ -205,10 +205,12 @@ def query_isolated_rag(
 
     docs = _load_documents(chat_id, user_id=user_id)
     retrieval_query = clean_question
-    if len(clean_question.split()) <= 6:
+    if len(clean_question.split()) <= 6 and ":" not in clean_question:
         prev_context = " ".join(m.get("content", "")[:120] for m in (recent_history or [])[-2:])
         retrieval_query = f"{video_title} {prev_context} {clean_question}".strip()
     selected_docs = retrieve_relevant_documents(docs, retrieval_query, k=6)
+    if not selected_docs:
+        return "I couldn't find supporting material in this lecture. Try a chapter title or timestamp."
     context_str = _format_context(selected_docs)
 
     history_context = ""

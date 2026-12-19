@@ -712,6 +712,7 @@ export const App: React.FC = () => {
                   />
                   <div className="fixed inset-y-14 right-0 z-40 w-full max-w-sm md:static md:z-auto md:w-80 xl:w-96 shrink-0 h-[calc(100vh-3.5rem)] md:h-full overflow-hidden shadow-xl md:shadow-none">
                     <StudyCompanion
+                      theme={theme}
                       chat={activeChat}
                       activeChapter={activeChapter}
                       seekToSeconds={seekSeconds}

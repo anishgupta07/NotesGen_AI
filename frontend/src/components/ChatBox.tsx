@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { DiagramBlock } from './DiagramBlock';
 import ReactMarkdown from 'react-markdown';
 import { Loader2, Send } from 'lucide-react';
 import { ChatMessage } from '../types';
@@ -9,10 +10,12 @@ interface ChatBoxProps {
   onSendMessage: (question: string) => Promise<void>;
   isSending: boolean;
   language?: string;
+  theme?: 'light' | 'dark';
 }
 
 export const ChatBox: React.FC<ChatBoxProps> = ({
   videoTitle,
+  theme,
   messages,
   onSendMessage,
   isSending,
@@ -91,8 +94,12 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
                         p: ({ children }) => <p className="my-1 leading-relaxed">{children}</p>,
                         ul: ({ children }) => <ul className="list-disc pl-4 space-y-1 my-1">{children}</ul>,
                         ol: ({ children }) => <ol className="list-decimal pl-4 space-y-1 my-1">{children}</ol>,
+                        pre: ({ children }) => <>{children}</>,
                         code: ({ children, className }) =>
-                          className ? (
+                          className === 'language-mermaid' ? (
+                            m.id.startsWith('draft-') ? <span>Preparing diagram...</span> :
+                              <DiagramBlock code={String(children)} theme={theme} />
+                          ) : className ? (
                             <pre className="p-2.5 rounded-lg bg-[#1A1A1A] text-neutral-100 overflow-x-auto text-[11px] font-mono my-1.5">
                               <code>{children}</code>
                             </pre>

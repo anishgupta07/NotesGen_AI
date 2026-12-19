@@ -13,6 +13,7 @@ import { formatSeconds } from '../utils/formatTime';
 import { ChatBox } from './ChatBox';
 
 interface StudyCompanionProps {
+  theme: 'light' | 'dark';
   chat: ChatDetail;
   activeChapter?: Chapter;
   seekToSeconds: number | null;
@@ -28,6 +29,7 @@ type CompanionTab = 'tutor' | 'notes' | 'bookmarks' | 'takeaways';
 
 export const StudyCompanion: React.FC<StudyCompanionProps> = ({
   chat,
+  theme,
   activeChapter,
   seekToSeconds,
   seekTrigger,
@@ -122,6 +124,7 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
       <div className="flex-1 overflow-hidden">
         {tab === 'tutor' && (
           <ChatBox
+            theme={theme}
             videoTitle={chat.title}
             messages={chat.messages}
             onSendMessage={onSendMessage}

@@ -54,10 +54,10 @@ export const ThemeSettings: React.FC<ThemeSettingsProps> = ({
                     : 'border-[var(--ng-border)] hover:bg-[var(--ng-surface-alt)]'
                 }`}
               >
-                <Sun className="w-4 h-4 text-amber-600" />
+                <Sun className="w-4 h-4 text-[var(--ng-accent)]" />
                 <div>
-                  <div className="text-xs">Warm Paper</div>
-                  <div className="text-[10px] text-[var(--ng-muted)]">Light academic</div>
+                  <div className="text-xs">Cool White</div>
+                  <div className="text-[10px] text-[var(--ng-muted)]">Slate and blue</div>
                 </div>
               </button>
               <button
@@ -71,7 +71,7 @@ export const ThemeSettings: React.FC<ThemeSettingsProps> = ({
               >
                 <Moon className="w-4 h-4 text-blue-400" />
                 <div>
-                  <div className="text-xs">Midnight Study</div>
+                  <div className="text-xs">Midnight Blue</div>
                   <div className="text-[10px] text-[var(--ng-muted)]">Dark focus</div>
                 </div>
               </button>

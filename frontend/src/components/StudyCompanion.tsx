@@ -95,18 +95,18 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
       )}
 
       {/* Companion Sub-Tabs */}
-      <div className="px-2.5 pt-2 pb-1.5 border-b border-[var(--ng-border)] flex items-center gap-1 bg-[var(--ng-surface-alt)] shrink-0 overflow-x-auto">
+      <div className="px-2.5 pt-2 pb-1.5 border-b border-[var(--ng-border)] grid grid-cols-4 items-stretch gap-1 bg-[var(--ng-surface-alt)] shrink-0">
         {[
-          { id: 'tutor', label: 'Doubt Tutor', icon: <MessageSquare className="w-3 h-3" /> },
+          { id: 'tutor', label: 'Ask AI', icon: <MessageSquare className="w-3 h-3" /> },
           { id: 'notes', label: 'My Notes', icon: <NotebookPen className="w-3 h-3" /> },
-          { id: 'bookmarks', label: `Bookmarks (${bookmarks.length})`, icon: <Bookmark className="w-3 h-3" /> },
+          { id: 'bookmarks', label: `Saved (${bookmarks.length})`, icon: <Bookmark className="w-3 h-3" /> },
           { id: 'takeaways', label: 'Takeaways', icon: <Sparkles className="w-3 h-3" /> },
         ].map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id as CompanionTab)}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
+            className={`px-0.5 py-1.5 rounded-lg text-[11px] font-medium flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
               tab === item.id
                 ? 'bg-[var(--ng-surface)] text-[var(--ng-text)] shadow-2xs font-semibold'
                 : 'text-[var(--ng-muted)] hover:text-[var(--ng-text)]'
@@ -139,7 +139,7 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
               <button
                 type="button"
                 onClick={handleSaveNote}
-                className="px-3 py-1 rounded-lg bg-[var(--ng-accent)] text-white text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1 rounded-lg bg-[var(--ng-button)] text-white text-[11px] font-medium flex items-center gap-1 cursor-pointer"
               >
                 {savedNotice ? <Check className="w-3 h-3" /> : null}
                 <span>{savedNotice ? 'Saved' : 'Save'}</span>

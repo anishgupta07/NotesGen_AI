@@ -203,7 +203,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           className="p-2 rounded-lg border border-[var(--ng-border)] text-[var(--ng-muted)] hover:text-[var(--ng-text)] cursor-pointer"
           title="Toggle light/dark theme"
         >
-          {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+          {theme === 'dark' ? <Sun className="w-4 h-4 text-[var(--ng-accent)]" /> : <Moon className="w-4 h-4" />}
         </button>
 
         <button
@@ -229,7 +229,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           <button
             type="button"
             onClick={onOpenAuth}
-            className="px-3.5 py-1.5 rounded-xl bg-[var(--ng-accent)] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-[var(--ng-button)] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <LogIn className="w-3.5 h-3.5" />
             <span>Sign In</span>

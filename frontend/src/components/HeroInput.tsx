@@ -364,7 +364,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
               (inputMode === 'upload' && !selectedFile) ||
               (inputMode === 'playlist' && !playlistUrl.trim() && selectedPlaylistUrls.size === 0)
             }
-            className="px-5 py-2.5 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] disabled:opacity-40 text-white text-xs md:text-sm font-semibold flex items-center gap-2 transition cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-[var(--ng-button)] hover:bg-[var(--ng-accent-hover)] disabled:opacity-40 text-white text-xs md:text-sm font-semibold flex items-center gap-2 transition cursor-pointer"
           >
             {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             <span>

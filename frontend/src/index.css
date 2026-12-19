@@ -1,18 +1,21 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @layer base {
   :root {
-    --ng-bg: #F8F7F2;
+    --ng-bg: #FCFDFF;
+    --ng-button: #2455CA;
     --ng-surface: #FFFFFF;
-    --ng-surface-alt: #F2F0E8;
-    --ng-sidebar: #EEECE5;
-    --ng-border: #E2DDD2;
-    --ng-text: #1B1B1B;
-    --ng-muted: #737169;
-    --ng-accent: #B73523;
-    --ng-accent-hover: #9C2B1B;
-    --ng-learning: #447B68;
+    --ng-surface-alt: #EEF3FB;
+    --ng-sidebar: #F3F6FB;
+    --ng-border: #D8E0ED;
+    --ng-text: #17233A;
+    --ng-muted: #52627A;
+    --ng-accent: #2455CA;
+    --ng-accent-hover: #1845AB;
+    --ng-learning: #107363;
     --font-serif: 'Fraunces', Georgia, serif;
     --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
@@ -20,16 +23,17 @@
   }
 
   [data-theme="dark"] {
-    --ng-bg: #111111;
-    --ng-surface: #202020;
-    --ng-surface-alt: #181818;
-    --ng-sidebar: #191919;
-    --ng-border: #2D2D2D;
-    --ng-text: #F5F5F5;
-    --ng-muted: #A3A3A3;
-    --ng-accent: #E05A47;
-    --ng-accent-hover: #EE6C59;
-    --ng-learning: #5BA88F;
+    --ng-bg: #0E1626;
+    --ng-button: #2D5CD7;
+    --ng-surface: #162237;
+    --ng-surface-alt: #1C2B43;
+    --ng-sidebar: #111C2E;
+    --ng-border: #30405B;
+    --ng-text: #EFF4FF;
+    --ng-muted: #A9B8D1;
+    --ng-accent: #93BAFF;
+    --ng-accent-hover: #2451C5;
+    --ng-learning: #60D6B3;
   }
 
   body {
@@ -66,3 +70,19 @@
 ::-webkit-scrollbar-thumb:hover {
   background: var(--ng-accent);
 }
+
+.live-cursor::after {
+  content: "";
+  display: inline-block;
+  width: 0.43em;
+  height: 1em;
+  vertical-align: -0.12em;
+  margin-left: 0.25em;
+  border-radius: 2px;
+  background: var(--ng-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-cursor::after { animation: caret-pulse 1s ease-in-out infinite alternate; }
+}
+@keyframes caret-pulse { to { opacity: 0.25; } }

@@ -114,7 +114,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onNewNotes}
-          className="w-full py-2.5 px-3 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+          className="w-full py-2.5 px-3 rounded-xl bg-[var(--ng-button)] hover:bg-[var(--ng-accent-hover)] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>New Notes</span>
@@ -181,7 +181,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               />
               <button
                 type="submit"
-                className="px-2 py-1 rounded-lg bg-[var(--ng-accent)] text-white text-[11px] cursor-pointer"
+                className="px-2 py-1 rounded-lg bg-[var(--ng-button)] text-white text-[11px] cursor-pointer"
               >
                 Add
               </button>

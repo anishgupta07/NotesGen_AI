@@ -35,7 +35,7 @@ const SOURCE_BADGE: Record<string, { label: string; className: string }> = {
   },
   ai_example: {
     label: 'AI Example',
-    className: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25',
+    className: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25',
   },
 };
 
@@ -144,7 +144,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
 
   if (block.type === 'paragraph') {
     return (
-      <div className="my-2.5 text-sm md:text-[15px] leading-7 text-[var(--ng-text)]">
+      <div className="my-2.5 text-[15px] md:text-base leading-7 text-[var(--ng-text)]">
         {block.title && <span className="font-semibold mr-1.5">{block.title}:</span>}
         <span className="whitespace-pre-line">{block.content}</span>
         {renderAttribution()}
@@ -162,7 +162,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
           </div>
         )}
         <ListTag
-          className={`pl-5 space-y-1.5 text-sm md:text-[15px] leading-relaxed text-[var(--ng-text)] ${
+          className={`pl-5 space-y-1.5 text-[15px] md:text-base leading-7 text-[var(--ng-text)] ${
             block.type === 'step_list' ? 'list-decimal' : 'list-disc'
           }`}
         >
@@ -230,23 +230,23 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
       defaultLabel: 'Key Observation',
     },
     intuition: {
-      border: 'border-amber-500/35',
-      bg: 'bg-amber-500/8',
-      labelColor: 'text-amber-800 dark:text-amber-300',
+      border: 'border-indigo-500/35',
+      bg: 'bg-indigo-500/8',
+      labelColor: 'text-indigo-800 dark:text-indigo-300',
       icon: <Lightbulb className="w-3.5 h-3.5" />,
       defaultLabel: 'Intuition',
     },
     analogy: {
-      border: 'border-amber-500/35',
-      bg: 'bg-amber-500/8',
-      labelColor: 'text-amber-800 dark:text-amber-300',
+      border: 'border-indigo-500/35',
+      bg: 'bg-indigo-500/8',
+      labelColor: 'text-indigo-800 dark:text-indigo-300',
       icon: <Lightbulb className="w-3.5 h-3.5" />,
       defaultLabel: 'Analogy',
     },
     example: {
-      border: 'border-amber-500/30',
-      bg: 'bg-amber-500/5',
-      labelColor: 'text-amber-800 dark:text-amber-300',
+      border: 'border-indigo-500/30',
+      bg: 'bg-indigo-500/5',
+      labelColor: 'text-indigo-800 dark:text-indigo-300',
       icon: <Lightbulb className="w-3.5 h-3.5" />,
       defaultLabel: 'Worked Example',
     },

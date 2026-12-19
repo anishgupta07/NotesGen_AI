@@ -170,8 +170,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
 
         {needsRevision.length > 0 && (
-          <div className="rounded-2xl border border-amber-500/35 bg-amber-500/8 p-4 space-y-2.5">
-            <div className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+          <div className="rounded-2xl border border-indigo-500/35 bg-indigo-500/8 p-4 space-y-2.5">
+            <div className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
               Flagged for Revision ({needsRevision.length})
             </div>
             <div className="space-y-2">
@@ -249,7 +249,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       if (folderDraft.trim()) await onRenameFolder(activeFolder.id, folderDraft.trim());
                       setEditingFolderId(null);
                     }}
-                    className="p-1.5 rounded-lg bg-[var(--ng-accent)] text-white cursor-pointer"
+                    className="p-1.5 rounded-lg bg-[var(--ng-button)] text-white cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" />
                   </button>
@@ -320,7 +320,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           if (titleDraft.trim()) await onRenameChat(chat.id, titleDraft.trim());
                           setEditingChatId(null);
                         }}
-                        className="px-3 py-1 rounded-lg bg-[var(--ng-accent)] text-white text-xs cursor-pointer"
+                        className="px-3 py-1 rounded-lg bg-[var(--ng-button)] text-white text-xs cursor-pointer"
                       >
                         Save
                       </button>

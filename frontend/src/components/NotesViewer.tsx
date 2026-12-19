@@ -356,7 +356,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                       ul: ({ children }) => <ul className="list-disc pl-5 space-y-1.5 text-sm md:text-[15px]">{children}</ul>,
                       ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1.5 text-sm md:text-[15px]">{children}</ol>,
                       blockquote: ({ children }) => (
-                        <div className="my-4 p-4 rounded-xl border border-amber-500/35 bg-amber-500/8 text-sm italic">
+                        <div className="my-4 p-4 rounded-xl border border-indigo-500/35 bg-indigo-500/8 text-sm italic">
                           {children}
                         </div>
                       ),

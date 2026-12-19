@@ -88,7 +88,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             Correct: <strong>{stats.correctCount}</strong>
           </span>
           {stats.revisionCount > 0 && (
-            <span className="text-amber-600">
+            <span className="text-indigo-600">
               Needs Revision: <strong>{stats.revisionCount}</strong>
             </span>
           )}
@@ -181,7 +181,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     type="button"
                     onClick={() => handleCheckAnswer(q)}
                     disabled={!selected.trim() && options.length > 0}
-                    className="px-4 py-1.5 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] disabled:opacity-40 text-white text-xs font-semibold transition cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-[var(--ng-button)] hover:bg-[var(--ng-accent-hover)] disabled:opacity-40 text-white text-xs font-semibold transition cursor-pointer"
                   >
                     {isRevealed ? 'Save Attempt' : 'Check & Reveal'}
                   </button>
@@ -203,7 +203,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     }}
                     className={`px-3 py-1.5 rounded-xl border text-xs flex items-center gap-1 cursor-pointer transition ${
                       needsRev[q.id] ?? past?.needs_revision
-                        ? 'border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                        ? 'border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
                         : 'border-[var(--ng-border)] text-[var(--ng-muted)]'
                     }`}
                   >
@@ -243,7 +243,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleCheckAnswer(q, false)}
-                        className="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] cursor-pointer"
                       >
                         Need more practice
                       </button>

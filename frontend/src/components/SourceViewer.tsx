@@ -52,7 +52,7 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
           </div>
         </div>
         {sourceMeta?.timelineLimited && sourceMeta.timelineNote && (
-          <span className="text-[11px] px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300">
+          <span className="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300">
             {sourceMeta.timelineNote}
           </span>
         )}

@@ -8,7 +8,8 @@ import {
   Lightbulb,
   Sparkles,
 } from 'lucide-react';
-import { ContentBlock as ContentBlockType, ThemeMode } from '../types';
+import { conceptOutline, diagramSource, isDiagram } from '../utils/diagram';
+import { ContentBlock as ContentBlockType, ThemeMode, Concept } from '../types';
 import { CodeBlock } from './CodeBlock';
 import { DiagramBlock } from './DiagramBlock';
 import { FormulaBlock } from './FormulaBlock';
@@ -16,6 +17,7 @@ import { formatSeconds } from '../utils/formatTime';
 
 interface ContentBlockProps {
   block: ContentBlockType;
+  concept?: Concept;
   theme: ThemeMode;
   onSeekTimestamp?: (seconds: number) => void;
 }
@@ -41,6 +43,7 @@ const SOURCE_BADGE: Record<string, { label: string; className: string }> = {
 
 export const ContentBlock: React.FC<ContentBlockProps> = ({
   block,
+  concept,
   theme,
   onSeekTimestamp,
 }) => {
@@ -70,6 +73,16 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
     );
   };
 
+  if (isDiagram(block)) {
+    return (
+      <div className="min-w-0">
+        <DiagramBlock code={diagramSource(block)} title={block.title || concept?.title} theme={theme}
+          fallback={concept ? conceptOutline(concept) : undefined} />
+        {renderAttribution()}
+      </div>
+    );
+  }
+
   if (block.type === 'code' && block.content) {
     return (
       <div>
@@ -83,15 +96,6 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
     return (
       <div>
         <FormulaBlock formula={block.content} title={block.title} />
-        {renderAttribution()}
-      </div>
-    );
-  }
-
-  if (block.type === 'diagram' && block.content) {
-    return (
-      <div>
-        <DiagramBlock code={block.content} title={block.title} theme={theme} />
         {renderAttribution()}
       </div>
     );

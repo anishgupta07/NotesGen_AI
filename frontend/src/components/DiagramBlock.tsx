@@ -1,80 +1,114 @@
 import React, { useEffect, useId, useState } from 'react';
-import mermaid from 'mermaid';
 import DOMPurify from 'dompurify';
-import { ThemeMode } from '../types';
+import { ArrowDown, Minus, Plus } from 'lucide-react';
+import type { ThemeMode } from '../types';
+import { cleanDiagram, type Outline } from '../utils/diagram';
+
+export function VisualOutline({ outline }: { outline: Outline }) {
+  const steps = outline.kind === 'steps';
+  return (
+    <figure className="my-4 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface-alt)] p-4">
+      <figcaption className="mb-3 text-center text-xs font-semibold tracking-wide text-[var(--ng-muted)]">
+        {steps ? 'Step by step' : 'Concept map'} · From your notes
+      </figcaption>
+      <div className="mx-auto w-fit rounded-xl bg-[var(--ng-button)] px-4 py-2 text-center text-sm font-semibold text-white">
+        {outline.title}
+      </div>
+      <ol className={steps ? 'mx-auto max-w-lg' : 'ml-3 border-l-2 border-[var(--ng-accent)]/50 pt-1'}>
+        {outline.nodes.map(({ label, detail }, i) => (
+          <li key={i} className="relative">
+            {steps ? <ArrowDown aria-hidden className="mx-auto my-1 h-5 text-[var(--ng-accent)]" /> :
+              <span aria-hidden className="absolute top-5 w-5 border-t-2 border-[var(--ng-accent)]/50" />}
+            <div className={'rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-3 text-sm leading-6 ' +
+              (steps ? 'flex items-start gap-3' : 'ml-5 mt-3')}>
+              <span className={'font-semibold text-[var(--ng-accent)] ' + (steps
+                ? 'w-6 shrink-0 rounded-full bg-[var(--ng-surface-alt)] text-center' : 'block first-letter:uppercase')}>
+                {label}
+              </span>
+              {detail && <p className="min-w-0 whitespace-pre-line break-words">{detail}</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
+}
 
 interface DiagramBlockProps {
   code: string;
   title?: string | null;
   theme?: ThemeMode;
+  fallback?: Outline;
 }
 
-export const DiagramBlock: React.FC<DiagramBlockProps> = ({
-  code,
-  title,
-  theme = 'light',
-}) => {
-  const rawId = useId();
-  const safeId = `ng-mermaid-${rawId.replace(/[^a-zA-Z0-9]/g, '')}`;
-  const [svg, setSvg] = useState<string | null>(null);
+// Mermaid configuration is global. Serialize theme changes with rendering.
+let queue = Promise.resolve();
+
+export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme = 'light', fallback }) => {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const source = cleanDiagram(code);
+  const [image, setImage] = useState<{ url: string; width: number } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
-    const renderDiagram = async () => {
-      const cleanCode = (code || '')
-        .replace(/^```mermaid\s*/i, '')
-        .replace(/```$/i, '')
-        .trim();
-      if (!cleanCode) {
-        setFailed(true);
-        return;
-      }
+    setImage(null);
+    setFailed(false);
+    setZoom(1);
+    if (!source) return;
+    queue = queue.then(async () => {
+      if (cancelled) return;
+      const { default: mermaid } = await import('mermaid');
+      mermaid.initialize({
+        startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true,
+        htmlLabels: false, theme: theme === 'dark' ? 'dark' : 'neutral',
+      });
+      const { svg } = await mermaid.render('ng-diagram-' + id, source);
+      if (cancelled) return;
+      const fragment = DOMPurify.sanitize(svg, {
+        USE_PROFILES: { svg: true, svgFilters: true }, RETURN_DOM_FRAGMENT: true,
+        FORBID_TAGS: ['foreignObject', 'image', 'script'],
+      });
+      const root = fragment.querySelector('svg');
+      if (!root || !root.querySelector('path, rect, circle, polygon, line')) throw new Error('Empty diagram');
+      const width = root.viewBox.baseVal.width || 600;
+      if (!root.querySelector('text, tspan')) throw new Error('Missing diagram labels');
+      root.removeAttribute('width');
+      root.removeAttribute('height');
+      root.style.maxWidth = 'none';
+      const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(root));
+      setImage({ url, width });
+    }).catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [id, source, theme]);
 
-      try {
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: 'strict',
-          theme: theme === 'dark' ? 'dark' : 'neutral',
-        });
-        const result = await mermaid.render(safeId, cleanCode);
-        if (!cancelled) {
-          const sanitized = DOMPurify.sanitize(result.svg, {
-            USE_PROFILES: { svg: true, svgFilters: true },
-          });
-          setSvg(sanitized);
-          setFailed(false);
-        }
-      } catch {
-        if (!cancelled) {
-          setSvg(null);
-          setFailed(true);
-        }
-      }
-    };
-    renderDiagram();
-    return () => {
-      cancelled = true;
-    };
-  }, [code, safeId, theme]);
+  if (!source || failed) {
+    if (fallback?.nodes.length) return <VisualOutline outline={fallback} />;
+    return (
+      <details className="my-3 rounded-xl border border-[var(--ng-border)] p-3 text-sm">
+        <summary>{title || 'Diagram'} · {source ? 'Preview unavailable. View source' : 'No diagram data saved'}</summary>
+        <pre className="overflow-x-auto whitespace-pre-wrap">{code}</pre>
+      </details>
+    );
+  }
 
   return (
-    <div className="my-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-4 overflow-x-auto">
-      {title && (
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-2">
-          {title}
+    <figure className="my-4 min-w-0 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-4">
+      <figcaption className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
+        <span>{title || 'Diagram'}</span>
+        {image && <div className="flex shrink-0 items-center gap-2 text-[var(--ng-accent)]">
+          <button type="button" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom(zoom - 0.25)}><Minus size={16} /></button>
+          <button type="button" aria-label="Reset zoom" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+          <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.25)}><Plus size={16} /></button>
+        </div>}
+      </figcaption>
+      {image ? (
+        <div className="overflow-x-auto">
+          <img src={image.url} alt={title || 'Lecture diagram'} onError={() => setFailed(true)}
+            style={{ width: image.width * zoom, maxWidth: 'none' }} className="mx-auto h-auto" />
         </div>
-      )}
-      {svg && !failed ? (
-        <div
-          className="flex justify-center overflow-x-auto [&_svg]:max-w-full [&_svg]:h-auto"
-          dangerouslySetInnerHTML={{ __html: svg }}
-        />
-      ) : (
-        <pre className="text-xs font-mono text-[var(--ng-muted)] bg-[var(--ng-surface-alt)] p-3 rounded-lg overflow-x-auto whitespace-pre-wrap">
-          {code}
-        </pre>
-      )}
-    </div>
+      ) : <p role="status" className="text-sm text-[var(--ng-muted)]">Drawing diagram…</p>}
+    </figure>
   );
 };

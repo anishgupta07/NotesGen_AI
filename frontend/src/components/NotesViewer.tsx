@@ -20,6 +20,8 @@ import {
 } from '../types';
 import { getChatTitle } from '../utils/chatTitle';
 import { formatSeconds } from '../utils/formatTime';
+import { DiagramBlock, VisualOutline } from './DiagramBlock';
+import { conceptOutline, isDiagram } from '../utils/diagram';
 import { ContentBlock } from './ContentBlock';
 import { PracticeView } from './PracticeView';
 import { RevisionView } from './RevisionView';
@@ -230,6 +232,13 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                           </button>
                         </div>
 
+                        {ch.concepts.length > 0 && !ch.concepts.some(c => c.blocks.some(isDiagram)) && (
+                          <VisualOutline outline={ch.concepts.length === 1 ? conceptOutline(ch.concepts[0]) : {
+                            kind: 'map', title: ch.title,
+                            nodes: ch.concepts.map(c => ({ label: c.title, detail: c.summary || '' })),
+                          }} />
+                        )}
+
                         {(ch.objectives.length > 0 || ch.prerequisites.length > 0) && (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                             {ch.objectives.length > 0 && (
@@ -318,6 +327,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                     <ContentBlock
                                       key={bIdx}
                                       block={block}
+                                      concept={concept}
                                       theme={theme}
                                       onSeekTimestamp={onSeekTimestamp}
                                     />
@@ -360,7 +370,9 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                           {children}
                         </div>
                       ),
+                      pre: ({ children }) => <>{children}</>,
                       code: ({ children, className }) => {
+                        if (className === 'language-mermaid') return <DiagramBlock code={String(children)} theme={theme} />;
                         if (!className) {
                           return (
                             <code className="px-1.5 py-0.5 rounded bg-[var(--ng-surface-alt)] text-[var(--ng-accent)] text-xs font-mono">

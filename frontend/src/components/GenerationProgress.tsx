@@ -177,7 +177,7 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
                     <h3 className="font-serif text-xl font-semibold">{concept.title}</h3>
                     {concept.summary && <p className="leading-7">{concept.summary}</p>}
                     {concept.blocks.map((block, i) => (
-                      <ContentBlock key={i} block={block} theme={theme} />
+                      <ContentBlock key={i} block={block} concept={concept} theme={theme} />
                     ))}
                   </section>
                 ))}

@@ -1,9 +1,11 @@
 import React from 'react';
 import { AlertCircle, CheckCircle2, Circle, Loader2, XCircle } from 'lucide-react';
-import { GenerationJob } from '../types';
+import { ContentBlock } from './ContentBlock';
+import { GenerationJob, ThemeMode } from '../types';
 
 interface GenerationProgressProps {
   job: GenerationJob;
+  theme: ThemeMode;
   onResume: () => void;
   onCancel: () => void;
   onBackHome: () => void;
@@ -33,6 +35,7 @@ const STATUS_INDEX: Record<string, number> = {
 
 export const GenerationProgress: React.FC<GenerationProgressProps> = ({
   job,
+  theme,
   onResume,
   onCancel,
   onBackHome,
@@ -42,7 +45,7 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
   const partialChapters = job.partial_result?.chapters || [];
 
   return (
-    <div className="max-w-2xl mx-auto py-10 px-4 space-y-6 text-[var(--ng-text)]">
+    <div className="max-w-3xl mx-auto py-6 px-4 space-y-6 text-[var(--ng-text)]">
       <div className="rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-6 space-y-5 shadow-xs">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -73,7 +76,7 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
             <button
               type="button"
               onClick={onBackHome}
-              className="px-3.5 py-1.5 rounded-xl bg-[var(--ng-accent)] text-white text-xs font-semibold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl bg-[var(--ng-button)] text-white text-xs font-semibold cursor-pointer"
             >
               Back to Home
             </button>
@@ -144,7 +147,20 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
         )}
       </div>
 
-      {/* Live Partial Chapters Preview */}
+      {job.draft && !isTerminal && (
+        <section className="rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-6">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ng-accent)]">
+            <span className="h-2 w-2 rounded-full bg-current" />
+            Live draft
+          </div>
+          <h2 className="mt-2 text-2xl font-serif font-semibold">{job.draft.title}</h2>
+          <div className="live-cursor mt-4 whitespace-pre-wrap break-words text-base leading-7">
+            {job.draft.text}
+          </div>
+        </section>
+      )}
+
+      {/* Finished chapters are readable while generation continues. */}
       {partialChapters.length > 0 && (
         <div className="rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-5 space-y-3">
           <div className="text-xs font-bold uppercase tracking-wider text-[var(--ng-learning)]">
@@ -152,17 +168,20 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
           </div>
           <div className="space-y-2">
             {partialChapters.map((ch, idx) => (
-              <div
-                key={ch.id}
-                className="p-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg)] text-xs"
-              >
-                <div className="font-semibold">
-                  Chapter {idx + 1}: {ch.title}
-                </div>
-                <div className="text-[11px] text-[var(--ng-muted)] mt-0.5">
-                  {ch.concepts.length} concept(s) structured
-                </div>
-              </div>
+              <details key={ch.id} className="rounded-xl border border-[var(--ng-border)] p-4">
+                <summary className="cursor-pointer text-sm font-semibold">
+                  Chapter {idx + 1} &middot; {ch.title}
+                </summary>
+                {ch.concepts.map(concept => (
+                  <section key={concept.id} className="mt-5 space-y-3">
+                    <h3 className="font-serif text-xl font-semibold">{concept.title}</h3>
+                    {concept.summary && <p className="leading-7">{concept.summary}</p>}
+                    {concept.blocks.map((block, i) => (
+                      <ContentBlock key={i} block={block} theme={theme} />
+                    ))}
+                  </section>
+                ))}
+              </details>
             ))}
           </div>
         </div>

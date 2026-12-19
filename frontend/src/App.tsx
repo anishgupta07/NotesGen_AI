@@ -97,7 +97,13 @@ export const App: React.FC = () => {
 
   const [isSubmittingJob, setIsSubmittingJob] = useState(false);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
-  const [isSendingChat, setIsSendingChat] = useState(false);
+  const chatRequest = useRef<AbortController | null>(null);
+  const [sendingChatId, setSendingChatId] = useState<string | null>(null);
+  useEffect(() => () => {
+    chatRequest.current?.abort();
+    chatRequest.current = null;
+    setSendingChatId(null);
+  }, [activeChat?.id]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [sidebarOpen, setSidebarOpen] = useState(() =>
@@ -384,7 +390,10 @@ export const App: React.FC = () => {
       setIsAuthModalOpen(true);
       return;
     }
-    if (!activeChat) return;
+    if (!activeChat || chatRequest.current) return;
+    const controller = new AbortController();
+    chatRequest.current = controller;
+    setSendingChatId(activeChat.id);
 
     const tempMsg: ChatMessage = {
       id: `temp-${Date.now()}`,
@@ -395,25 +404,35 @@ export const App: React.FC = () => {
     };
     setActiveChat((prev) => (prev ? { ...prev, messages: [...prev.messages, tempMsg] } : null));
 
+    const replyId = 'draft-' + tempMsg.id;
+    let answer = '';
     try {
-      setIsSendingChat(true);
-      const res = await sendChatMessage(activeChat.id, question);
-      setActiveChat((prev) =>
-        prev
-          ? {
-              ...prev,
-              messages: [...prev.messages.filter((m) => m.id !== tempMsg.id), res.user_message, res.assistant_message],
-            }
-          : null
-      );
+      const res = await sendChatMessage(activeChat.id, question, delta => {
+        answer += delta;
+        const draft: ChatMessage = { ...tempMsg, id: replyId, role: 'assistant', content: answer };
+        setActiveChat(prev => prev?.id === activeChat.id
+          ? { ...prev, messages: [...prev.messages.filter(m => m.id !== replyId), draft] }
+          : prev);
+      }, controller.signal);
+      if (controller.signal.aborted) return;
+      setActiveChat(prev => prev?.id === activeChat.id
+        ? { ...prev, messages: [
+            ...prev.messages.filter(m => ![tempMsg.id, replyId, res.user_message.id, res.assistant_message.id].includes(m.id)),
+            res.user_message, res.assistant_message,
+          ] }
+        : prev);
       fetchQuota().then(setQuota).catch(() => {});
     } catch (err: any) {
+      if (controller.signal.aborted) return;
       setErrorMessage(err.message || 'Failed to send question');
-      setActiveChat((prev) =>
-        prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== tempMsg.id) } : null
-      );
+      setActiveChat(prev => prev?.id === activeChat.id
+        ? { ...prev, messages: prev.messages.filter(m => m.id !== tempMsg.id && m.id !== replyId) }
+        : prev);
     } finally {
-      setIsSendingChat(false);
+      if (chatRequest.current === controller) {
+        chatRequest.current = null;
+        setSendingChatId(null);
+      }
     }
   };
 
@@ -609,6 +628,7 @@ export const App: React.FC = () => {
             <div className="h-full overflow-y-auto">
               <GenerationProgress
                 job={activeJob}
+                theme={theme}
                 onResume={async () => {
                   try {
                     const resumed = await resumeJob(activeJob.id);
@@ -697,7 +717,7 @@ export const App: React.FC = () => {
                       seekToSeconds={seekSeconds}
                       seekTrigger={seekTrigger}
                       onSendMessage={handleSendChatMessage}
-                      isSendingChat={isSendingChat}
+                      isSendingChat={sendingChatId === activeChat.id}
                       onSavePersonalNote={async (chapId, content) => {
                         const saved = await savePersonalNoteApi(activeChat.id, chapId, content);
                         setActiveChat((prev) => {

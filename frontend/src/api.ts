@@ -202,7 +202,9 @@ export function subscribeToJobProgress(
 ): () => void {
   const controller = new AbortController();
   let timer: number | undefined;
+  let latest: GenerationJob | undefined;
   const publish = (job: GenerationJob) => {
+    latest = job;
     if (controller.signal.aborted) return true;
     onUpdate(job);
     return ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED'].includes(job.status);
@@ -234,7 +236,13 @@ export function subscribeToJobProgress(
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
         for (const line of lines) {
-          if (line.startsWith('data:') && publish(JSON.parse(line.slice(5)))) {
+          if (!line.startsWith('data:')) continue;
+          const payload = JSON.parse(line.slice(5));
+          if (payload.event === 'draft') {
+            if (latest) publish({ ...latest, draft: payload.draft });
+            continue;
+          }
+          if (publish(payload)) {
             controller.abort();
             return;
           }
@@ -400,15 +408,38 @@ export async function fetchPracticeHistory(): Promise<PracticeAttempt[]> {
 
 export async function sendChatMessage(
   chatId: string,
-  question: string
+  question: string,
+  onDelta: (text: string) => void,
+  signal: AbortSignal
 ): Promise<{ user_message: ChatMessage; assistant_message: ChatMessage }> {
   const res = await fetch(`${API_BASE}/chats/${chatId}/chat`, {
     method: 'POST',
-    headers: getAuthHeaders(),
+    headers: { ...getAuthHeaders(), Accept: 'text/event-stream' },
+    signal,
     body: JSON.stringify({ question }),
   });
   if (!res.ok) throw new Error(await parseError(res, 'Failed to send question'));
-  return res.json();
+  if (!res.headers.get('content-type')?.includes('text/event-stream')) return res.json();
+  if (!res.body) throw new Error('The tutor did not start a response.');
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) throw new Error('Answer interrupted. Please try again.');
+      const lines = (pending + value).split('\n');
+      pending = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const event = JSON.parse(line.slice(5));
+        if (event.type === 'delta') onDelta(event.text);
+        if (event.type === 'error') throw new Error(event.message);
+        if (event.type === 'done') return event;
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
 }
 
 export async function downloadLecturePdf(

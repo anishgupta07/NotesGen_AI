@@ -280,6 +280,7 @@ export interface GenerationJob {
   current_step?: string | null;
   total_chapters?: number;
   completed_chapters?: number;
+  draft?: { title: string; text: string } | null;
   partial_result?: { chapters?: Chapter[] } | null;
   metadata?: { title?: string; channel?: string; subject?: string; ingestion_method?: string } | null;
   chat_id?: string | null;

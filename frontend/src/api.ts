@@ -76,9 +76,12 @@ export async function loginUser(email: string, password: string): Promise<AuthRe
   return data;
 }
 
+export class InvalidSession extends Error {}
+
 export async function fetchCurrentUser(): Promise<User> {
   const res = await fetch(`${API_BASE}/auth/me`, { headers: getAuthHeaders() });
-  if (!res.ok) throw new Error('Session expired');
+  if (res.status === 401) throw new InvalidSession('Please sign in again.');
+  if (!res.ok) throw new Error('Unable to reach your workspace.');
   return res.json();
 }
 
@@ -174,6 +177,15 @@ export async function fetchJob(jobId: string): Promise<GenerationJob> {
   return res.json();
 }
 
+export async function resumeJob(jobId: string): Promise<GenerationJob> {
+  const res = await fetch(API_BASE + '/jobs/' + jobId + '/resume', {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error(await parseError(res, 'Could not resume lecture'));
+  return res.json();
+}
+
 export async function cancelJob(jobId: string): Promise<GenerationJob> {
   const res = await fetch(`${API_BASE}/jobs/${jobId}/cancel`, {
     method: 'POST',
@@ -188,60 +200,55 @@ export function subscribeToJobProgress(
   onUpdate: (job: GenerationJob) => void,
   onError: (err: Error) => void
 ): () => void {
-  const token = getToken();
-  let stopped = false;
-  let pollTimer: number | null = null;
-  let es: EventSource | null = null;
-
-  const startPollingFallback = () => {
-    if (stopped || pollTimer !== null) return;
-    const poll = async () => {
-      if (stopped) return;
-      try {
-        const job = await fetchJob(jobId);
-        onUpdate(job);
-        if (job.status === 'COMPLETED' || job.status === 'FAILED' || job.status === 'CANCELLED') {
-          stopped = true;
-          return;
-        }
-      } catch (e: any) {
-        onError(e);
-      }
-      if (!stopped) {
-        pollTimer = window.setTimeout(poll, 1500);
-      }
-    };
-    poll();
+  const controller = new AbortController();
+  let timer: number | undefined;
+  const publish = (job: GenerationJob) => {
+    if (controller.signal.aborted) return true;
+    onUpdate(job);
+    return ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED'].includes(job.status);
   };
 
-  if (typeof EventSource !== 'undefined' && token) {
-    es = new EventSource(`${API_BASE}/jobs/${jobId}/stream?token=${encodeURIComponent(token)}`);
-    es.onmessage = (evt) => {
-      if (stopped) return;
-      try {
-        const job: GenerationJob = JSON.parse(evt.data);
-        onUpdate(job);
-        if (job.status === 'COMPLETED' || job.status === 'FAILED' || job.status === 'CANCELLED') {
-          stopped = true;
-          es?.close();
-        }
-      } catch {
-        // Ignore parse glitch
-      }
-    };
-    es.onerror = () => {
-      es?.close();
-      es = null;
-      startPollingFallback();
-    };
-  } else {
-    startPollingFallback();
-  }
+  const poll = async () => {
+    if (controller.signal.aborted) return;
+    try {
+      if (publish(await fetchJob(jobId))) return;
+    } catch (error) {
+      if (!controller.signal.aborted) onError(error as Error);
+    }
+    if (!controller.signal.aborted) timer = window.setTimeout(poll, 1500);
+  };
 
+  // Fetch streaming lets us authenticate without putting credentials in URLs.
+  const stream = async () => {
+    try {
+      const response = await fetch(API_BASE + '/jobs/' + jobId + '/stream', {
+        headers: getAuthHeaders(false), signal: controller.signal,
+      });
+      if (!response.ok || !response.body) return poll();
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      while (!controller.signal.aborted) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          if (line.startsWith('data:') && publish(JSON.parse(line.slice(5)))) {
+            controller.abort();
+            return;
+          }
+        }
+      }
+    } catch {
+      // Proxies may close streams while a provider is working.
+    }
+    if (!controller.signal.aborted) await poll();
+  };
+  void stream();
   return () => {
-    stopped = true;
-    es?.close();
-    if (pollTimer !== null) clearTimeout(pollTimer);
+    controller.abort();
+    window.clearTimeout(timer);
   };
 }
 

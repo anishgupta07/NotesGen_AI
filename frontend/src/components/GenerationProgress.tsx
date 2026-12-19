@@ -4,6 +4,7 @@ import { GenerationJob } from '../types';
 
 interface GenerationProgressProps {
   job: GenerationJob;
+  onResume: () => void;
   onCancel: () => void;
   onBackHome: () => void;
 }
@@ -32,11 +33,12 @@ const STATUS_INDEX: Record<string, number> = {
 
 export const GenerationProgress: React.FC<GenerationProgressProps> = ({
   job,
+  onResume,
   onCancel,
   onBackHome,
 }) => {
   const activeIndex = STATUS_INDEX[job.status] ?? 0;
-  const isTerminal = job.status === 'FAILED' || job.status === 'CANCELLED' || job.status === 'COMPLETED';
+  const isTerminal = (job.status === 'FAILED' || job.status === 'PARTIALLY_COMPLETED') || job.status === 'CANCELLED' || job.status === 'COMPLETED';
   const partialChapters = job.partial_result?.chapters || [];
 
   return (
@@ -45,7 +47,7 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ng-accent)]">
-              {job.status === 'FAILED'
+              {(job.status === 'FAILED' || job.status === 'PARTIALLY_COMPLETED')
                 ? 'Generation Stopped'
                 : job.status === 'CANCELLED'
                 ? 'Generation Cancelled'
@@ -121,11 +123,14 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
           </div>
         )}
 
-        {job.status === 'FAILED' && (
+        {(job.status === 'FAILED' || job.status === 'PARTIALLY_COMPLETED') && (
           <div className="rounded-xl border border-red-500/35 bg-red-500/8 p-4 flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
-              <div className="font-semibold">Unable to complete generation</div>
+              <div className="font-semibold">{job.status === 'PARTIALLY_COMPLETED' ? 'Progress saved' : 'Unable to complete generation'}</div>
+              {job.status === 'PARTIALLY_COMPLETED' && (
+                <button onClick={onResume} className="my-2 underline">Resume from last chapter</button>
+              )}
               <p className="mt-1">{job.error_message || 'An unexpected error occurred.'}</p>
             </div>
           </div>

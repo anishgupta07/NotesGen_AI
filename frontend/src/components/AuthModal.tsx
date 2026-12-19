@@ -35,11 +35,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (!email.trim()) throw new Error('Please enter your email.');
         if (password.length < 6) throw new Error('Password must be at least 6 characters.');
         const res = await registerUser(name, email, password);
+        setMode("signin");
+        setPassword("");
         onAuthSuccess(res.user);
         onClose();
       } else {
         if (!email.trim() || !password) throw new Error('Please enter email and password.');
         const res = await loginUser(email, password);
+        setMode("signin");
+        setPassword("");
         onAuthSuccess(res.user);
         onClose();
       }

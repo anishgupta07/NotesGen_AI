@@ -254,6 +254,8 @@ export interface ChatDetail extends ChatSummary {
 }
 
 export type JobStatus =
+  | 'WAITING'
+  | 'PARTIALLY_COMPLETED'
   | 'QUEUED'
   | 'VALIDATING'
   | 'ANALYZING_VIDEO'

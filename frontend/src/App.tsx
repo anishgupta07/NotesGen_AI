@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2, X } from 'lucide-react';
 import {
   cancelJob,
+  resumeJob,
   createBookmarkApi,
   createFolderApi,
   deleteBookmarkApi,
@@ -13,6 +14,7 @@ import {
   fetchChatById,
   fetchChats,
   fetchCurrentUser,
+  InvalidSession,
   fetchFolders,
   fetchPracticeHistory,
   fetchQuota,
@@ -88,13 +90,9 @@ export const App: React.FC = () => {
   const [seekTrigger, setSeekTrigger] = useState(0);
 
   const [activeJob, setActiveJob] = useState<GenerationJob | null>(null);
-  const [deferredPlaylistQueue, setDeferredPlaylistQueue] = useState<{
-    urls: string[];
-    language: LanguageMode;
-    style: StudyStyleMode;
-    subject_hint?: string;
-    folder_id?: string;
-  } | null>(null);
+  const [interrupted, setInterrupted] = useState<GenerationJob[]>([]);
+  const [sessionError, setSessionError] = useState(false);
+  const sessionAttempt = useRef(0);
   const unsubJobRef = useRef<(() => void) | null>(null);
 
   const [isSubmittingJob, setIsSubmittingJob] = useState(false);
@@ -121,11 +119,14 @@ export const App: React.FC = () => {
   useEffect(() => {
     initSession();
     return () => {
+      sessionAttempt.current++;
       unsubJobRef.current?.();
     };
   }, []);
 
   const initSession = async () => {
+    const attempt = ++sessionAttempt.current;
+    setSessionError(false);
     const token = getToken();
     if (!token) {
       setIsAuthModalOpen(true);
@@ -133,28 +134,39 @@ export const App: React.FC = () => {
     }
     try {
       const user = await fetchCurrentUser();
+      if (attempt !== sessionAttempt.current || getToken() !== token) return;
+      setIsAuthModalOpen(false);
       setCurrentUser(user);
       if (user.theme_preference) setTheme(user.theme_preference);
       if (user.notes_font_preference) setNotesFont(user.notes_font_preference);
       if (user.quota) setQuota(user.quota);
+    } catch (err) {
+      if (attempt !== sessionAttempt.current || getToken() !== token) return;
+      if (err instanceof InvalidSession) {
+        removeToken();
+        setCurrentUser(null);
+        setIsAuthModalOpen(true);
+      } else {
+        setSessionError(true);
+      }
+      return;
+    }
+    try {
       await refreshWorkspaceData();
-
-      // Resume any active background job if the user refreshed or navigated away
       const jobs = await fetchUserJobs();
-      const running = jobs.find(
-        (j) => j.status !== 'COMPLETED' && j.status !== 'FAILED' && j.status !== 'CANCELLED'
-      );
-      if (running) {
-        attachJobStream(running);
+      const running = jobs.find(j =>
+        !['COMPLETED', 'FAILED', 'CANCELLED', 'PARTIALLY_COMPLETED'].includes(j.status));
+      if (attempt === sessionAttempt.current) {
+        setInterrupted(jobs.filter(j => j.status === 'PARTIALLY_COMPLETED'));
+        if (running) attachJobStream(running);
       }
     } catch {
-      removeToken();
-      setCurrentUser(null);
-      setIsAuthModalOpen(true);
+      if (attempt === sessionAttempt.current) setSessionError(true);
     }
   };
 
   const refreshWorkspaceData = async () => {
+    const workspaceToken = getToken();
     const [chatList, folderList, bookmarkList, practiceList, q] = await Promise.all([
       fetchChats(),
       fetchFolders(),
@@ -162,6 +174,7 @@ export const App: React.FC = () => {
       fetchPracticeHistory(),
       fetchQuota().catch(() => null),
     ]);
+    if (workspaceToken !== getToken()) return;
     setChats(chatList);
     setFolders(folderList);
     setBookmarks(bookmarkList);
@@ -170,6 +183,7 @@ export const App: React.FC = () => {
   };
 
   const attachJobStream = (job: GenerationJob) => {
+    const sessionToken = getToken();
     unsubJobRef.current?.();
     setActiveJob(job);
     setActiveChat(null);
@@ -177,27 +191,27 @@ export const App: React.FC = () => {
     unsubJobRef.current = subscribeToJobProgress(
       job.id,
       async (updated) => {
+        if (sessionToken !== getToken()) return;
         setActiveJob(updated);
+        if (updated.status === 'PARTIALLY_COMPLETED') {
+          setInterrupted(items => [updated, ...items.filter(item => item.id !== updated.id)]);
+        }
         if (updated.status === 'COMPLETED' && updated.chat_id) {
-          await refreshWorkspaceData();
-          await handleSelectChat(updated.chat_id, 'understand');
-          setActiveJob(null);
-
-          // Automatically advance next deferred playlist item if queued
-          setDeferredPlaylistQueue((prev) => {
-            if (!prev || prev.urls.length === 0) return null;
-            const [nextUrl, ...rest] = prev.urls;
-            startYouTubeJob({
-              url: nextUrl,
-              language: prev.language,
-              style: prev.style,
-              subject_hint: prev.subject_hint,
-              folder_id: prev.folder_id,
-            })
-              .then((nextJob) => attachJobStream(nextJob))
-              .catch((err) => setErrorMessage(err.message));
-            return rest.length > 0 ? { ...prev, urls: rest } : null;
-          });
+          try {
+            await refreshWorkspaceData();
+            if (getToken() !== sessionToken) return;
+            await handleSelectChat(updated.chat_id, 'understand');
+            if (getToken() !== sessionToken) return;
+            setActiveJob(null);
+            const jobs = await fetchUserJobs();
+            if (getToken() !== sessionToken) return;
+            setInterrupted(jobs.filter(j => j.status === 'PARTIALLY_COMPLETED'));
+            const next = jobs.find(j =>
+              !['COMPLETED', 'FAILED', 'CANCELLED', 'PARTIALLY_COMPLETED'].includes(j.status));
+            if (next) attachJobStream(next);
+          } catch {
+            if (getToken() === sessionToken) setSessionError(true);
+          }
         }
       },
       (err) => {
@@ -207,13 +221,20 @@ export const App: React.FC = () => {
   };
 
   const handleAuthSuccess = async (user: User) => {
+    sessionAttempt.current++;
+    setSessionError(false);
     setCurrentUser(user);
     if (user.theme_preference) setTheme(user.theme_preference);
     if (user.notes_font_preference) setNotesFont(user.notes_font_preference);
-    await refreshWorkspaceData();
+    await initSession();
   };
 
   const handleLogout = () => {
+    sessionAttempt.current++;
+    setSessionError(false);
+    setInterrupted([]);
+    setPracticeHistory([]);
+    setQuota(null);
     unsubJobRef.current?.();
     removeToken();
     setCurrentUser(null);
@@ -232,7 +253,9 @@ export const App: React.FC = () => {
     try {
       setIsLoadingDetail(true);
       setErrorMessage(null);
+      const token = getToken();
       const detail = await fetchChatById(chatId);
+      if (getToken() !== token) return;
       setActiveChat(detail);
       setCenterTab(initialTab);
       const firstChapterId =
@@ -286,15 +309,6 @@ export const App: React.FC = () => {
       setIsSubmittingJob(true);
       setErrorMessage(null);
       const res = await startPlaylistQueue(payload);
-      if (res.deferred_urls.length > 0) {
-        setDeferredPlaylistQueue({
-          urls: res.deferred_urls,
-          language: payload.language,
-          style: payload.style,
-          subject_hint: payload.subject_hint,
-          folder_id: payload.folder_id,
-        });
-      }
       if (res.skipped_due_to_quota.length > 0) {
         setErrorMessage(
           `Queued ${res.accepted_urls.length} lecture(s) within today's quota. ${res.skipped_due_to_quota.length} skipped due to daily limit.`
@@ -558,6 +572,22 @@ export const App: React.FC = () => {
           onLogout={handleLogout}
         />
 
+        {!activeJob && !activeChat && interrupted.length > 0 && (
+          <div className="max-h-24 overflow-auto text-sm p-2">
+            {interrupted.map(job => (
+              <button key={job.id} className="block underline truncate max-w-full"
+                onClick={() => attachJobStream(job)}>
+                Review unfinished lecture • {job.metadata?.title || job.source_input}
+              </button>
+            ))}
+          </div>
+        )}
+        {sessionError && (
+          <div role="alert" className="p-3 text-center">
+            Could not load your workspace. Your session is saved.{' '}
+            <button className="underline" onClick={initSession}>Retry</button>
+          </div>
+        )}
         {errorMessage && (
           <div className="mx-4 mt-3 px-4 py-2.5 rounded-xl border border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 text-xs flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
@@ -579,6 +609,15 @@ export const App: React.FC = () => {
             <div className="h-full overflow-y-auto">
               <GenerationProgress
                 job={activeJob}
+                onResume={async () => {
+                  try {
+                    const resumed = await resumeJob(activeJob.id);
+                    setInterrupted(items => items.filter(item => item.id !== resumed.id));
+                    attachJobStream(resumed);
+                  } catch (err: any) {
+                    setErrorMessage(err.message);
+                  }
+                }}
                 onCancel={async () => {
                   const cancelled = await cancelJob(activeJob.id);
                   setActiveJob(cancelled);

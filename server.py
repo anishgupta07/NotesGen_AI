@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import tempfile
-from starlette.concurrency import run_in_threadpool
+from starlette.concurrency import run_in_threadpool, iterate_in_threadpool
 from contextlib import asynccontextmanager
 import json
 import logging
@@ -33,6 +33,7 @@ from core.auth import (
 )
 from core.audio_processor import cleanup_upload, get_downloads_dir, validate_uploaded_media_filename
 from core.config import get_settings
+from core.live_notes import get_draft
 from core.db import (
     add_message,
     create_bookmark,
@@ -72,7 +73,7 @@ from core.pdf_exporter import generate_lecture_pdf_bytes
 from core.provider_router import get_langsmith_status, redact_secrets
 from core.rate_limiter import QuotaExceededError, get_user_quota_summary
 from core.youtube_helper import discover_playlist_videos, normalize_youtube_url
-from rag.isolated_engine import query_isolated_rag
+from rag.isolated_engine import query_isolated_rag, stream_isolated_rag
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("notesgen.server")
@@ -488,8 +489,9 @@ async def api_stream_job(
 
     async def event_generator():
         last_fingerprint = ""
+        last_draft = None
         while True:
-            current = get_job(job_id, user_id=user_id)
+            current = await run_in_threadpool(get_job, job_id, user_id)
             if not current:
                 break
             fingerprint = f"{current['status']}|{current.get('completed_chapters')}|{current.get('current_step')}|{current.get('chat_id')}"
@@ -498,12 +500,18 @@ async def api_stream_job(
                 yield f"data: {json.dumps(current, ensure_ascii=False)}\n\n"
             if current["status"] in {"COMPLETED", "FAILED", "CANCELLED", "PARTIALLY_COMPLETED"}:
                 break
-            await asyncio.sleep(0.8)
+            # Draft events carry only the current chapter, not the entire lecture.
+            for _ in range(5):
+                draft = get_draft(job_id)
+                if draft != last_draft:
+                    last_draft = draft
+                    yield "data: " + json.dumps({"event": "draft", "draft": draft}, ensure_ascii=False) + "\n\n"
+                await asyncio.sleep(0.12)
 
     return StreamingResponse(
         event_generator(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
 
 
@@ -740,19 +748,42 @@ def api_ask_question(
     except Exception:
         release_chat_usage(reservation)
         raise
+    inputs = dict(
+        chat_id=chat_id, question=question, video_title=chat["title"],
+        language=chat.get("language", "english"), recent_history=chat.get("messages", []),
+        user_id=current_user["id"],
+        langsmith_extra={"metadata": {"request_id": request_id, "chat_id": chat_id},
+                         "tags": ["doubt_tutor"]},
+    )
+    if "text/event-stream" in request.headers.get("accept", ""):
+        def event(**payload):
+            return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+        async def stream_answer():
+            saved = False
+            try:
+                yield event(type="start", user_message=user_msg)
+                parts = []
+                async for delta in iterate_in_threadpool(stream_isolated_rag(**inputs)):
+                    parts.append(delta)
+                    yield event(type="delta", text=delta)
+                answer = "".join(parts).strip()
+                if not answer:
+                    raise ValueError("No answer received")
+                reply = await run_in_threadpool(add_message, chat_id, "assistant", answer)
+                saved = True
+                yield event(type="done", user_message=user_msg, assistant_message=reply)
+            except Exception:
+                logger.warning("Tutor stream interrupted, request %s", request_id)
+                yield event(type="error", message="Answer interrupted. Please try again.")
+            finally:
+                if not saved:
+                    release_chat_usage(reservation)
+
+        return StreamingResponse(stream_answer(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
     try:
-        answer = query_isolated_rag(
-            chat_id=chat_id,
-            question=question,
-            video_title=chat["title"],
-            language=chat.get("language", "english"),
-            recent_history=chat.get("messages", []),
-            user_id=current_user["id"],
-            langsmith_extra={
-                "metadata": {"request_id": request_id, "chat_id": chat_id, "user_id": current_user["id"]},
-                "tags": ["doubt_tutor"],
-            },
-        )
+        answer = query_isolated_rag(**inputs)
     except Exception as exc:
         release_chat_usage(reservation)
         logger.error(

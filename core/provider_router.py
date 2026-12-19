@@ -158,6 +158,22 @@ def get_text_llm(
     return candidates[0].with_fallbacks(candidates[1:])
 
 
+def stream_text(content: Any) -> str:
+    """Keep spaces and newlines between model chunks, excluding non-text blocks."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(
+            block if isinstance(block, str) else block["text"]
+            for block in content
+            if isinstance(block, str) or (
+                isinstance(block, dict) and block.get("type", "text") == "text"
+                and isinstance(block.get("text"), str)
+            )
+        )
+    return ""
+
+
 def extract_text_from_llm_response(content: Any) -> str:
     """Normalize LangChain AIMessage.content (str or Gemini list-of-blocks) into plain text."""
     if content is None:

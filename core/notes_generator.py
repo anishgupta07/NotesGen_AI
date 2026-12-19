@@ -32,6 +32,7 @@ from core.provider_router import (
     log_rate_limit_diagnostic,
 )
 from core.rate_limiter import retry_with_backoff
+from core.live_notes import collect_chapter, clear_draft
 from core.schemas import (
     Chapter,
     ChapterGenerationPayload,
@@ -71,6 +72,7 @@ def _invoke_structured_json(
     step_name: str,
     light: bool = False,
     job_id: Optional[str] = None,
+    draft_title: Optional[str] = None,
 ):
     """Call Gemini (with native response_schema) or Groq (with JSON repair) to produce a validated Pydantic object."""
     settings = get_settings()
@@ -81,22 +83,23 @@ def _invoke_structured_json(
         gemini_err: Optional[Exception] = None
         for model_name in settings.get_gemini_model_candidates(light=light):
             try:
-                resp = retry_with_backoff(
-                    lambda m=model_name: client.models.generate_content(
-                        model=m,
-                        contents=user_prompt,
+                def request_gemini():
+                    params = dict(
+                        model=model_name, contents=user_prompt,
                         config=types.GenerateContentConfig(
-                            system_instruction=system_prompt,
-                            response_mime_type="application/json",
-                            response_schema=schema_cls,
-                            temperature=0.15,
+                            system_instruction=system_prompt, response_mime_type="application/json",
+                            response_schema=schema_cls, temperature=0.15,
                         ),
-                    ),
-                    provider="gemini",
-                    max_attempts=2,
-                )
+                    )
+                    if job_id and draft_title:
+                        return collect_chapter(client.models.generate_content_stream(**params),
+                                               job_id, draft_title, "gemini")
+                    response = client.models.generate_content(**params)
+                    return response, response.text or ""
+
+                resp, raw = retry_with_backoff(request_gemini, provider="gemini", max_attempts=2)
                 extract_and_log_token_usage(resp, model_name=model_name, step_name=step_name, job_id=job_id)
-                raw = _clean_json(getattr(resp, "text", "") or "")
+                raw = _clean_json(raw)
                 return schema_cls.model_validate_json(raw)
             except Exception as exc:
                 gemini_err = exc
@@ -115,18 +118,21 @@ def _invoke_structured_json(
             f"OUTPUT REQUIREMENT: Return ONLY a single valid JSON object conforming strictly to this JSON Schema:\n"
             f"{schema_json[:6000]}"
         )
-        resp = retry_with_backoff(
-            lambda: llm.invoke([SystemMessage(content=strict_system), HumanMessage(content=user_prompt)]),
-            provider="groq",
-            max_attempts=3,
-        )
+        def request_groq():
+            messages = [SystemMessage(content=strict_system), HumanMessage(content=user_prompt)]
+            if job_id and draft_title:
+                return collect_chapter(llm.stream(messages), job_id, draft_title, "groq")
+            response = llm.invoke(messages)
+            return response, extract_text_from_llm_response(response.content)
+
+        resp, raw = retry_with_backoff(request_groq, provider="groq", max_attempts=3)
         extract_and_log_token_usage(
             resp,
             model_name=getattr(llm, "model_name", settings.groq_model),
             step_name=step_name,
             job_id=job_id,
         )
-        raw = _clean_json(extract_text_from_llm_response(resp.content))
+        raw = _clean_json(raw)
         try:
             return schema_cls.model_validate_json(raw)
         except Exception as parse_err:
@@ -323,6 +329,7 @@ def generate_structured_lecture(
                     f"Timestamped Lecture Evidence:\n{slice_text}"
                 ),
                 schema_cls=ChapterGenerationPayload,
+                draft_title=ch_item.title,
                 step_name=f"Chapter {idx + 1}/{total_chapters}",
                 light=False,
                 job_id=job_id,
@@ -330,6 +337,8 @@ def generate_structured_lecture(
         except Exception as ch_err:
             logger.error("Chapter %s generation failed (%s); preserving completed chapters.", ch_id, ch_err)
             raise
+        finally:
+            clear_draft(job_id)
 
         if not payload.concepts or any(not c.blocks for c in payload.concepts):
             raise ValueError(f"Missing concept content in chapter {idx + 1}.")

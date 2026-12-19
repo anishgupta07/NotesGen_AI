@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from langchain_core.documents import Document
-from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langsmith import traceable
 
@@ -21,6 +21,7 @@ from core.provider_router import (
     get_text_llm,
     invoke_gemini_text,
     setup_langsmith_tracing,
+    stream_text,
 )
 from core.rate_limiter import retry_with_backoff
 from core.schemas import LectureDocument, format_seconds
@@ -179,8 +180,7 @@ def _format_context(docs: List[Document]) -> str:
     return "\n\n---\n\n".join(formatted)
 
 
-@traceable(name="rag_doubt_tutor", run_type="chain")
-def query_isolated_rag(
+def _tutor_response(
     chat_id: str,
     question: str,
     video_title: str,
@@ -188,7 +188,8 @@ def query_isolated_rag(
     recent_history: Optional[list] = None,
     groq_api_key: Optional[str] = None,
     user_id: Optional[str] = None,
-) -> str:
+    streaming: bool = False,
+):
     """Answer user doubts strictly grounded in the active lecture with source citations and injection protection."""
     _ = groq_api_key  # BYOK removed; server-managed providers only.
     setup_langsmith_tracing()
@@ -241,13 +242,22 @@ SECURITY & GROUNDING RULES:
 {history_context}Retrieved Lecture Context:
 {{context}}"""
 
-    prompt = ChatPromptTemplate.from_messages([("system", system_prompt), ("human", "{question}")])
-    messages = prompt.invoke({"context": context_str, "question": clean_question})
+    messages = [
+        SystemMessage(content=system_prompt.replace("{context}", context_str)),
+        HumanMessage(content=clean_question),
+    ]
 
     settings = get_settings()
     try:
         llm = get_text_llm(temperature=0.2, max_tokens=1500)
         provider = "gemini" if settings.has_gemini() else "groq"
+        if streaming:
+            def start():
+                chunks = iter(llm.stream(messages))
+                return next(chunks), chunks
+
+            first, rest = retry_with_backoff(start, provider=provider, max_attempts=2)
+            return _answer_chunks(first, rest, llm)
         response = retry_with_backoff(lambda: llm.invoke(messages), provider=provider, max_attempts=2)
         model_name = getattr(llm, "model_name", getattr(llm, "model", "llm"))
         extract_and_log_token_usage(response, model_name=model_name, step_name="RAG Doubt Tutor")
@@ -268,3 +278,28 @@ SECURITY & GROUNDING RULES:
         )
         return answer_text
     raise RuntimeError("No AI provider could answer the doubt right now.")
+
+def _answer_chunks(first, rest, llm):
+    from itertools import chain
+    # Once a chunk is visible, retrying would duplicate the beginning of the answer.
+    for chunk in chain((first,), rest):
+        if getattr(chunk, "usage_metadata", None):
+            extract_and_log_token_usage(chunk, model_name=getattr(llm, "model_name", "llm"),
+                                        step_name="RAG Doubt Tutor")
+        text = stream_text(chunk.content)
+        if text:
+            yield text
+
+
+@traceable(name="rag_doubt_tutor", run_type="chain")
+def query_isolated_rag(*args, **kwargs) -> str:
+    return _tutor_response(*args, **kwargs)
+
+
+@traceable(name="rag_doubt_tutor_stream", run_type="chain")
+def stream_isolated_rag(**kwargs):
+    answer = _tutor_response(**kwargs, streaming=True)
+    if isinstance(answer, str):
+        yield answer
+    else:
+        yield from answer

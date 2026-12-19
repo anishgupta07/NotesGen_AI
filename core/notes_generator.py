@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -147,51 +148,48 @@ def _invoke_structured_json(
     raise ValueError("No server AI provider is configured (GEMINI_API_KEY or GROQ_API_KEY).")
 
 
+_STAMP = re.compile(r"(?m)^\s*\[(\d+(?::\d+){1,2})(?:\s*-\s*(\d+(?::\d+){1,2}))?\]")
+
+
+def _evidence_windows(text: str, limit: int = 10500) -> List[str]:
+    """Keep timestamped segments together and carry the timestamp across long lines."""
+    windows = []
+    current = ""
+    for segment in re.split(r"(?m)(?=^\[\d+:)", text):
+        if not segment.strip():
+            continue
+        if len(current) + len(segment) > limit and current:
+            windows.append(current)
+            current = ""
+        match = _STAMP.match(segment)
+        prefix = match.group().strip() + " " if match else ""
+        if len(prefix) >= limit:
+            raise ValueError("Invalid evidence timestamp length.")
+        while len(segment) > limit:
+            boundary = segment.rfind(" ", limit // 2, limit)
+            boundary = boundary if boundary > len(prefix) else limit
+            windows.append(segment[:boundary])
+            segment = prefix + segment[boundary:]
+        current += segment
+    if current.strip():
+        windows.append(current)
+    return windows
+
+
 def _slice_evidence_for_chapter(evidence_text: str, start_time: int, end_time: int) -> str:
-    """Extract timestamped lines belonging to a chapter window with small surrounding context."""
-    lines = evidence_text.splitlines()
-    if not lines:
-        return ""
-    ts_re = re.compile(r"^\[(?:(\d+):)?(\d+):(\d+)")
-    selected: List[str] = []
-    current_sec = 0
-    window_start = max(0, start_time - 20)
-    window_end = end_time + 20 if end_time > start_time else float("inf")
-
-    for line in lines:
-        m = ts_re.match(line.strip())
-        if m:
-            h, mins, secs = m.groups()
-            current_sec = (int(h) * 3600 if h else 0) + int(mins) * 60 + int(secs)
-        if window_start <= current_sec <= window_end:
-            selected.append(line)
-
-    if len("\n".join(selected)) < 120:
-        return evidence_text[:9000]
-    return "\n".join(selected)[:11000]
-
-
-def _build_fallback_outline(evidence_text: str, subject_hint: Optional[str]) -> LectureOutlineResponse:
-    ts_matches = re.findall(r"\[(?:(\d+):)?(\d+):(\d+)", evidence_text)
-    max_sec = 300
-    if ts_matches:
-        h, m, s = ts_matches[-1]
-        max_sec = max(60, (int(h) * 3600 if h else 0) + int(m) * 60 + int(s))
-    template = detect_subject_template((subject_hint or "") + " " + evidence_text[:1000])
-    return LectureOutlineResponse(
-        title="Lecture Study Notes",
-        subject=subject_hint or "Computer Science",
-        detectedTemplate=template,
-        chapters=[
-            ChapterOutlineItem(
-                id="chapter-1",
-                title="Core Concepts & Walkthrough",
-                startTime=0,
-                endTime=max_sec,
-                topicSummary="Main lecture concepts and examples.",
-            )
-        ],
-    )
+    stamps = list(_STAMP.finditer(evidence_text))
+    if not stamps:
+        return evidence_text
+    selected = []
+    for i, match in enumerate(stamps):
+        start = parse_time_str_to_seconds(match[1])
+        end = parse_time_str_to_seconds(match[2]) if match[2] else start
+        if end >= start_time - 20 and start <= max(start_time, end_time) + 20:
+            stop = stamps[i + 1].start() if i + 1 < len(stamps) else len(evidence_text)
+            selected.append(evidence_text[match.start():stop])
+    if not selected:
+        raise ValueError(f"No supporting evidence near {start_time}s. Check the chapter timestamps.")
+    return "\n".join(selected)
 
 
 def _compute_coverage_report(
@@ -236,6 +234,8 @@ def generate_structured_lecture(
     source_meta: Optional[SourceMetadata] = None,
     subject_hint: Optional[str] = None,
     job_id: Optional[str] = None,
+    checkpoint: Optional[dict] = None,
+    save_plan: Optional[Callable[[dict], None]] = None,
     on_outline_ready: Optional[Callable[[LectureOutlineResponse], None]] = None,
     on_chapter_ready: Optional[Callable[[Chapter, int, int], None]] = None,
     is_cancelled: Optional[Callable[[], bool]] = None,
@@ -244,24 +244,43 @@ def generate_structured_lecture(
     source = source_meta or SourceMetadata()
     outline_prompt = build_outline_prompt(language=language, subject_hint=subject_hint)
 
-    try:
-        outline = _invoke_structured_json(
-            system_prompt=outline_prompt,
-            user_prompt=f"Video title hint: {source.title or 'Unknown'}\n\nLecture Evidence:\n{evidence_text[:18000]}",
-            schema_cls=LectureOutlineResponse,
-            step_name="Chapter Outline",
-            light=True,
-            job_id=job_id,
-        )
-    except Exception as exc:
-        logger.warning("Outline extraction fell back to single-chapter outline: %s", exc)
-        outline = _build_fallback_outline(evidence_text, subject_hint)
-
-    if not outline.chapters:
-        outline = _build_fallback_outline(evidence_text, subject_hint)
-
-    # Cap chapter count to keep generation reliable within timeouts and quotas
-    outline_chapters = outline.chapters[:10]
+    windows = _evidence_windows(evidence_text)
+    if not windows:
+        raise ValueError("No lecture evidence available.")
+    fingerprint = hashlib.sha256(evidence_text.encode()).hexdigest()
+    checkpoint = checkpoint or {}
+    if checkpoint.get("fingerprint") == fingerprint:
+        outline = LectureOutlineResponse.model_validate(checkpoint["outline"])
+        sources = checkpoint["sources"]
+        completed = [Chapter.model_validate(c) for c in checkpoint.get("chapters", [])]
+    else:
+        completed = []
+        sources = []
+        outline = None
+        for index, window in enumerate(windows):
+            if is_cancelled and is_cancelled():
+                raise RuntimeError("Generation cancelled")
+            part = _invoke_structured_json(
+                system_prompt=outline_prompt,
+                user_prompt=(f"Video title hint: {source.title or 'Unknown'}\n"
+                             "Cover this entire excerpt. Keep original absolute timestamps.\n"
+                             f"Lecture Evidence:\n{window}"),
+                schema_cls=LectureOutlineResponse,
+                step_name=f"Chapter Outline {index + 1}/{len(windows)}",
+                light=True, job_id=job_id,
+            )
+            if not part.chapters:
+                raise ValueError(f"No chapters identified for excerpt {index + 1}.")
+            if outline is None:
+                outline = part.model_copy(update={"chapters": []})
+            for item in part.chapters:
+                if len(windows) > 1:
+                    item = item.model_copy(update={"id": f"chapter-{len(sources) + 1}"})
+                outline.chapters.append(item)
+                sources.append(index)
+        if save_plan:
+            save_plan({"fingerprint": fingerprint, "outline": outline.model_dump(), "sources": sources})
+    outline_chapters = outline.chapters
     if source.title and outline.title in {"Lecture Study Notes", "Untitled", ""}:
         outline.title = source.title
 
@@ -279,8 +298,14 @@ def generate_structured_lecture(
         if is_cancelled and is_cancelled():
             break
 
+        if idx < len(completed):
+            chapters.append(completed[idx])
+            if on_chapter_ready:
+                on_chapter_ready(completed[idx], idx + 1, total_chapters)
+            continue
+
         ch_id = ch_item.id or f"chapter-{idx + 1}"
-        slice_text = _slice_evidence_for_chapter(evidence_text, ch_item.startTime, ch_item.endTime)
+        slice_text = _slice_evidence_for_chapter(windows[sources[idx]], ch_item.startTime, ch_item.endTime)
         ch_prompt = build_chapter_notes_prompt(
             chapter_title=ch_item.title,
             start_time=ch_item.startTime,
@@ -304,24 +329,24 @@ def generate_structured_lecture(
             )
         except Exception as ch_err:
             logger.error("Chapter %s generation failed (%s); preserving completed chapters.", ch_id, ch_err)
-            if chapters:
-                break
             raise
 
+        if not payload.concepts or any(not c.blocks for c in payload.concepts):
+            raise ValueError(f"Missing concept content in chapter {idx + 1}.")
         # Ensure IDs and chapter references are normalized
         for c_idx, concept in enumerate(payload.concepts):
-            if not concept.id:
+            if not concept.id or len(windows) > 1 or any(concept.id == prev.id for chapter in chapters for prev in chapter.concepts):
                 concept.id = f"{ch_id}-concept-{c_idx + 1}"
             if not concept.sourceReferences:
                 concept.sourceReferences = [SourceReference(startTime=ch_item.startTime, endTime=ch_item.endTime)]
 
         for r_idx, rev in enumerate(payload.revision):
-            if not rev.id:
+            if not rev.id or len(windows) > 1:
                 rev.id = f"{ch_id}-rev-{r_idx + 1}"
             rev.chapterId = ch_id
 
         for q_idx, q in enumerate(payload.practiceQuestions):
-            if not q.id:
+            if not q.id or len(windows) > 1:
                 q.id = f"{ch_id}-q-{q_idx + 1}"
             if q.timestamp is None:
                 q.timestamp = ch_item.startTime

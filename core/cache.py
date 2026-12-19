@@ -16,7 +16,7 @@ CACHE_LAYERS = ("metadata", "evidence", "notes", "revision", "practice")
 def build_cache_key(
     cache_layer: str,
     video_id: str,
-    source_version: str = "v1",
+    source_version: str = "v2",
     timeline_start: Optional[str] = None,
     timeline_end: Optional[str] = None,
     language: str = "english",
@@ -24,10 +24,12 @@ def build_cache_key(
     model_configuration: Optional[str] = None,
     prompt_version: Optional[str] = None,
     schema_version: Optional[int] = None,
+    subject_hint: Optional[str] = None,
 ) -> str:
     settings = get_settings()
     parts = {
         "layer": cache_layer,
+        "subject_hint": (subject_hint or "").strip(),
         "video_id": video_id,
         "source_version": source_version,
         "timeline_start": (timeline_start or "start").strip(),

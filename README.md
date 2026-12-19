@@ -15,7 +15,7 @@ short_description: Multimodal AI learning platform turning lectures into structu
 # 📚 NotesGen AI 2.0
 ### *Don't just watch. Understand.*
 
-A production-ready, multimodal AI learning platform that transforms educational YouTube videos, playlists, and uploaded lecture recordings into concept-complete structured notes, visual explanations, rapid revision sheets, interactive practice quizzes, and a topic-isolated RAG doubt tutor—with **zero user API-key setup**.
+A multimodal AI learning platform that transforms educational YouTube videos, playlists, and uploaded lecture recordings into concept-complete structured notes, visual explanations, rapid revision sheets, interactive practice quizzes, and a topic-isolated RAG doubt tutor—with **zero user API-key setup**.
 
 [![Deployed on Render](https://img.shields.io/badge/Deployed%20on-Render-46E3B7?style=for-the-badge&logo=render&logoColor=000000)](https://render.com)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
@@ -208,6 +208,26 @@ cd frontend && npm run build
 ```
 
 ---
+
+## Account and job persistence
+
+For local Docker use, run `docker compose up --build` from the project root with
+your existing `.env`. The compose service mounts the project’s `data` folder
+at `/app/data`. Stop the local Python server before switching to Docker.
+Keep one application process per database. Back up the data directory when the
+app is stopped, including private uploads, indexes and the local session key.
+
+Use the same browser and address each time. The browser stores sessions separately
+for different hostnames and ports. An expired token requires signing in to the
+existing account. The default lifetime is seven days. A temporary network error
+offers a retry and keeps the saved session. Local development creates a private
+key in the data directory when no signing key is supplied.
+
+The server persists accepted playlist items and resumes unfinished work at startup.
+If a later chapter fails, open the unfinished lecture on Home and choose **Resume
+from last chapter**. The app stores checkpoints privately until completion.
+A host with an ephemeral filesystem needs persistent storage and a stable signing
+key to retain accounts and jobs across redeployments.
 
 ## 🚀 Docker & Render Deployment
 

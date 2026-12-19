@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 import json
 import sqlite3
 import uuid
@@ -260,6 +261,13 @@ def init_db() -> None:
             )
             """
         )
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS job_checkpoints (
+                job_id TEXT PRIMARY KEY REFERENCES generation_jobs(id) ON DELETE CASCADE,
+                upload_path TEXT, transcript TEXT, plan TEXT
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_queue ON generation_jobs(status, created_at)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_jobs_user_status ON generation_jobs (user_id, status)")
 
         # Multi-layer lecture cache (public/non-personal lecture data only)
@@ -526,14 +534,16 @@ def create_chat(
     source_type: str = "youtube",
     source_metadata: Optional[Dict[str, Any]] = None,
     coverage_report: Optional[Dict[str, Any]] = None,
+    generation_job_id: Optional[str] = None,
+    usage: Optional[Dict[str, Any]] = None,
+    chat_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    chat_id = str(uuid.uuid4())
+    chat_id = chat_id or str(uuid.uuid4())
     now = _utc_now_iso()
     if not folder_id and subject:
         folder_id = ensure_subject_folder(user_id, subject)
 
-    conn = get_db()
-    with conn:
+    with closing(get_db()) as conn, conn:
         conn.execute(
             """
             INSERT INTO chats (
@@ -567,7 +577,25 @@ def create_chat(
                 now,
             ),
         )
-    conn.close()
+        if generation_job_id:
+            # One commit publishes the lecture, its quota charge, and terminal status.
+            count = len((structured_notes or {}).get("chapters", []))
+            changed = conn.execute(
+                """UPDATE generation_jobs SET status='COMPLETED', chat_id=?, updated_at=?,
+                   current_step='Notes ready', completed_chapters=?, total_chapters=?, partial_result_json=NULL
+                   WHERE id=? AND user_id=? AND status='BUILDING_RAG_INDEX'""",
+                (chat_id, now, count, count, generation_job_id, user_id),
+            ).rowcount
+            if not changed:
+                raise ValueError("Generation was cancelled or already finalized.")
+            details = usage or {}
+            conn.execute(
+                """INSERT INTO usage_records (id,user_id,date_key,action_type,tokens_used,duration_seconds,
+                   provider,model,created_at) VALUES (?,?,date('now'),?,0,?,?,?,?)""",
+                (generation_job_id, user_id, details.get("action", "generation"), details.get("duration", 0),
+                 details.get("provider"), details.get("model"), now),
+            )
+            conn.execute("DELETE FROM job_checkpoints WHERE job_id=?", (generation_job_id,))
     return {
         "id": chat_id,
         "user_id": user_id,
@@ -941,6 +969,29 @@ def list_practice_attempts(user_id: str, chat_id: Optional[str] = None) -> List[
 
 
 # ─── Usage Records ─────────────────────────────────────────────────────────────
+
+
+def reserve_chat_usage(user_id: str) -> Optional[str]:
+    reservation = str(uuid.uuid4())
+    with closing(get_db()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        used = conn.execute(
+            "SELECT COUNT(*) FROM usage_records WHERE user_id=? AND date_key=date('now') AND action_type='chat'",
+            (user_id,),
+        ).fetchone()[0]
+        if used >= get_settings().daily_chat_limit:
+            return None
+        conn.execute(
+            """INSERT INTO usage_records (id, user_id, date_key, action_type, tokens_used, duration_seconds,
+                                          provider, created_at) VALUES (?, ?, date('now'), 'chat', 0, 0, 'rag', ?)""",
+            (reservation, user_id, _utc_now_iso()),
+        )
+    return reservation
+
+
+def release_chat_usage(reservation: str) -> None:
+    with closing(get_db()) as conn, conn:
+        conn.execute("DELETE FROM usage_records WHERE id=? AND action_type='chat'", (reservation,))
 
 
 def record_usage(

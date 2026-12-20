@@ -241,6 +241,7 @@ export interface ChatMessage {
 }
 
 export interface ChatDetail extends ChatSummary {
+  diagrams?: Record<string, import('./utils/webDiagrams').WebDiagram>;
   notes: string;
   structured_notes?: LectureDocument | null;
   revision_notes?: RevisionItem[] | null;

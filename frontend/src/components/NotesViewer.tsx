@@ -32,6 +32,7 @@ export type CenterTab = 'understand' | 'revise' | 'practice' | 'source';
 
 interface NotesViewerProps {
   chat: ChatDetail;
+  onDiagramChange: (conceptId: string, diagram: import('../utils/webDiagrams').WebDiagram | null) => Promise<void>;
   theme: ThemeMode;
   notesFont: NotesFontMode;
   activeTab: CenterTab;
@@ -59,6 +60,7 @@ interface NotesViewerProps {
 
 export const NotesViewer: React.FC<NotesViewerProps> = ({
   chat,
+  onDiagramChange,
   theme,
   notesFont,
   activeTab,
@@ -323,7 +325,9 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                   </div>
                                 </div>
 
-                                <WebDiagrams key={concept.title} title={concept.title} />
+                                <WebDiagrams key={chat.id + ':' + concept.id} title={concept.title}
+                                  saved={chat.diagrams?.[concept.id]} onSave={diagram => onDiagramChange(concept.id, diagram)}
+                                  autoSearch={chat.source_type === 'youtube' || chat.source_type === 'playlist_item'} />
                                 <div className="space-y-1">
                                   {concept.blocks.map((block, bIdx) => (
                                     <ContentBlock

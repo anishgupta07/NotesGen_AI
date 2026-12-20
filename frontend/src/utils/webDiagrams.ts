@@ -18,6 +18,7 @@ interface CommonsPage {
 }
 
 const topics: [RegExp, string][] = [
+  [/\bqueues?\b.*\basynchronous\b|\basynchronous\b.*\bqueues?\b|\bsynchronous\b.*\basynchronous\b/i, 'message queue'],
   [/\b(?:tcp|three.way|3.way)\b.*handshake/i, 'TCP handshake'],
   [/\bweb\s?sockets?\b/i, 'WebSocket'],
   [/\blong polling\b/i, 'long polling'],
@@ -86,6 +87,15 @@ const examples = new Map<string, WebDiagram>([
   }],
 ]);
 
+export function inlineDiagram(title: string) {
+  const topic = topicKeywords(title).toLowerCase();
+  if (topic === 'message queue') return {
+    title: 'Synchronous requests and asynchronous queues', image: '/queue-messaging.svg',
+    source: '/queue-messaging.svg', author: 'NotesGen AI', license: '',
+  };
+  return examples.get(topic);
+}
+
 const cache = new Map<string, WebDiagram[]>();
 
 export async function searchDiagrams(topic: string, signal: AbortSignal): Promise<WebDiagram[]> {
@@ -111,7 +121,10 @@ export async function searchDiagrams(topic: string, signal: AbortSignal): Promis
 }
 
 async function lookup(key: string, signal: AbortSignal) {
-  for (const query of [key + ' diagram', key]) {
+  const queries = [key + ' diagram', key];
+  if (key.split(' ').length > 2) queries.push(key.split(' ').slice(0, 2).join(' ') + ' diagram');
+  if (key === 'message queue') queries.push('message broker');
+  for (const query of queries) {
     const params = new URLSearchParams({
       action: 'query', format: 'json', formatversion: '2', origin: '*',
       generator: 'search', gsrnamespace: '6', gsrlimit: '15', gsrsearch: query,
@@ -124,7 +137,7 @@ async function lookup(key: string, signal: AbortSignal) {
     if (!response.ok) throw new Error('Search unavailable');
     const result = await response.json();
     if (result.error) throw new Error('Search unavailable');
-    const diagrams = selectDiagrams(result.query?.pages || [], key);
+    const diagrams = selectDiagrams(result.query?.pages || [], query.replace(/ diagram$/, ""));
     if (diagrams.length) return diagrams;
   }
   return [];

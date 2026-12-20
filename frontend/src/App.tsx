@@ -25,6 +25,7 @@ import {
   savePersonalNoteApi,
   savePracticeAttemptApi,
   sendChatMessage,
+  saveNoteDiagram,
   startPlaylistQueue,
   startUploadJob,
   startYouTubeJob,
@@ -711,6 +712,16 @@ export const App: React.FC = () => {
                   activeChapterId={activeChapterId}
                   onSelectChapter={handleSelectChapter}
                   onSeekTimestamp={handleSeekTimestamp}
+                  onDiagramChange={async (conceptId, diagram) => {
+                    await saveNoteDiagram(activeChat.id, conceptId, diagram);
+                    setActiveChat(prev => {
+                      if (!prev || prev.id !== activeChat.id) return prev;
+                      const diagrams = { ...prev.diagrams };
+                      if (diagram) diagrams[conceptId] = diagram;
+                      else delete diagrams[conceptId];
+                      return { ...prev, diagrams };
+                    });
+                  }}
                   onBookmarkConcept={handleBookmarkConcept}
                   onSubmitPracticeAttempt={async (payload) => {
                     const attempt = await savePracticeAttemptApi(activeChat.id, payload);

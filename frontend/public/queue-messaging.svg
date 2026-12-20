@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 432" role="img" aria-labelledby="title desc">
+  <title id="title">Synchronous requests and asynchronous queues</title>
+  <desc id="desc">In the first example a client waits for the service to finish. In the second a queue acknowledges a job and a worker processes it later.</desc>
+  <defs>
+    <marker id="end" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#2859bf"/></marker>
+    <marker id="reply" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#087764"/></marker>
+    <style>text{font-family:Arial,sans-serif;fill:#182b48;font-size:17px}.head{font-size:22px;font-weight:700}.name{font-weight:700;text-anchor:middle}.label{text-anchor:middle;font-size:16px}.box{fill:#fff;stroke:#a7bfe9;stroke-width:1.5}.go{fill:none;stroke:#2859bf;stroke-width:2;marker-end:url(#end)}.back{fill:none;stroke:#087764;stroke-width:2;stroke-dasharray:6 4;marker-end:url(#reply)}</style>
+  </defs>
+  <rect width="680" height="432" rx="18" fill="#f3f7ff"/>
+  <text x="26" y="37" class="head">Synchronous</text>
+  <text x="26" y="65">The client waits for the result.</text>
+  <rect x="26" y="90" width="130" height="86" rx="12" class="box"/>
+  <rect x="510" y="90" width="144" height="86" rx="12" class="box"/>
+  <text x="91" y="139" class="name">Client</text><text x="582" y="126" class="name">Service</text>
+  <text x="582" y="148" class="label">Does the work</text>
+  <path d="M157 109 H504" class="go"/><text x="330" y="100" class="label">1. Send request</text>
+  <path d="M509 158 H162" class="back"/><text x="333" y="148" class="label">2. Return result</text>
+  <path d="M26 202H654" stroke="#c3d5ee"/>
+  <text x="26" y="241" class="head">Asynchronous</text>
+  <text x="26" y="268">The client can continue once the queue accepts the job.</text>
+  <rect x="26" y="301" width="104" height="88" rx="12" class="box"/>
+  <rect x="284" y="301" width="114" height="88" rx="12" class="box"/>
+  <rect x="538" y="301" width="116" height="88" rx="12" class="box"/>
+  <text x="78" y="351" class="name">Client</text><text x="341" y="331" class="name">Queue</text>
+  <g fill="#3766c9"><rect x="306" y="345" width="19" height="22" rx="3"/><rect x="331" y="345" width="19" height="22" rx="3" opacity=".7"/><rect x="356" y="345" width="19" height="22" rx="3" opacity=".4"/></g>
+  <text x="596" y="340" class="name">Worker</text><text x="596" y="362" class="label">Runs job</text>
+  <path d="M131 324 H278" class="go"/><text x="207" y="314" class="label">1. Send job</text>
+  <path d="M283 370 H136" class="back"/><text x="207" y="360" class="label">2. Accepted</text>
+  <path d="M399 350 H532" class="go"/><text x="467" y="339" class="label">3. Deliver</text>
+</svg>

@@ -1,14 +1,67 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, Images, Search, X } from 'lucide-react';
-import { searchDiagrams, topicKeywords, type WebDiagram } from '../utils/webDiagrams';
+import { inlineDiagram, searchDiagrams, topicKeywords, type WebDiagram } from '../utils/webDiagrams';
 
-export function WebDiagrams({ title }: { title: string }) {
+interface Props {
+  title: string;
+  autoSearch?: boolean;
+  saved?: WebDiagram;
+  onSave?: (diagram: WebDiagram | null) => Promise<void>;
+}
+
+export function WebDiagrams({ title, autoSearch, saved, onSave }: Props) {
+  const anchor = useRef<HTMLDivElement>(null);
+  const [suggested, setSuggested] = useState(() => inlineDiagram(title));
+  const [broken, setBroken] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const shown = saved || suggested;
+  const save = async (diagram: WebDiagram | null) => {
+    if (!onSave || saving) return;
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSave(diagram);
+      if (!diagram) setSuggested(undefined);
+      setState('closed');
+    } catch {
+      setSaveError('Could not update your notes. Please retry.');
+    } finally {
+      setSaving(false);
+    }
+  };
   const [query, setQuery] = useState(() => topicKeywords(title));
   const [state, setState] = useState<'closed' | 'loading' | 'ready' | 'error'>('closed');
   const [results, setResults] = useState<WebDiagram[]>([]);
   const [index, setIndex] = useState(0);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+
+  useEffect(() => {
+    if (!autoSearch || shown || !anchor.current || !window.IntersectionObserver || state !== 'closed') return;
+    const keywords = topicKeywords(title);
+    if (!keywords) return;
+    const controller = new AbortController();
+    let delay: number;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      delay = window.setTimeout(async () => {
+        try {
+          const images = await searchDiagrams(keywords, controller.signal);
+          if (!controller.signal.aborted && images.length) setSuggested(images[0]);
+        } catch {
+          // Manual search remains available when a suggestion cannot load.
+        }
+      }, 350);
+    });
+    observer.observe(anchor.current);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(delay);
+      controller.abort();
+    };
+  }, [title, autoSearch, shown, state]);
 
   const search = async () => {
     request.current?.abort();
@@ -33,10 +86,33 @@ export function WebDiagrams({ title }: { title: string }) {
 
   const button = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--ng-accent)] hover:bg-[var(--ng-surface-alt)] cursor-pointer';
   if (state === 'closed') return (
-    <button type="button" className={button + ' border border-[var(--ng-border)]'}
-      title={'Search Wikimedia Commons for ' + query} onClick={search}>
-      <Images size={15} /> Find diagrams
-    </button>
+    <div ref={anchor} className="min-w-0 space-y-2">
+      {shown && <figure className="overflow-hidden rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)]">
+        {broken !== shown.image ? (
+          <a href={shown.image} target="_blank" rel="noopener noreferrer" className="block bg-white p-2">
+            <img src={shown.image} alt={shown.title} loading="lazy" referrerPolicy="no-referrer"
+              className="mx-auto max-h-[490px] w-full cursor-zoom-in object-contain"
+              onError={() => setBroken(shown.image)} />
+          </a>
+        ) : <p className="p-3 text-sm">Image unavailable. Try another diagram.</p>}
+        <figcaption className="space-y-1 p-3 text-xs leading-5 text-[var(--ng-muted)]">
+          <a href={shown.source} target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--ng-accent)]">
+            {shown.title} <ExternalLink size={12} className="inline" />
+          </a>
+          <p>{[shown.author, shown.license, shown.image.startsWith('https:') ? 'Wikimedia Commons' : 'Illustration'].filter(Boolean).join(' · ')}</p>
+          {onSave && shown.image.startsWith('https:') && (
+            <button type="button" disabled={saving} className={button} onClick={() => save(saved ? null : shown)}>
+              {saved ? 'Remove from notes' : 'Save to notes'}
+            </button>
+          )}
+        </figcaption>
+      </figure>}
+      {saveError && <p role="alert" className="text-sm">{saveError}</p>}
+      <button type="button" className={button + ' border border-[var(--ng-border)]'}
+        title={'Search Wikimedia Commons for ' + query} onClick={search}>
+        <Images size={15} /> {shown ? 'Find another diagram' : 'Find diagrams'}
+      </button>
+    </div>
   );
 
   const active = results[index];
@@ -87,6 +163,13 @@ export function WebDiagrams({ title }: { title: string }) {
           <p className="text-[var(--ng-muted)]">{[active.author, active.license, 'Wikimedia Commons'].filter(Boolean).join(' · ')}</p>
         </figcaption>
       </figure>}
+      {saveError && <p role="alert" className="text-sm">{saveError}</p>}
+      {active && onSave && (
+        <button className="rounded-lg bg-[var(--ng-button)] px-3 py-2 text-sm text-white"
+          type="button" disabled={saving} onClick={() => save(active)}>
+          {saving ? 'Saving...' : saved ? 'Replace saved diagram' : 'Save to notes'}
+        </button>
+      )}
       {query.trim() && <a target="_blank" rel="noopener noreferrer" className={button}
         href={'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(query.trim() + ' diagram')}>
         Search Google Images <ExternalLink size={13} />

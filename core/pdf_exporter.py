@@ -7,6 +7,9 @@ import re
 from typing import Any, Dict, List, Optional
 from xml.sax.saxutils import escape
 
+from reportlab.graphics.shapes import Drawing, Line, Polygon, Rect, String
+from reportlab.lib.utils import simpleSplit
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -21,7 +24,56 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from core.schemas import LectureDocument, format_seconds
+from core.schemas import FlowDiagram, LectureDocument, format_seconds
+
+
+def _flow_drawing(flow: FlowDiagram, dark: bool) -> Drawing:
+    layers = flow.layers()
+    width, gap = 468, 25
+    fills = ("#222326", "#142927", "#1b2638") if dark else ("#f1f5f9", "#e6faf6", "#eaf2ff")
+    ink = colors.HexColor("#f8fafc" if dark else "#152239")
+    line = colors.HexColor("#8493a7")
+    boxes, top = {}, 0
+    for i, layer in enumerate(layers):
+        cell = width / len(layer)
+        w = min(cell - 8, 242)
+        for j, node in enumerate(layer):
+            lines = []
+            for text, font in [(node.label, "Helvetica-Bold"), (node.detail, "Helvetica")]:
+                for part in simpleSplit(text or "", font, 9, w - 12):
+                    while len(part) > 1 and stringWidth(part, font, 9) > w - 12:
+                        cut = max(1, int((w - 12) / 9))
+                        lines.append((part[:cut], font))
+                        part = part[cut:]
+                    lines.append((part, font))
+            boxes[node.id] = ((j + .5) * cell, top, w, lines, 0 if not i else 2 if len(layer) == 1 and not node.targets else 1)
+        h = 14 + max(len(boxes[n.id][3]) for n in layer) * 11
+        for node in layer:
+            boxes[node.id] += (h,)
+        top += h + gap
+    height = top - gap + 4
+    scale = min(1, 570 / height)
+    drawing = Drawing(width * scale, height * scale)
+    drawing.scale(scale, scale)
+    for node in flow.nodes:
+        x, y, _, _, _, h = boxes[node.id]
+        start = height - y - h - 2
+        for target in node.targets:
+            tx, ty = boxes[target][:2]
+            end = height - ty - 2
+            mid = start - gap / 2
+            drawing.add(Line(x, start, x, mid, strokeColor=line))
+            drawing.add(Line(x, mid, tx, mid, strokeColor=line))
+            drawing.add(Line(tx, mid, tx, end, strokeColor=line))
+            drawing.add(Polygon([tx, end, tx - 3, end + 5, tx + 3, end + 5], fillColor=line, strokeColor=None))
+    for x, y, w, lines, tone, h in boxes.values():
+        base = height - y - h - 2
+        drawing.add(Rect(x - w / 2, base, w, h, rx=6, ry=6, fillColor=colors.HexColor(fills[tone]),
+                         strokeColor=colors.HexColor(("#64748b", "#0d9488", "#3982ed")[tone])))
+        for i, (label, font) in enumerate(lines):
+            drawing.add(String(x, base + (h + len(lines) * 11) / 2 - 9 - 11 * i, label,
+                               textAnchor="middle", fontName=font, fontSize=9, fillColor=ink))
+    return drawing
 
 
 def _theme_palette(theme: str, style_mode: str) -> Dict[str, Any]:
@@ -230,6 +282,13 @@ def generate_lecture_pdf_bytes(
                         if blk.type == "code" and blk.content:
                             safe_code = blk.content.encode("latin-1", "ignore").decode("latin-1")
                             story.append(Preformatted(safe_code, code_style))
+                        elif blk.type == "diagram" and blk.flow:
+                            try:
+                                story.append(_flow_drawing(blk.flow, theme == "dark"))
+                            except ValueError:
+                                pass  # Keep the text explanation for incomplete graphs.
+                            for number, step in enumerate(blk.flow.steps, 1):
+                                story.append(Paragraph(_safe_para_text(f"{number}. {step}"), body_style))
                         elif blk.type == "diagram" and blk.content:
                             story.append(Paragraph("Diagram Specification (Mermaid):", body_style))
                             safe_diag = blk.content.encode("latin-1", "ignore").decode("latin-1")

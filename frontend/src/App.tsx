@@ -32,7 +32,7 @@ import {
   updateChatSession,
   updateUserPreferences,
 } from './api';
-import { AuthModal } from './components/AuthModal';
+import { LoginPage, SignupPage } from './components/AuthPages';
 import { ChapterNavigation } from './components/ChapterNavigation';
 import { GenerationProgress } from './components/GenerationProgress';
 import { HeroInput } from './components/HeroInput';
@@ -62,7 +62,13 @@ import { getChatTitle } from './utils/chatTitle';
 export const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [quota, setQuota] = useState<UserQuota | null>(null);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authPage, setAuthPage] = useState<'login' | 'signup' | null>(null);
+  const [authNotice, setAuthNotice] = useState('');
+  const showLogin = (notice = '') => {
+    window.history.replaceState(null, '', '/login');
+    setAuthNotice(notice);
+    setAuthPage('login');
+  };
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -124,7 +130,12 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     initSession();
+    const syncAccount = (event: StorageEvent) => {
+      if (event.key === 'notesgen_token' && event.oldValue !== event.newValue) window.location.reload();
+    };
+    window.addEventListener('storage', syncAccount);
     return () => {
+      window.removeEventListener('storage', syncAccount);
       sessionAttempt.current++;
       unsubJobRef.current?.();
     };
@@ -135,13 +146,15 @@ export const App: React.FC = () => {
     setSessionError(false);
     const token = getToken();
     if (!token) {
-      setIsAuthModalOpen(true);
+      if (window.location.pathname === '/signup') setAuthPage('signup');
+      else showLogin();
       return;
     }
     try {
       const user = await fetchCurrentUser();
       if (attempt !== sessionAttempt.current || getToken() !== token) return;
-      setIsAuthModalOpen(false);
+      if (['/login', '/signup'].includes(window.location.pathname)) window.history.replaceState(null, '', '/');
+      setAuthPage(null);
       setCurrentUser(user);
       if (user.theme_preference) setTheme(user.theme_preference);
       if (user.notes_font_preference) setNotesFont(user.notes_font_preference);
@@ -151,7 +164,7 @@ export const App: React.FC = () => {
       if (err instanceof InvalidSession) {
         removeToken();
         setCurrentUser(null);
-        setIsAuthModalOpen(true);
+        showLogin(err.message);
       } else {
         setSessionError(true);
       }
@@ -229,6 +242,8 @@ export const App: React.FC = () => {
   const handleAuthSuccess = async (user: User) => {
     sessionAttempt.current++;
     setSessionError(false);
+    window.history.replaceState(null, '', '/');
+    setAuthPage(null);
     setCurrentUser(user);
     if (user.theme_preference) setTheme(user.theme_preference);
     if (user.notes_font_preference) setNotesFont(user.notes_font_preference);
@@ -249,7 +264,7 @@ export const App: React.FC = () => {
     setBookmarks([]);
     setActiveChat(null);
     setActiveJob(null);
-    setIsAuthModalOpen(true);
+    showLogin();
   };
 
   const handleSelectChat = async (
@@ -285,7 +300,7 @@ export const App: React.FC = () => {
 
   const handleStartYouTube = async (payload: Parameters<typeof startYouTubeJob>[0]) => {
     if (!currentUser) {
-      setIsAuthModalOpen(true);
+      showLogin();
       return;
     }
     try {
@@ -308,7 +323,7 @@ export const App: React.FC = () => {
     folder_id?: string;
   }) => {
     if (!currentUser) {
-      setIsAuthModalOpen(true);
+      showLogin();
       return;
     }
     try {
@@ -336,7 +351,7 @@ export const App: React.FC = () => {
     folderId?: string
   ) => {
     if (!currentUser) {
-      setIsAuthModalOpen(true);
+      showLogin();
       return;
     }
     try {
@@ -387,7 +402,7 @@ export const App: React.FC = () => {
 
   const handleSendChatMessage = async (question: string) => {
     if (!currentUser) {
-      setIsAuthModalOpen(true);
+      showLogin();
       return;
     }
     if (!activeChat || chatRequest.current) return;
@@ -487,16 +502,25 @@ export const App: React.FC = () => {
     [activeChat?.bookmarks]
   );
 
+  if (!currentUser) {
+    if (authPage === 'signup') return <SignupPage onSuccess={handleAuthSuccess} />;
+    if (authPage === 'login') return <LoginPage onSuccess={handleAuthSuccess} notice={authNotice} />;
+    return (
+      <main className="grid min-h-dvh place-content-center gap-4 text-center text-[var(--ng-text)]">
+        {sessionError ? <>
+          <p>Could not reach your library. Your session is saved.</p>
+          <button className="underline" onClick={initSession}>Retry</button>
+          <button onClick={handleLogout}>Log out</button>
+        </> : <p role="status">Opening your library...</p>}
+      </main>
+    );
+  }
+
   return (
     <div
       data-theme={theme}
       className="flex h-screen w-screen overflow-hidden bg-[var(--ng-bg)] text-[var(--ng-text)] antialiased"
     >
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        onAuthSuccess={handleAuthSuccess}
-      />
       <ThemeSettings
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
@@ -544,7 +568,7 @@ export const App: React.FC = () => {
             onSelectChat={(id) => handleSelectChat(id, 'understand')}
             onNewNotes={handleNewNotes}
             onOpenSettings={() => setIsSettingsOpen(true)}
-            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onOpenAuth={() => showLogin()}
             onToggleSidebar={() => setSidebarOpen(false)}
           />
         </div>
@@ -586,7 +610,7 @@ export const App: React.FC = () => {
             });
           }}
           user={currentUser}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
+          onOpenAuth={() => showLogin()}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onLogout={handleLogout}
         />

@@ -80,7 +80,10 @@ export class InvalidSession extends Error {}
 
 export async function fetchCurrentUser(): Promise<User> {
   const res = await fetch(`${API_BASE}/auth/me`, { headers: getAuthHeaders() });
-  if (res.status === 401) throw new InvalidSession('Please sign in again.');
+  if (res.status === 401) {
+    const message = await parseError(res, 'Your session expired. Please log in again.');
+    throw new InvalidSession(message);
+  }
   if (!res.ok) throw new Error('Unable to reach your workspace.');
   return res.json();
 }

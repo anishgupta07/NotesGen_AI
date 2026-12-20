@@ -34,7 +34,7 @@ A multimodal AI learning platform that transforms educational YouTube videos, pl
 - **Direct YouTube Video Understanding (`google-genai`)**: Analyzes spoken explanations, whiteboards, presentation slides, on-screen code, mathematical derivations, diagrams, real-world analogies, solved examples, and timestamps directly from public YouTube URLs (`types.FileData` + `types.VideoMetadata` timeline offsets).
 - **Compliant Multi-Stage Ingestion Fallbacks**: Automatically falls back to authorized YouTube captions (`youtube-transcript-api`) or user-uploaded audio/video files via FFmpeg (`64 kbps` MP3, `<= 22 MB` chunks) + Groq Cloud Whisper—without unauthorized YouTube downloading or access-control circumvention.
 - **Playlist Discovery & Quota-Safe Queuing**: Discovers public playlist lectures via YouTube Data API v3 or YouTube's official public Atom RSS feed and queues selected lectures sequentially within user quota.
-- **Typed Structured Schema (`schemaVersion: 2`)**: Pydantic-validated `LectureDocument` with 20 specialized content block types (`heading`, `paragraph`, `definition`, `intuition`, `analogy`, `example`, `step_list`, `bullet_list`, `table`, `formula` via KaTeX, `code` with copy button, `diagram` via sanitized Mermaid, `dry_run`, `observation`, `warning`, `key_takeaway`, `comparison`, `question`, `solution`, `source_reference`). Legacy v1 Markdown notes remain supported.
+- **Typed Structured Schema (`schemaVersion: 2`)**: Pydantic-validated `LectureDocument` with 20 specialized content block types (`heading`, `paragraph`, `definition`, `intuition`, `analogy`, `example`, `step_list`, `bullet_list`, `table`, `formula` via KaTeX, `code` with copy button, `diagram` via SVG or sanitized Mermaid, `dry_run`, `observation`, `warning`, `key_takeaway`, `comparison`, `question`, `solution`, `source_reference`). Legacy v1 Markdown notes remain supported.
 - **Subject-Aware Teaching Templates & Honest Attribution**: Automatically selects tailored templates for **DSA**, **Programming**, **Mathematics**, **Science & Engineering**, **System Design & AI**, and **General Theory**, separating `Instructor` observations from `AI Explanation` / `AI Example`.
 - **Three-Panel Learning Workspace**:
   - **Left Panel**: Collapsible chapter & nested concept outline, reading progress, and *Mark Understood* tracking.
@@ -229,6 +229,14 @@ authenticated local accounts are stored there with their existing IDs and
 password hashes. A valid session can restore that account to a fresh local database.
 This option covers login only. Notes, diagram selections, jobs, and quota history
 still use DATA_DIR. Accounts lost before configuration require a backup.
+
+NotesGen draws process and architecture diagrams from structured lecture content with ELK.js and SVG.
+In a saved structured lecture, choose **Generate flow diagram** under a concept or **Regenerate flow**
+below its diagram. Each successful manual generation uses one tutor question. Automatic diagrams
+are part of chapter generation. The app saves the nodes and explanation with the lecture.
+Use SVG or PNG to download the diagram, or export detailed notes for a vector PDF.
+Flows support a single start, up to 12 nodes and five nodes per row. Cycles and labeled decisions
+can still use Mermaid.
 
 Public YouTube notes can request diagram suggestions from Wikimedia Commons using
 topic keywords as the concept enters view. Uploaded media requires a manual search.

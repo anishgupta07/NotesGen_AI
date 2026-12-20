@@ -268,6 +268,14 @@ def init_db() -> None:
             )
         """)
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_queue ON generation_jobs(status, created_at)")
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS note_diagrams (
+                chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+                concept_id TEXT NOT NULL,
+                diagram TEXT NOT NULL,
+                PRIMARY KEY (chat_id, concept_id)
+            )
+        """)
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_jobs_user_status ON generation_jobs (user_id, status)")
 
         # Multi-layer lecture cache (public/non-personal lecture data only)
@@ -682,8 +690,30 @@ def get_chat(chat_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, 
         (chat_id,),
     )
     chat["messages"] = [dict(m) for m in cursor.fetchall()]
+    chat["diagrams"] = {r["concept_id"]: json.loads(r["diagram"]) for r in conn.execute(
+        "SELECT concept_id, diagram FROM note_diagrams WHERE chat_id=?", (chat_id,)
+    )}
     conn.close()
     return chat
+
+
+def save_note_diagram(chat_id: str, user_id: str, concept_id: str, diagram: Optional[dict]) -> bool:
+    with closing(get_db()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT structured_notes FROM chats WHERE id=? AND user_id=?",
+                           (chat_id, user_id)).fetchone()
+        if not row or not any(
+            c.get("id") == concept_id for chapter in (json.loads(row[0] or "{}") or {}).get("chapters", [])
+            for c in chapter.get("concepts", [])
+        ):
+            return False
+        if diagram is None:
+            conn.execute("DELETE FROM note_diagrams WHERE chat_id=? AND concept_id=?", (chat_id, concept_id))
+        else:
+            conn.execute("""INSERT INTO note_diagrams VALUES (?,?,?)
+                ON CONFLICT(chat_id,concept_id) DO UPDATE SET diagram=excluded.diagram""",
+                (chat_id, concept_id, json.dumps(diagram)))
+        return True
 
 
 def update_chat_metadata(

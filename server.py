@@ -49,6 +49,7 @@ from core.db import (
     release_chat_usage,
     rename_folder,
     save_practice_attempt,
+    save_note_diagram,
     update_chat_metadata,
     update_user_preferences,
     upsert_personal_note,
@@ -597,6 +598,27 @@ def api_get_chat(chat_id: str, current_user: Dict[str, Any] = Depends(get_curren
     chat["personal_notes"] = list_personal_notes(current_user["id"], chat_id=chat_id)
     chat["practice_attempts"] = list_practice_attempts(current_user["id"], chat_id=chat_id)
     return chat
+
+
+class SavedDiagram(BaseModel):
+    title: str = Field(min_length=1, max_length=400)
+    image: str = Field(pattern=r"^https://upload\.wikimedia\.org/wikipedia/commons/", max_length=2048)
+    source: str = Field(pattern=r"^https://commons\.wikimedia\.org/wiki/", max_length=2048)
+    author: str = Field(max_length=2000)
+    license: str = Field(max_length=400)
+
+
+class DiagramSelection(BaseModel):
+    concept_id: str = Field(min_length=1, max_length=256)
+    diagram: Optional[SavedDiagram]
+
+
+@app.put("/api/chats/{chat_id}/diagram")
+def set_diagram(chat_id: str, req: DiagramSelection, current_user: Dict[str, Any] = Depends(get_current_user)):
+    data = req.diagram.model_dump() if req.diagram else None
+    if not save_note_diagram(chat_id, current_user["id"], req.concept_id, data):
+        raise HTTPException(status_code=404, detail="Concept not found.")
+    return {"success": True}
 
 
 @app.patch("/api/chats/{chat_id}")

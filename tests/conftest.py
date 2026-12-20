@@ -10,6 +10,7 @@ from pathlib import Path
 import tempfile
 _test_root = tempfile.TemporaryDirectory()
 os.environ["DATA_DIR"] = _test_root.name
+os.environ["ACCOUNT_DATABASE_URL"] = ""
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_API_KEY"] = ""

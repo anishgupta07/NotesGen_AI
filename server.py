@@ -17,19 +17,17 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 sys.path.append(str(Path(__file__).resolve().parent))
 
+from core import accounts
 from core.auth import (
     auth_rate_limiter,
     create_access_token,
     decode_access_token,
-    hash_password,
-    needs_password_rehash,
-    verify_password,
 )
 from core.audio_processor import cleanup_upload, get_downloads_dir, validate_uploaded_media_filename
 from core.config import get_settings
@@ -38,14 +36,11 @@ from core.db import (
     add_message,
     create_bookmark,
     create_folder,
-    create_user,
     delete_bookmark,
     delete_chat,
     delete_folder,
     get_all_chats,
     get_chat,
-    get_user_by_email,
-    get_user_by_id,
     list_bookmarks,
     list_folders,
     list_personal_notes,
@@ -55,7 +50,6 @@ from core.db import (
     rename_folder,
     save_practice_attempt,
     update_chat_metadata,
-    update_user_password_hash,
     update_user_preferences,
     upsert_personal_note,
 )
@@ -82,6 +76,7 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    await run_in_threadpool(accounts.initialize)
     recovered = recover_stale_jobs()
     start_pending_jobs()
     if recovered:
@@ -248,16 +243,21 @@ def get_current_user(authorization: Optional[str] = Header(None)) -> Dict[str, A
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session expired or invalid token. Please sign in again.",
         )
-    user = get_user_by_id(payload["user_id"])
+    user = accounts.session_user(payload["user_id"])
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account no longer exists.",
+            detail="Your account record is missing from this server. Check the deployment storage before creating another account.",
         )
     return user
 
 
 # ─── Auth Endpoints ─────────────────────────────────────────────────────────────
+
+
+@app.exception_handler(accounts.AccountUnavailable)
+async def account_unavailable(request: Request, exc: accounts.AccountUnavailable):
+    return JSONResponse(status_code=503, content={"detail": "Account storage is temporarily unavailable. Retry later."})
 
 
 @app.post("/api/auth/register")
@@ -266,11 +266,10 @@ def register(req: RegisterRequest, request: Request):
     email_clean = req.email.strip().lower()
     if "@" not in email_clean or "." not in email_clean.split("@")[-1]:
         raise HTTPException(status_code=400, detail="Please enter a valid email address.")
-    if get_user_by_email(email_clean):
-        raise HTTPException(status_code=400, detail="An account with this email already exists. Please sign in.")
-
-    pwd_hash = hash_password(req.password)
-    user = create_user(name=req.name, email=email_clean, password_hash=pwd_hash)
+    try:
+        user = accounts.register(req.name, email_clean, req.password)
+    except accounts.ExistingAccount:
+        raise HTTPException(status_code=409, detail="An account with this email already exists. Please log in.")
     token = create_access_token(user_id=user["id"], email=user["email"], name=user["name"])
     return {"token": token, "user": _public_user_payload(user)}
 
@@ -279,12 +278,9 @@ def register(req: RegisterRequest, request: Request):
 def login(req: LoginRequest, request: Request):
     _enforce_auth_rate_limit(request, "login")
     email_clean = req.email.strip().lower()
-    user = get_user_by_email(email_clean)
-    if not user or not verify_password(req.password, user["password_hash"]):
+    user = accounts.login(email_clean, req.password)
+    if not user:
         raise HTTPException(status_code=401, detail="Incorrect email or password. Please try again.")
-
-    if needs_password_rehash(user["password_hash"]):
-        update_user_password_hash(user["id"], hash_password(req.password))
 
     token = create_access_token(user_id=user["id"], email=user["email"], name=user["name"])
     return {"token": token, "user": _public_user_payload(user)}

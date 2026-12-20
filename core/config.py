@@ -82,7 +82,10 @@ def is_cloud_environment() -> bool:
 
 def _data_directory() -> Path:
     root = Path(__file__).resolve().parents[1]
-    return (root / (os.getenv("DATA_DIR", "").strip() or "data")).resolve()
+    configured = os.getenv("DATA_DIR", "").strip()
+    if not configured and os.getenv("RENDER") and os.path.ismount("/var/data"):
+        return Path("/var/data")
+    return (root / (configured or "data")).resolve()
 
 
 def _resolve_jwt_secret() -> str:

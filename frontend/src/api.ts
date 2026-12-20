@@ -472,6 +472,14 @@ export async function downloadLecturePdf(
   URL.revokeObjectURL(url);
 }
 
+export async function generateFlow(chatId: string, conceptId: string, index?: number): Promise<import('./types').ContentBlock[]> {
+  const response = await fetch(API_BASE + '/chats/' + chatId + '/flow', {
+    method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ concept_id: conceptId, index }),
+  });
+  if (!response.ok) throw new Error(await parseError(response, 'Could not generate a flow diagram.'));
+  return (await response.json()).blocks;
+}
+
 export async function saveNoteDiagram(chatId: string, conceptId: string, diagram: import('./utils/webDiagrams').WebDiagram | null) {
   const response = await fetch(API_BASE + '/chats/' + chatId + '/diagram', {
     method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ concept_id: conceptId, diagram }),

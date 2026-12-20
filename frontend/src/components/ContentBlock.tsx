@@ -11,11 +11,13 @@ import {
 import { conceptOutline, diagramSource, isDiagram } from '../utils/diagram';
 import { ContentBlock as ContentBlockType, ThemeMode, Concept } from '../types';
 import { CodeBlock } from './CodeBlock';
+import { FlowDiagram } from './FlowDiagram';
 import { DiagramBlock } from './DiagramBlock';
 import { FormulaBlock } from './FormulaBlock';
 import { formatSeconds } from '../utils/formatTime';
 
 interface ContentBlockProps {
+  onFlow?: () => Promise<void>;
   block: ContentBlockType;
   concept?: Concept;
   theme: ThemeMode;
@@ -42,6 +44,7 @@ const SOURCE_BADGE: Record<string, { label: string; className: string }> = {
 };
 
 export const ContentBlock: React.FC<ContentBlockProps> = ({
+  onFlow,
   block,
   concept,
   theme,
@@ -72,6 +75,13 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
       </div>
     );
   };
+
+  if (block.type === 'diagram' && block.flow) {
+    return <div className="min-w-0">
+      <FlowDiagram flow={block.flow} title={block.title || concept?.title || 'Concept flow'} theme={theme} generate={onFlow} />
+      {renderAttribution()}
+    </div>;
+  }
 
   if (isDiagram(block)) {
     return (

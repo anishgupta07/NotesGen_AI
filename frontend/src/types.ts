@@ -33,7 +33,15 @@ export interface SourceReference {
   label?: string | null;
 }
 
+export interface FlowNode {
+  id: string;
+  label: string;
+  detail?: string | null;
+  targets: string[];
+}
+
 export interface ContentBlock {
+  flow?: { nodes: FlowNode[]; steps: string[] } | null;
   type: BlockType;
   title?: string | null;
   content?: string | null;

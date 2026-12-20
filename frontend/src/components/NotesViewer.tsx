@@ -22,6 +22,7 @@ import { getChatTitle } from '../utils/chatTitle';
 import { formatSeconds } from '../utils/formatTime';
 import { DiagramBlock, VisualOutline } from './DiagramBlock';
 import { conceptOutline, isDiagram } from '../utils/diagram';
+import { FlowAction } from './FlowDiagram';
 import { WebDiagrams } from './WebDiagrams';
 import { ContentBlock } from './ContentBlock';
 import { PracticeView } from './PracticeView';
@@ -32,6 +33,7 @@ export type CenterTab = 'understand' | 'revise' | 'practice' | 'source';
 
 interface NotesViewerProps {
   chat: ChatDetail;
+  onFlow: (conceptId: string, index?: number) => Promise<void>;
   onDiagramChange: (conceptId: string, diagram: import('../utils/webDiagrams').WebDiagram | null) => Promise<void>;
   theme: ThemeMode;
   notesFont: NotesFontMode;
@@ -60,6 +62,7 @@ interface NotesViewerProps {
 
 export const NotesViewer: React.FC<NotesViewerProps> = ({
   chat,
+  onFlow,
   onDiagramChange,
   theme,
   notesFont,
@@ -325,13 +328,18 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                   </div>
                                 </div>
 
+                                {!concept.blocks.some(b => b.flow) && (
+                                  <FlowAction key={chat.id + concept.id} generate={() => onFlow(concept.id)} />
+                                )}
                                 <WebDiagrams key={chat.id + ':' + concept.id} title={concept.title}
                                   saved={chat.diagrams?.[concept.id]} onSave={diagram => onDiagramChange(concept.id, diagram)}
-                                  autoSearch={chat.source_type === 'youtube' || chat.source_type === 'playlist_item'} />
+                                  autoSearch={!concept.blocks.some(isDiagram) &&
+                                    (chat.source_type === 'youtube' || chat.source_type === 'playlist_item')} />
                                 <div className="space-y-1">
                                   {concept.blocks.map((block, bIdx) => (
                                     <ContentBlock
                                       key={bIdx}
+                                      onFlow={() => onFlow(concept.id, bIdx)}
                                       block={block}
                                       concept={concept}
                                       theme={theme}

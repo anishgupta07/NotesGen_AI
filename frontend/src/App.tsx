@@ -25,6 +25,7 @@ import {
   savePersonalNoteApi,
   savePracticeAttemptApi,
   sendChatMessage,
+  generateFlow,
   saveNoteDiagram,
   startPlaylistQueue,
   startUploadJob,
@@ -712,6 +713,17 @@ export const App: React.FC = () => {
                   activeChapterId={activeChapterId}
                   onSelectChapter={handleSelectChapter}
                   onSeekTimestamp={handleSeekTimestamp}
+                  onFlow={async (conceptId, index) => {
+                    const blocks = await generateFlow(activeChat.id, conceptId, index);
+                    setActiveChat(prev => {
+                      if (prev?.id !== activeChat.id || !prev.structured_notes) return prev;
+                      const doc = prev.structured_notes;
+                      const chapters = doc.chapters.map(ch => ({
+                        ...ch, concepts: ch.concepts.map(c => c.id === conceptId ? { ...c, blocks } : c),
+                      }));
+                      return { ...prev, structured_notes: { ...doc, chapters } };
+                    });
+                  }}
                   onDiagramChange={async (conceptId, diagram) => {
                     await saveNoteDiagram(activeChat.id, conceptId, diagram);
                     setActiveChat(prev => {

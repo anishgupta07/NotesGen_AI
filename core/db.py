@@ -697,6 +697,32 @@ def get_chat(chat_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, 
     return chat
 
 
+def save_concept_flow(chat_id, user_id, concept_id, index, block):
+    with closing(get_db()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT structured_notes FROM chats WHERE id=? AND user_id=?",
+                           (chat_id, user_id)).fetchone()
+        if not row:
+            return None
+        doc = json.loads(row[0] or "{}") or {}
+        for chapter in doc.get("chapters", []):
+            for concept in chapter.get("concepts", []):
+                if concept.get("id") != concept_id:
+                    continue
+                blocks = concept.setdefault("blocks", [])
+                if index is None:
+                    if any(b.get("flow") for b in blocks):
+                        return None
+                    blocks.append(block)
+                elif index < len(blocks) and blocks[index].get("flow"):
+                    blocks[index] = {**blocks[index], **block}
+                else:
+                    return None
+                conn.execute("UPDATE chats SET structured_notes=? WHERE id=? AND user_id=?",
+                             (json.dumps(doc, ensure_ascii=False), chat_id, user_id))
+                return blocks
+
+
 def save_note_diagram(chat_id: str, user_id: str, concept_id: str, diagram: Optional[dict]) -> bool:
     with closing(get_db()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")

@@ -50,6 +50,7 @@ from core.db import (
     rename_folder,
     save_practice_attempt,
     save_note_diagram,
+    save_concept_flow,
     update_chat_metadata,
     update_user_preferences,
     upsert_personal_note,
@@ -598,6 +599,42 @@ def api_get_chat(chat_id: str, current_user: Dict[str, Any] = Depends(get_curren
     chat["personal_notes"] = list_personal_notes(current_user["id"], chat_id=chat_id)
     chat["practice_attempts"] = list_practice_attempts(current_user["id"], chat_id=chat_id)
     return chat
+
+
+class FlowRequest(BaseModel):
+    concept_id: str = Field(min_length=1, max_length=256)
+    index: Optional[int] = Field(default=None, ge=0)
+
+
+@app.post("/api/chats/{chat_id}/flow")
+def create_flow(chat_id: str, req: FlowRequest, current_user: Dict[str, Any] = Depends(get_current_user)):
+    from core.notes_generator import generate_concept_flow
+    uid = current_user["id"]
+    chat = get_chat(chat_id, user_id=uid)
+    doc = (chat or {}).get("structured_notes") or {}
+    concept = next((c for ch in doc.get("chapters", []) for c in ch.get("concepts", [])
+                    if c.get("id") == req.concept_id), None)
+    if not concept:
+        raise HTTPException(404, "Concept unavailable.")
+    indices = [i for i, b in enumerate(concept.get("blocks", [])) if b.get("flow")]
+    if (req.index is None and indices) or (req.index is not None and req.index not in indices):
+        raise HTTPException(409, "The notes changed. Refresh and try again.")
+    reservation = reserve_chat_usage(uid)
+    if not reservation:
+        raise HTTPException(429, "Daily tutor limit reached.")
+    try:
+        flow = generate_concept_flow(concept, chat.get("language") or "english")
+        block = dict(type="diagram", diagramType="flow", sourceType="ai_explanation", flow=flow.model_dump())
+        blocks = save_concept_flow(chat_id, uid, req.concept_id, req.index, block)
+        if blocks is None:
+            raise HTTPException(409, "The notes changed. Refresh and try again.")
+        return {"blocks": blocks}
+    except HTTPException:
+        release_chat_usage(reservation)
+        raise
+    except Exception as exc:
+        release_chat_usage(reservation)
+        raise HTTPException(502, "Could not draw a reliable flow for this concept. Your notes are unchanged.") from exc
 
 
 class SavedDiagram(BaseModel):

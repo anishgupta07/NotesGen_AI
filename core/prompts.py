@@ -47,12 +47,12 @@ For mathematical concepts, include where applicable:
     "science_engineering": """SUBJECT TEMPLATE — SCIENCE & ENGINEERING:
 For physics/chemistry/biology/engineering concepts, include where applicable:
 - Core definitions and underlying physical/scientific principles (`definition`, `intuition`).
-- Processes and labeled Mermaid flow/process diagrams (`diagram`) where helpful.
+- Processes and labeled flow diagrams (`diagram`) where helpful.
 - Relevant formulas (`formula`), experiments, worked numerical examples, and real-world applications.""",
     "system_design_ai": """SUBJECT TEMPLATE — SYSTEM DESIGN & AI ENGINEERING:
 For architecture, distributed systems, or AI/ML engineering lectures, include where applicable:
 - Problem statement, functional & non-functional requirements (`definition`, `bullet_list`).
-- High-level architecture & component responsibilities (`diagram` using Mermaid `flowchart TD`/`sequenceDiagram`).
+- High-level architecture & component responsibilities (`diagram` using structured flow nodes).
 - Data flow (`step_list`), design decisions & trade-offs (`comparison`, `table`).
 - Failure scenarios, bottlenecks, scalability (`warning`, `observation`), and practical implementation.""",
     "general_theory": """SUBJECT TEMPLATE — CONCEPTUAL & GENERAL SUBJECTS:
@@ -92,6 +92,13 @@ Language for chapter titles/summaries: {language}.
 Return valid JSON matching LectureOutlineResponse."""
 
 
+FLOW_RULES = """Draw a top-down flow from the lecture evidence only. Use 2-12 nodes, one start,
+at most five nodes per row, no cycles. Give each node a unique short id, a label (max 40 characters),
+optional detail (max 48 characters), and targets (array of next node ids, [] for an end).
+Show parallel branches and shared destinations explicitly. Keep edges between adjacent rows.
+Include 1-5 short steps explaining the flow in reading order. Use plain text only."""
+
+
 def build_chapter_notes_prompt(
     chapter_title: str,
     start_time: int,
@@ -124,11 +131,11 @@ STRICT AUTHORING & ATTRIBUTION RULES:
 4. ADAPTIVE BLOCKS (DO NOT FORCE IRRELEVANT SECTIONS):
    - Use `paragraph`, `definition`, `intuition`, `analogy`, `example`, `step_list`, `bullet_list`, `table`, `formula`, `code`, `diagram`, `dry_run`, `observation`, `warning`, `key_takeaway`, `comparison`, `question`, `solution`, `source_reference`.
    - For a process, architecture, algorithm, or relationship include a diagram explaining the main idea.
-   - For type "diagram", put the COMPLETE Mermaid source in the "content" string, including the first line.
-     "diagramType" alone cannot draw anything. Never return empty content. Use a concise title and quote node labels.
-     Example: {{"type":"diagram","title":"Request path","diagramType":"flowchart TD","content":"flowchart TD\\n  A[\\"Client\\"] -->|Request| B[\\"Server\\"]","sourceType":"ai_explanation"}}
-     Only use entities supported by the lecture. Use plain text labels, no HTML, links, directives or markdown fences.
-     Follow the diagram with one sentence explaining how to read it.
+   - For processes and architectures use type "diagram", diagramType "flow", a title, sourceType "ai_explanation",
+     and a "flow" object containing nodes and steps. {FLOW_RULES}
+     Example flow: {{"nodes":[{{"id":"a","label":"Client","targets":["b"]}},{{"id":"b","label":"Server","detail":"Handles request","targets":[]}}],"steps":["The client sends a request to the server."]}}
+   - For cycles, decisions with labeled edges and sequences, use complete Mermaid source in diagram content instead.
+     Never put HTML, links, directives or markdown fences in diagrams. Omit flow on all other blocks.
    - Only emit `formula` (valid KaTeX LaTeX without outer `$$`) or `code` (set `language`) when relevant to the concept.
 5. SOURCE REFERENCES: Attach accurate `sourceReferences` (`startTime`, `endTime` in integer seconds) to each concept based on the evidence timestamps.
 6. REVISION & PRACTICE FOR THIS CHAPTER:

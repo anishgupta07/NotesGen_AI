@@ -58,10 +58,49 @@ class SourceReference(BaseModel):
     label: Optional[str] = Field(default=None, description="Short context label for this timestamp span")
 
 
+class FlowNode(BaseModel):
+    id: str
+    label: str
+    detail: Optional[str] = None
+    targets: List[str] = Field(default_factory=list)
+
+
+class FlowDiagram(BaseModel):
+    nodes: List[FlowNode]
+    steps: List[str]
+
+    def layers(self) -> List[List[FlowNode]]:
+        """Bound diagram size and reject ambiguous, disconnected or cyclic graphs."""
+        pending = {n.id: n for n in self.nodes}
+        if not 2 <= len(pending) == len(self.nodes) <= 12 or not 1 <= len(self.steps) <= 5:
+            raise ValueError("Invalid diagram size")
+        if any(not s.strip() or len(s) > 320 for s in self.steps):
+            raise ValueError("Invalid explanation")
+        for n in self.nodes:
+            if (not n.id.strip() or len(n.id) > 32 or not n.label.strip() or len(n.label) > 40
+                    or len(n.detail or "") > 48 or len(n.targets) > 5
+                    or len(set(n.targets)) != len(n.targets) or not set(n.targets) <= pending.keys()):
+                raise ValueError("Invalid flow node")
+        layers = []
+        while pending:
+            incoming = {t for n in pending.values() for t in n.targets}
+            level = [n for n in pending.values() if n.id not in incoming]
+            if not 1 <= len(level) <= 5 or (not layers and len(level) != 1):
+                raise ValueError("Expected a single starting point and acyclic flow")
+            layers.append(level)
+            for n in level:
+                del pending[n.id]
+        ranks = {n.id: i for i, level in enumerate(layers) for n in level}
+        if any(ranks[t] != ranks[n.id] + 1 for n in self.nodes for t in n.targets):
+            raise ValueError("Edges must join adjacent rows")
+        return layers
+
+
 class ContentBlock(BaseModel):
+    flow: Optional[FlowDiagram] = None
     type: BlockType
     title: Optional[str] = None
-    content: Optional[str] = Field(default=None, description="For diagram blocks, include the full Mermaid definition here, starting with flowchart TD or sequenceDiagram.")
+    content: Optional[str] = Field(default=None, description="Use flow for process diagrams. For other diagrams put complete Mermaid source here.")
     items: Optional[List[str]] = None
     headers: Optional[List[str]] = None
     rows: Optional[List[List[str]]] = None
@@ -246,6 +285,8 @@ def render_lecture_document_to_markdown(doc: LectureDocument) -> str:
                     lines.append(f"```{block.language or ''}\n{block.content}\n```")
                 elif block.type == "formula" and block.content:
                     lines.append(f"$$\n{block.content}\n$$")
+                elif block.type == "diagram" and block.flow:
+                    lines.extend(f"{i}. {step}" for i, step in enumerate(block.flow.steps, 1))
                 elif block.type == "diagram" and block.content:
                     lines.append(f"```mermaid\n{block.content}\n```")
                 elif block.items:

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { topicKeywords, selectDiagrams, searchDiagrams } from '../src/utils/webDiagrams.ts';
+import { inlineDiagram, topicKeywords, selectDiagrams, searchDiagrams } from '../src/utils/webDiagrams.ts';
 
 const page = (title, url) => ({
   title: 'File:' + title + '.svg', index: 1,
@@ -45,4 +45,11 @@ test('known topics keep a direct image when the API fails', async t => {
     assert.ok(item.image.startsWith('https://upload.wikimedia.org/'));
     assert.ok(item.source.startsWith('https://commons.wikimedia.org/wiki/File:'));
   }
+});
+
+test('the queue comparison from lecture notes works without network access', () => {
+  const heading = 'Motivation Queues Synchronous vs Asynchronous';
+  assert.equal(topicKeywords(heading), 'message queue');
+  assert.equal(inlineDiagram(heading).image, '/queue-messaging.svg');
+  assert.equal(inlineDiagram('Hash maps'), undefined);
 });

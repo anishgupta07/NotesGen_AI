@@ -209,6 +209,32 @@ cd frontend && npm run build
 
 ---
 
+## Login and signup
+
+Use /login for existing accounts and /signup for new accounts. The app checks
+the browser session before showing either form. Set JWT_SECRET to the same
+strong, private value on every deployment. Changing it invalidates saved sessions.
+
+For full persistence, mount a persistent disk at /var/data and set DATA_DIR=/var/data.
+Back up existing data before switching volumes. A directory name alone does not
+create a persistent disk.
+
+For a disposable web server, optionally set ACCOUNT_DATABASE_URL to a private
+PostgreSQL connection string on the server. Use a dedicated database role with
+permission to create the notesgen_private schema, and require TLS for remote
+connections. The Docker build includes psycopg via requirements.txt. For a local
+uv run with this option, install psycopg[binary] in the environment as well.
+The app creates the accounts table at startup. New accounts and successfully
+authenticated local accounts are stored there with their existing IDs and
+password hashes. A valid session can restore that account to a fresh local database.
+This option covers login only. Notes, diagram selections, jobs, and quota history
+still use DATA_DIR. Accounts lost before configuration require a backup.
+
+Public YouTube notes can request diagram suggestions from Wikimedia Commons using
+topic keywords as the concept enters view. Uploaded media requires a manual search.
+Saved diagrams store the source, credit, and image URL, so remote images need a
+network connection. The built-in queue comparison is served locally.
+
 ## Account and job persistence
 
 For local Docker use, run `docker compose up --build` from the project root with

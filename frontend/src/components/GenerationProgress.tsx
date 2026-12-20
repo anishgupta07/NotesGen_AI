@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, CheckCircle2, Circle, Loader2, XCircle } from 'lucide-react';
+import { WebDiagrams } from './WebDiagrams';
 import { ContentBlock } from './ContentBlock';
 import { GenerationJob, ThemeMode } from '../types';
 
@@ -176,6 +177,7 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
                   <section key={concept.id} className="mt-5 space-y-3">
                     <h3 className="font-serif text-xl font-semibold">{concept.title}</h3>
                     {concept.summary && <p className="leading-7">{concept.summary}</p>}
+                    <WebDiagrams key={concept.title} title={concept.title} />
                     {concept.blocks.map((block, i) => (
                       <ContentBlock key={i} block={block} concept={concept} theme={theme} />
                     ))}

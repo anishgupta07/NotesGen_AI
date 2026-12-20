@@ -22,6 +22,7 @@ import { getChatTitle } from '../utils/chatTitle';
 import { formatSeconds } from '../utils/formatTime';
 import { DiagramBlock, VisualOutline } from './DiagramBlock';
 import { conceptOutline, isDiagram } from '../utils/diagram';
+import { WebDiagrams } from './WebDiagrams';
 import { ContentBlock } from './ContentBlock';
 import { PracticeView } from './PracticeView';
 import { RevisionView } from './RevisionView';
@@ -322,6 +323,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                   </div>
                                 </div>
 
+                                <WebDiagrams key={concept.title} title={concept.title} />
                                 <div className="space-y-1">
                                   {concept.blocks.map((block, bIdx) => (
                                     <ContentBlock

@@ -119,9 +119,9 @@ async def security_headers_middleware(request: Request, call_next):
         "script-src 'self' 'unsafe-inline'; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; "
-        "img-src 'self' data: https://i.ytimg.com https://*.ytimg.com; "
+        "img-src 'self' data: https://i.ytimg.com https://*.ytimg.com https://upload.wikimedia.org; "
         "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; "
-        "connect-src 'self';"
+        "connect-src 'self' https://commons.wikimedia.org;"
     )
     return response
 

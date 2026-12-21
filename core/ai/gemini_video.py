@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from typing import Optional
@@ -11,7 +10,7 @@ from google.genai import types
 from langsmith import traceable
 
 from core.config import get_settings
-from core.ai.provider_router import extract_and_log_token_usage, get_gemini_client, log_rate_limit_diagnostic, redact_secrets
+from core.ai.provider_router import extract_and_log_token_usage, get_gemini_client, log_rate_limit_diagnostic
 from core.security.rate_limiter import retry_with_backoff
 from core.ai.schemas import VideoEvidenceExtraction, format_seconds
 from core.media.youtube_helper import parse_time_str_to_seconds
@@ -54,33 +53,49 @@ CRITICAL RULES:
 """
 
 
+def _video_error(exc: Exception) -> str:
+    message = str(exc).lower()
+    if any(k in message for k in ("input token count", "context length", "too long", "duration limit")):
+        return "The video exceeds Gemini's input limit. Select a shorter time range."
+    if any(k in message for k in ("429", "resource_exhausted", "quota")):
+        return "Gemini's request limit was reached. Please retry later."
+    if isinstance(exc, TimeoutError) or any(k in message for k in ("504", "deadline", "timeout", "timed out")):
+        return "Gemini timed out while analyzing the video. Retry with a shorter time range."
+    if any(k in message for k in ("503", "unavailable", "high demand", "cooling down")):
+        return "Gemini is temporarily unavailable. Please retry in a few minutes."
+    if any(k in message for k in ("private video", "video is private", "age-restricted", "region-restricted")):
+        return "Gemini cannot access this restricted video."
+    return "Gemini could not analyze this video."
+
+
 @traceable(name="gemini_video_understanding", run_type="chain")
 def analyze_youtube_video_with_gemini(
     canonical_url: str,
     start_time: Optional[str] = None,
     end_time: Optional[str] = None,
     job_id: Optional[str] = None,
+    model_name: Optional[str] = None,
+    reduced_sampling: bool = False,
 ) -> VideoEvidenceExtraction:
     """Analyze a public YouTube video directly using the official google-genai SDK."""
     settings = get_settings()
     if not settings.has_gemini():
         raise GeminiVideoUnavailableError("Gemini API key is not configured on the server.")
 
-    client = get_gemini_client(timeout_ms=60000)
-    candidates = settings.get_gemini_model_candidates(light=False)
+    client = get_gemini_client(timeout_ms=180000)
+    used_model = model_name or settings.resolve_gemini_model(light=False)
 
     start_sec = parse_time_str_to_seconds(start_time) if start_time else None
     end_sec = parse_time_str_to_seconds(end_time) if end_time else None
 
-    video_meta = None
-    if start_sec is not None or end_sec is not None:
-        meta_kwargs = {}
-        if start_sec is not None and start_sec > 0:
-            meta_kwargs["start_offset"] = f"{start_sec}s"
-        if end_sec is not None and end_sec > 0 and (start_sec is None or end_sec > start_sec):
-            meta_kwargs["end_offset"] = f"{end_sec}s"
-        if meta_kwargs:
-            video_meta = types.VideoMetadata(**meta_kwargs)
+    # Preserve audio and reduce frame tokens for long lectures. Keep the full
+    # frame rate on short custom clips where board details matter most.
+    short_clip = end_sec is not None and 0 < end_sec - (start_sec or 0) <= 600
+    video_meta = types.VideoMetadata(
+        start_offset=f"{start_sec}s" if start_sec and start_sec > 0 else None,
+        end_offset=f"{end_sec}s" if end_sec and end_sec > (start_sec or 0) else None,
+        fps=0.25 if reduced_sampling else (1.0 if short_clip else 0.5),
+    )
 
     file_part = types.Part(
         file_data=types.FileData(file_uri=canonical_url),
@@ -88,50 +103,24 @@ def analyze_youtube_video_with_gemini(
     )
     prompt_text = _build_evidence_prompt(start_time=start_time, end_time=end_time)
 
-    response = None
-    used_model = candidates[0]
-    last_exc: Optional[Exception] = None
-
-    for model_name in candidates:
-        used_model = model_name
-        try:
-            response = retry_with_backoff(
-                lambda m=model_name: client.models.generate_content(
-                    model=m,
-                    contents=types.Content(parts=[file_part, types.Part(text=prompt_text)]),
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        response_schema=VideoEvidenceExtraction,
-                        temperature=0.1,
-                    ),
+    try:
+        response = retry_with_backoff(
+            lambda: client.models.generate_content(
+                model=used_model,
+                contents=types.Content(parts=[file_part, types.Part(text=prompt_text)]),
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=VideoEvidenceExtraction,
+                    media_resolution=None if short_clip and not reduced_sampling else "MEDIA_RESOLUTION_LOW",
+                    temperature=0.1,
                 ),
-                provider="gemini",
-                max_attempts=2,
-            )
-            break
-        except Exception as exc:
-            last_exc = exc
-            log_rate_limit_diagnostic(exc, model_name)
-            msg_lower = str(exc).lower()
-            if any(k in msg_lower for k in ["private", "unavailable", "not found", "permission", "403"]):
-                if "model" not in msg_lower:
-                    raise GeminiVideoUnavailableError(
-                        "This YouTube video appears private, deleted, age/region-restricted, or unavailable for direct video analysis."
-                    ) from exc
-            continue
-
-    if response is None:
-        msg = redact_secrets(str(last_exc))
-        lower = msg.lower()
-        if any(k in lower for k in ["private", "unavailable", "not found", "permission", "403", "404"]):
-            raise GeminiVideoUnavailableError(
-                "This YouTube video appears private, deleted, age/region-restricted, or unavailable for direct video analysis."
-            ) from last_exc
-        if any(k in lower for k in ["duration", "too long", "token", "context"]):
-            raise GeminiVideoUnavailableError(
-                "This video exceeds the model context or duration limit. Try selecting a shorter custom timeline range."
-            ) from last_exc
-        raise GeminiVideoUnavailableError(f"Gemini video analysis failed: {msg[:240]}") from last_exc
+            ),
+            provider="gemini",
+            max_attempts=1,  # The job checks captions before trying the next model.
+        )
+    except Exception as exc:
+        log_rate_limit_diagnostic(exc, used_model)
+        raise GeminiVideoUnavailableError(_video_error(exc)) from exc
 
     extract_and_log_token_usage(response, model_name=used_model, step_name="Gemini Video Understanding", job_id=job_id)
 
@@ -165,7 +154,7 @@ def analyze_youtube_video_with_gemini(
             return VideoEvidenceExtraction.model_validate_json(_clean_json_text(repaired.text or ""))
         except Exception as repair_err:
             raise GeminiVideoUnavailableError(
-                f"Structured video evidence parsing failed: {repair_err}"
+                "Gemini returned incomplete video evidence."
             ) from repair_err
 
 

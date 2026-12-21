@@ -31,6 +31,7 @@ from core.ai.schemas import (
     Chapter,
     ChapterGenerationPayload,
     ChapterOutlineItem,
+    Concept,
     CoverageReport,
     FlowDiagram,
     LectureDocument,
@@ -200,20 +201,73 @@ def _evidence_windows(text: str, limit: int = 10500) -> List[str]:
     return windows
 
 
-def _slice_evidence_for_chapter(evidence_text: str, start_time: int, end_time: int) -> str:
+def _slice_evidence_for_chapter(
+    evidence_text: str, start_time: int, end_time: int, *, shared_end: bool = False
+) -> str:
+    """Use the nearest segment only when timestamps miss the chapter entirely."""
     stamps = list(_STAMP.finditer(evidence_text))
     if not stamps:
         return evidence_text
     selected = []
+    nearest = None
+    distance = 21
     for i, match in enumerate(stamps):
         start = parse_time_str_to_seconds(match[1])
         end = parse_time_str_to_seconds(match[2]) if match[2] else start
-        if end >= start_time - 20 and start <= max(start_time, end_time) + 20:
-            stop = stamps[i + 1].start() if i + 1 < len(stamps) else len(evidence_text)
-            selected.append(evidence_text[match.start():stop])
-    if not selected:
-        raise ValueError(f"No supporting evidence near {start_time}s. Check the chapter timestamps.")
-    return "\n".join(selected)
+        stop = stamps[i + 1].start() if i + 1 < len(stamps) else len(evidence_text)
+        segment = evidence_text[match.start():stop]
+        # A point caption on a shared boundary belongs to the next chapter.
+        # Keep a ranged segment in both chapters if it spans the transition.
+        if (start >= start_time or end > start_time) and (
+            start < end_time or (start == end_time and not shared_end)
+        ):
+            selected.append(segment)
+        gap = max(start_time - end, start - end_time, 0)
+        if gap < distance:
+            distance, nearest = gap, segment
+    if selected:
+        return "".join(selected)
+    if nearest is not None:
+        return nearest
+    raise ValueError(f"No supporting evidence near {start_time}s. Check the chapter timestamps.")
+
+
+def _covered_topics(chapters: List[Chapter]) -> str:
+    """Bound the cost of context, including when resuming a saved lecture."""
+    titles = []
+    for chapter in reversed(chapters):
+        for concept in reversed(chapter.concepts):
+            title = " ".join(concept.title.split())[:60]
+            if title and title not in titles:
+                titles.append(title)
+                if len(titles) == 6:
+                    break
+        if len(titles) == 6:
+            break
+    return json.dumps(titles[::-1], ensure_ascii=False) if titles else ""
+
+
+def _trim_repeated_prose(concept: Concept) -> None:
+    # Preserve casing, numbers, code, diagrams, timestamps and source attribution.
+    def normalized(text):
+        return " ".join(text.split()).rstrip(".")
+
+    seen = set()
+    kept = []
+    summary = normalized(concept.summary or "")
+    for block in concept.blocks:
+        if block.type in {"paragraph", "definition", "intuition"} and block.content and not (
+            block.items or block.rows or block.headers or block.flow
+        ):
+            text = normalized(block.content)
+            if summary and summary == text:
+                concept.summary = None
+            key = (text, block.title, block.sourceType, block.startTime, block.endTime)
+            if text and key in seen:
+                continue
+            seen.add(key)
+        kept.append(block)
+    concept.blocks = kept
 
 
 def _compute_coverage_report(
@@ -310,6 +364,7 @@ def _normalize_chapter(
     """Ensure concept, revision, and question IDs are unique and flow diagrams are valid."""
     seen_concept_ids = {prev.id for chapter in existing_chapters for prev in chapter.concepts}
     for c_idx, concept in enumerate(payload.concepts):
+        _trim_repeated_prose(concept)
         for block in concept.blocks:
             if block.type != "diagram":
                 block.flow = None
@@ -429,7 +484,15 @@ def generate_structured_lecture(
             continue
 
         ch_id = ch_item.id or f"chapter-{idx + 1}"
-        slice_text = _slice_evidence_for_chapter(windows[sources[idx]], ch_item.startTime, ch_item.endTime)
+        shared_end = (
+            idx + 1 < len(outline_chapters) and sources[idx] == sources[idx + 1]
+            and outline_chapters[idx + 1].startTime == ch_item.endTime
+        )
+        slice_text = _slice_evidence_for_chapter(
+            windows[sources[idx]], ch_item.startTime, ch_item.endTime, shared_end=shared_end
+        )
+        covered = _covered_topics(chapters)
+        context = f"Already covered (titles only): {covered}\n" if covered else ""
         ch_prompt = build_chapter_notes_prompt(
             chapter_title=ch_item.title,
             start_time=ch_item.startTime,
@@ -443,7 +506,7 @@ def generate_structured_lecture(
             payload = _invoke_structured_json(
                 system_prompt=ch_prompt,
                 user_prompt=(
-                    f"Chapter Summary: {ch_item.topicSummary}\n\n"
+                    f"{context}Chapter focus: {ch_item.topicSummary}\n"
                     f"Timestamped Lecture Evidence:\n{slice_text}"
                 ),
                 schema_cls=ChapterGenerationPayload,

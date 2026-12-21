@@ -240,7 +240,11 @@ export const HeroInput: React.FC<HeroInputProps> = ({
               <input
                 type="url"
                 value={playlistUrl}
-                onChange={(e) => setPlaylistUrl(e.target.value)}
+                onChange={(e) => {
+                  setPlaylistUrl(e.target.value);
+                  setPlaylistData(null);
+                  setSelectedPlaylistUrls([]);
+                }}
                 placeholder="Paste a public YouTube playlist URL (?list=...)"
                 className="flex-1 bg-[var(--ng-bg)] border border-[var(--ng-border)] focus:border-[var(--ng-accent)] rounded-xl px-4 py-2.5 text-sm outline-none"
               />
@@ -456,7 +460,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {continueLearning.slice(0, 2).map((chat) => {
               const done = chat.progress?.understood_chapters?.length || 0;
-              const total = chat.coverage_report?.chaptersCovered || 1;
+              const total = Math.max(done, chat.coverage_report?.chaptersCovered || 1);
               return (
                 <button
                   key={chat.id}

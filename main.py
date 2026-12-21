@@ -4,19 +4,15 @@ from __future__ import annotations
 
 import uuid
 
-from dotenv import load_dotenv
-
-from core.audio_processor import process_uploaded_media
+from core.media.audio_processor import process_uploaded_media
 from core.config import get_settings
-from core.gemini_video import analyze_youtube_video_with_gemini, format_video_evidence_as_transcript
-from core.guardrail import check_video_educational
-from core.notes_generator import generate_structured_lecture, render_lecture_document_to_markdown
-from core.schemas import SourceMetadata
-from core.transcriber import transcribe_all
-from core.youtube_helper import get_youtube_transcript_with_timestamps, normalize_youtube_url
+from core.ai.gemini_video import analyze_youtube_video_with_gemini, format_video_evidence_as_transcript
+from core.security.guardrail import check_video_educational
+from core.ai.notes_generator import generate_structured_lecture, render_lecture_document_to_markdown
+from core.ai.schemas import SourceMetadata
+from core.media.transcriber import transcribe_all
+from core.media.youtube_helper import get_youtube_transcript_with_timestamps, normalize_youtube_url
 from rag.isolated_engine import build_isolated_vector_store, query_isolated_rag
-
-load_dotenv()
 
 
 def run_pipeline(source: str, language: str = "english", style: str = "detailed"):

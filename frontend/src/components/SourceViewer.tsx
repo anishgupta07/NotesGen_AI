@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Clock, Eye, FileText } from 'lucide-react';
 import { SourceMetadata } from '../types';
 
@@ -25,7 +25,14 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
   onSeekTimestamp,
 }) => {
   const isMultimodal = sourceMeta?.ingestionMethod === 'gemini_video';
-  const lines = (transcript || '').split('\n').filter((l) => l.trim().length > 0);
+  const entries = useMemo(
+    () =>
+      (transcript || '')
+        .split('\n')
+        .filter((l) => l.trim().length > 0)
+        .map((line) => ({ line, parsed: parseTimestampPrefix(line.trim()) })),
+    [transcript]
+  );
 
   return (
     <div className="space-y-4">
@@ -59,11 +66,10 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
       </div>
 
       <div className="rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-4 space-y-2 max-h-[70vh] overflow-y-auto">
-        {lines.length === 0 ? (
+        {entries.length === 0 ? (
           <p className="text-sm text-[var(--ng-muted)]">No source evidence recorded for this lecture.</p>
         ) : (
-          lines.map((line, idx) => {
-            const parsed = parseTimestampPrefix(line.trim());
+          entries.map(({ line, parsed }, idx) => {
             if (parsed) {
               return (
                 <div key={idx} className="flex items-start gap-2.5 text-xs md:text-sm leading-relaxed py-1 border-b border-[var(--ng-border)]/40 last:border-b-0">

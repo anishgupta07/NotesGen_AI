@@ -98,9 +98,9 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
       <figcaption className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
         <span>{title || 'Diagram'}</span>
         {image && <div className="flex shrink-0 items-center gap-2 text-[var(--ng-accent)]">
-          <button type="button" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom(zoom - 0.25)}><Minus size={16} /></button>
+          <button type="button" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((z) => z - 0.25)}><Minus size={16} /></button>
           <button type="button" aria-label="Reset zoom" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
-          <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.25)}><Plus size={16} /></button>
+          <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((z) => z + 0.25)}><Plus size={16} /></button>
         </div>}
       </figcaption>
       {image ? (

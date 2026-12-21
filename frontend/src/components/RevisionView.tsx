@@ -31,11 +31,17 @@ export const RevisionView: React.FC<RevisionViewProps> = ({
     return base;
   }, [revisionSummary, chapters, scope, activeChapterId]);
 
-  const flashcards = items.filter((i) => i.type === 'flashcard' || (i.front && i.back));
-  const formulas = items.filter((i) => i.type === 'formula' || i.formula);
-  const summariesAndMistakes = items.filter(
-    (i) => i.type !== 'flashcard' && !(i.front && i.back) && i.type !== 'formula'
-  );
+  const { flashcards, formulas, summariesAndMistakes } = useMemo(() => {
+    const fc: RevisionItem[] = [];
+    const fm: RevisionItem[] = [];
+    const other: RevisionItem[] = [];
+    for (const item of items) {
+      if (item.type === 'flashcard' || (item.front && item.back)) fc.push(item);
+      else if (item.type === 'formula' || item.formula) fm.push(item);
+      else other.push(item);
+    }
+    return { flashcards: fc, formulas: fm, summariesAndMistakes: other };
+  }, [items]);
 
   const checklist = useMemo(() => {
     const targetChapters = scope === 'chapter' ? chapters.filter((c) => c.id === activeChapterId) : chapters;

@@ -46,12 +46,15 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
   const existingNote = (chat.personal_notes || []).find((n) => n.chapter_id === chapterKey)?.content || '';
   const [noteDraft, setNoteDraft] = useState(existingNote);
   const [savedNotice, setSavedNotice] = useState(false);
+  const noticeTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
   useEffect(() => {
     setNoteDraft(existingNote);
   }, [existingNote, chapterKey]);
 
-  const videoId = useMemoVideoId(chat);
+  const videoId = getVideoId(chat);
 
   // Seek embedded YouTube iframe via official postMessage command without reloading
   useEffect(() => {
@@ -59,11 +62,11 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
     try {
       iframeRef.current.contentWindow.postMessage(
         JSON.stringify({ event: 'command', func: 'seekTo', args: [Math.max(0, seekToSeconds), true] }),
-        '*'
+        'https://www.youtube.com'
       );
       iframeRef.current.contentWindow.postMessage(
         JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
-        '*'
+        'https://www.youtube.com'
       );
     } catch {
       // Ignore cross-origin postMessage noise
@@ -71,9 +74,14 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
   }, [seekToSeconds, seekTrigger]);
 
   const handleSaveNote = async () => {
-    await onSavePersonalNote(chapterKey, noteDraft);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 1500);
+    try {
+      await onSavePersonalNote(chapterKey, noteDraft);
+      setSavedNotice(true);
+      window.clearTimeout(noticeTimer.current);
+      noticeTimer.current = window.setTimeout(() => setSavedNotice(false), 1500);
+    } catch {
+      // Error surfaced via global banner.
+    }
   };
 
   const bookmarks: BookmarkType[] = chat.bookmarks || [];
@@ -219,7 +227,7 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
   );
 };
 
-function useMemoVideoId(chat: ChatDetail): string | null {
+function getVideoId(chat: ChatDetail): string | null {
   if (chat.source_metadata?.videoId) return chat.source_metadata.videoId;
   const raw = chat.video_url || '';
   const match = raw.match(/(?:v=|youtu\.be\/|shorts\/|live\/)([0-9A-Za-z_-]{11})/);

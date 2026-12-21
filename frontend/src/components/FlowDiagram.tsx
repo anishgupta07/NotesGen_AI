@@ -71,9 +71,9 @@ export function FlowDiagram({ flow, title, theme, generate }: {
     const line = dark ? '#969ea9' : '#778599';
     return <>
       <div className="mb-2 flex flex-wrap items-center justify-end gap-3 text-xs font-semibold text-[var(--ng-accent)]">
-        <button aria-label="Zoom out" disabled={zoom <= .5} onClick={() => setZoom(zoom - .25)}><Minus size={16}/></button>
+        <button aria-label="Zoom out" disabled={zoom <= .5} onClick={() => setZoom((z) => z - .25)}><Minus size={16}/></button>
         <button aria-label="Fit flow" onClick={() => setZoom(1)}>{zoom * 100}%</button>
-        <button aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom(zoom + .25)}><Plus size={16}/></button>
+        <button aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((z) => z + .25)}><Plus size={16}/></button>
         <button onClick={() => download(false)}>SVG</button>
         <button onClick={() => download(true)}>PNG</button>
         {!expanded && <button aria-label="Expand flow" onClick={() => dialog.current?.showModal()}><Maximize size={16}/></button>}

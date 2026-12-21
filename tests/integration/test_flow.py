@@ -2,9 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from core import db
-from core.auth import create_access_token
-from core.pdf_exporter import generate_lecture_pdf_bytes
-from core.schemas import FlowDiagram
+from core.security.auth import create_access_token
+from core.media.pdf_exporter import generate_lecture_pdf_bytes
+from core.ai.schemas import FlowDiagram
 
 
 def workers():
@@ -27,7 +27,7 @@ def test_flow_validation():
 
 def test_flow_save_and_export(isolated_env, monkeypatch):
     import server
-    from core import notes_generator
+    from core.ai import notes_generator
     client = TestClient(server.app)
 
     def identity(name):

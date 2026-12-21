@@ -26,6 +26,11 @@ vector_db/
 .coverage
 htmlcov/
 *.log
+*.bundle
+*.db
+*.db-shm
+*.db-wal
+.github/modernize/
 
 # OS & IDE metadata
 .DS_Store

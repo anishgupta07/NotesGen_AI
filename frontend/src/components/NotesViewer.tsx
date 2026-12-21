@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { Components } from 'react-markdown';
 import {
   BookmarkPlus,
   BookOpen,
@@ -78,6 +78,38 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
   bookmarkedConceptIds,
 }) => {
   const [chapterViewScope, setChapterViewScope] = useState<'active' | 'all'>('all');
+  const legacyMarkdownComponents = useMemo<Components>(
+    () => ({
+      h1: ({ children }) => <h1 className="text-2xl font-serif font-bold mt-6 mb-2">{children}</h1>,
+      h2: ({ children }) => <h2 className="text-xl font-serif font-bold mt-6 mb-2">{children}</h2>,
+      h3: ({ children }) => <h3 className="text-lg font-serif font-semibold mt-4 mb-1.5">{children}</h3>,
+      p: ({ children }) => <p className="text-sm md:text-[15px] leading-7 my-2.5">{children}</p>,
+      ul: ({ children }) => <ul className="list-disc pl-5 space-y-1.5 text-sm md:text-[15px]">{children}</ul>,
+      ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1.5 text-sm md:text-[15px]">{children}</ol>,
+      blockquote: ({ children }) => (
+        <div className="my-4 p-4 rounded-xl border border-indigo-500/35 bg-indigo-500/8 text-sm italic">
+          {children}
+        </div>
+      ),
+      pre: ({ children }) => <>{children}</>,
+      code: ({ children, className }) => {
+        if (className === 'language-mermaid') return <DiagramBlock code={String(children)} theme={theme} />;
+        if (!className) {
+          return (
+            <code className="px-1.5 py-0.5 rounded bg-[var(--ng-surface-alt)] text-[var(--ng-accent)] text-xs font-mono">
+              {children}
+            </code>
+          );
+        }
+        return (
+          <pre className="p-4 rounded-xl bg-[#1A1A1A] text-neutral-100 overflow-x-auto text-xs font-mono my-3">
+            <code>{children}</code>
+          </pre>
+        );
+      },
+    }),
+    [theme]
+  );
 
   const structured = chat.structured_notes;
   const chapters: Chapter[] = useMemo(() => structured?.chapters || [], [structured]);
@@ -332,9 +364,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                   <FlowAction key={chat.id + concept.id} generate={() => onFlow(concept.id)} />
                                 )}
                                 <WebDiagrams key={chat.id + ':' + concept.id} title={concept.title}
-                                  saved={chat.diagrams?.[concept.id]} onSave={diagram => onDiagramChange(concept.id, diagram)}
-                                  autoSearch={!concept.blocks.some(isDiagram) &&
-                                    (chat.source_type === 'youtube' || chat.source_type === 'playlist_item')} />
+                                  saved={chat.diagrams?.[concept.id]} onSave={diagram => onDiagramChange(concept.id, diagram)} />
                                 <div className="space-y-1">
                                   {concept.blocks.map((block, bIdx) => (
                                     <ContentBlock
@@ -371,39 +401,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
               ) : (
                 /* Legacy v1 Markdown Fallback */
                 <article className="prose prose-sm max-w-none space-y-4 text-[var(--ng-text)]">
-                  <ReactMarkdown
-                    components={{
-                      h1: ({ children }) => <h1 className="text-2xl font-serif font-bold mt-6 mb-2">{children}</h1>,
-                      h2: ({ children }) => <h2 className="text-xl font-serif font-bold mt-6 mb-2">{children}</h2>,
-                      h3: ({ children }) => <h3 className="text-lg font-serif font-semibold mt-4 mb-1.5">{children}</h3>,
-                      p: ({ children }) => <p className="text-sm md:text-[15px] leading-7 my-2.5">{children}</p>,
-                      ul: ({ children }) => <ul className="list-disc pl-5 space-y-1.5 text-sm md:text-[15px]">{children}</ul>,
-                      ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1.5 text-sm md:text-[15px]">{children}</ol>,
-                      blockquote: ({ children }) => (
-                        <div className="my-4 p-4 rounded-xl border border-indigo-500/35 bg-indigo-500/8 text-sm italic">
-                          {children}
-                        </div>
-                      ),
-                      pre: ({ children }) => <>{children}</>,
-                      code: ({ children, className }) => {
-                        if (className === 'language-mermaid') return <DiagramBlock code={String(children)} theme={theme} />;
-                        if (!className) {
-                          return (
-                            <code className="px-1.5 py-0.5 rounded bg-[var(--ng-surface-alt)] text-[var(--ng-accent)] text-xs font-mono">
-                              {children}
-                            </code>
-                          );
-                        }
-                        return (
-                          <pre className="p-4 rounded-xl bg-[#1A1A1A] text-neutral-100 overflow-x-auto text-xs font-mono my-3">
-                            <code>{children}</code>
-                          </pre>
-                        );
-                      },
-                    }}
-                  >
-                    {chat.notes}
-                  </ReactMarkdown>
+                  <ReactMarkdown components={legacyMarkdownComponents}>{chat.notes}</ReactMarkdown>
                 </article>
               )}
             </>

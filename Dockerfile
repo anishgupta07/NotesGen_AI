@@ -1,4 +1,4 @@
-# ── Stage 1: Build React + TypeScript Frontend ────────────────────────────────
+# Stage 1: Build React + TypeScript Frontend
 FROM node:20-alpine AS frontend-builder
 WORKDIR /app/frontend
 
@@ -8,7 +8,7 @@ RUN npm ci || npm install
 COPY frontend/ ./
 RUN npm run build
 
-# ── Stage 2: Lightweight Python Backend & Unified Server ──────────────────────
+# Stage 2: Lightweight Python Backend & Unified Server
 FROM python:3.11-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

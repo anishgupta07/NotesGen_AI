@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from core.evaluator import evaluate_lecture_document, evaluate_rag_response
-from core.schemas import (
+from core.ai.evaluator import evaluate_lecture_document, evaluate_rag_response
+from core.ai.schemas import (
     Chapter,
     Concept,
     ContentBlock,

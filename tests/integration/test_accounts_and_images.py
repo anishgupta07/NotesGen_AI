@@ -4,8 +4,9 @@ import sqlite3
 
 from fastapi.testclient import TestClient
 
-from core import accounts, db
-from core.auth import create_access_token
+from core import db
+from core.security import accounts
+from core.security.auth import create_access_token
 from core.config import reset_settings_cache
 
 

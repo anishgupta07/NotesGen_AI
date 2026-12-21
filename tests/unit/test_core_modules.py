@@ -7,20 +7,20 @@ import secrets
 
 import pytest
 
-from core.auth import (
+from core.security.auth import (
     create_access_token,
     decode_access_token,
     hash_password,
     needs_password_rehash,
     verify_password,
 )
-from core.cache import build_cache_key, get_cached_payload, invalidate_video_cache, set_cached_payload
+from core.jobs.cache import build_cache_key, get_cached_payload, invalidate_video_cache, set_cached_payload
 from core.config import get_settings, reset_settings_cache
-from core.guardrail import check_video_educational, detect_prompt_injection, validate_youtube_input_url
-from core.pdf_exporter import generate_lecture_pdf_bytes
-from core.provider_router import extract_text_from_llm_response, redact_secrets
-from core.rate_limiter import ProviderCircuitBreaker, check_user_generation_quota
-from core.schemas import (
+from core.security.guardrail import check_video_educational, detect_prompt_injection, validate_youtube_input_url
+from core.media.pdf_exporter import generate_lecture_pdf_bytes
+from core.ai.provider_router import extract_text_from_llm_response, redact_secrets
+from core.security.rate_limiter import ProviderCircuitBreaker, check_user_generation_quota
+from core.ai.schemas import (
     Chapter,
     Concept,
     ContentBlock,
@@ -30,7 +30,7 @@ from core.schemas import (
     SourceMetadata,
     SourceReference,
 )
-from core.youtube_helper import filter_transcript_by_timeline, normalize_youtube_url
+from core.media.youtube_helper import filter_transcript_by_timeline, normalize_youtube_url
 
 
 def test_bcrypt_and_legacy_pbkdf2_password_compatibility(isolated_env):

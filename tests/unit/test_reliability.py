@@ -4,12 +4,12 @@ from unittest.mock import patch
 
 import pytest
 
-from core import job_manager as jobs
-from core.audio_processor import cleanup_upload, get_downloads_dir
-from core.cache import build_cache_key
+from core.jobs import manager as jobs
+from core.media.audio_processor import cleanup_upload, get_downloads_dir
+from core.jobs.cache import build_cache_key
 from core.db import create_user, reserve_chat_usage
-from core.notes_generator import _slice_evidence_for_chapter, _evidence_windows
-from core.rate_limiter import QuotaExceededError
+from core.ai.notes_generator import _slice_evidence_for_chapter, _evidence_windows
+from core.security.rate_limiter import QuotaExceededError
 
 
 def test_upload_cleanup_is_scoped(isolated_env):
@@ -60,7 +60,7 @@ def test_exact_timestamp_can_retrieve_outside_top_keywords():
 
 def test_real_ffmpeg_uses_only_upload_workspace(isolated_env):
     import wave
-    from core.audio_processor import process_uploaded_media
+    from core.media.audio_processor import process_uploaded_media
     directory = Path(get_downloads_dir()) / "job-audio"
     directory.mkdir()
     path = directory / "source.wav"

@@ -40,7 +40,7 @@ A multimodal AI learning platform that transforms educational YouTube videos, pl
   - **Left Panel**: Collapsible chapter & nested concept outline, reading progress, and *Mark Understood* tracking.
   - **Center Panel**: Four modes—`Understand` | `Revise` (chapter/full summaries, formulas, flip flashcards, checklist) | `Practice` (MCQ, True/False, Short Answer, Explain, Numerical, Coding with saved progress & weak-area flags) | `Source` (timestamped captions vs. multimodal visual/audio evidence).
   - **Right Panel**: Seekable embedded YouTube player (clicking any timestamp jumps the video), topic-isolated RAG Doubt Tutor, personal chapter notes, concept bookmarks, and chapter takeaways—plus full-screen Focus mode.
-- **Persistent Jobs, Caching, Rate Limiting & Evaluations**: SQLite-backed background jobs with Server-Sent Events (SSE) + polling fallback, per-chapter checkpoints, 5-layer caching, per-user/global rate limits, circuit breakers, deterministic quality checks, and zero-AI-call ReportLab PDF export.
+- **Persistent Jobs, Caching, Rate Limiting & Evaluations**: Database-backed background jobs with Server-Sent Events (SSE) + polling fallback, per-chapter checkpoints, 5-layer caching, per-user/global rate limits, circuit breakers, deterministic quality checks, and zero-AI-call ReportLab PDF export.
 
 ---
 
@@ -51,7 +51,7 @@ flowchart TD
     UI["React 19 + TypeScript SPA<br/>(Light/Dark Themes, KaTeX, Mermaid, YouTube IFrame)"] -->|REST + Bearer JWT + SSE| API["FastAPI Server (server.py)<br/>Security Headers, CSP, X-Request-ID"]
 
     API --> Auth["Auth & Security (core/auth.py)<br/>bcrypt + Legacy PBKDF2 Upgrade, HS256 JWT, Rate Limit"]
-    API --> DB["SQLite WAL Store (core/db.py)<br/>users, folders, chats, messages, bookmarks, jobs, cache, usage"]
+    API --> DB["PostgreSQL or local SQLite (core/db.py)<br/>users, folders, chats, messages, bookmarks, jobs, cache, usage"]
     API --> Jobs["Job Manager (core/job_manager.py)<br/>Bounded ThreadPoolExecutor(2), Checkpoints, Stale Recovery"]
 
     Jobs --> Cache["5-Layer Cache (core/cache.py)<br/>metadata, evidence, notes, revision, practice"]
@@ -64,7 +64,7 @@ flowchart TD
     Guard --> Gen["Structured Notes Engine (core/notes_generator.py + core/prompts.py)<br/>Pydantic v2 Validation + Bounded Repair"]
     Gen --> Eval["Deterministic Evaluator (core/evaluator.py)<br/>Coverage, Timestamps, Analogies, Language, Repetition"]
 
-    Gen --> RAGIndex["Per-Lecture JSON Index (rag/isolated_engine.py + rag/retrieval.py)<br/>TF-IDF (<1MB RAM) + Chapter/Timestamp Boost"]
+    Gen --> RAGIndex["Lecture retrieval from stored evidence (rag/isolated_engine.py + rag/retrieval.py)<br/>TF-IDF (<1MB RAM) + Chapter/Timestamp Boost"]
     API --> PDF["PDF Exporter (core/pdf_exporter.py)<br/>ReportLab Standard / Handwritten / Light / Dark"]
 
     Gem --> Router["Provider Router & Observability (core/provider_router.py + core/rate_limiter.py)<br/>Cross-Provider Fallback (Gemini <-> Groq), Circuit Breaker, LangSmith wrap_gemini"]
@@ -84,7 +84,7 @@ flowchart TD
    - If unavailable, falls back to authorized YouTube captions (`youtube-transcript-api`) with optional timeline slicing.
    - Users can also upload local recordings (`POST /api/jobs/upload`), converted on-disk with FFmpeg and transcribed via Groq Cloud Whisper.
 5. **Guardrail → Outline → Chapter Checkpointing**: Validates educational intent, identifies topic-transition chapters (`LectureOutlineResponse`), and generates each chapter (`ChapterGenerationPayload`) sequentially—saving partial chapters after every step.
-6. **Validation, RAG Indexing & Workspace Delivery**: Runs deterministic evaluations (`evaluate_lecture_document`), stores the `LectureDocument` in SQLite, builds a lightweight `< 1 MB` per-chat TF-IDF index combining source evidence and structured concepts, and notifies the UI via SSE (`/api/jobs/{job_id}/stream`).
+6. **Validation, RAG Indexing & Workspace Delivery**: Runs deterministic evaluations (`evaluate_lecture_document`), stores the `LectureDocument` in the database, builds a lightweight `< 1 MB` per-chat TF-IDF index combining source evidence and structured concepts, and notifies the UI via SSE (`/api/jobs/{job_id}/stream`).
 7. **Doubt Tutoring & PDF Export**: Doubt Tutor (`POST /api/chats/{chat_id}/chat`) retrieves chapter/timestamp-boosted chunks, normalizes short follow-ups (e.g., `"code for this"`), executes cross-provider fallback (`Gemini ↔ Groq`), logs full LangSmith spans (`rag_doubt_tutor` + `wrap_gemini`), and attaches `trace_id`. PDF export (`GET /api/chats/{chat_id}/export-pdf`) renders downloadable PDFs with zero AI calls.
 
 ---
@@ -92,48 +92,45 @@ flowchart TD
 ## 📁 Repository Structure
 
 ```text
-├── server.py                      # FastAPI REST API, SSE streaming, security headers & SPA host
-├── app.py                         # Optional Streamlit prototype UI
+├── server.py                      # Thin FastAPI entrypoint (`uvicorn server:app`)
 ├── main.py                        # Optional terminal CLI pipeline
+├── compose.yaml                   # Local Docker Compose configuration
 ├── Dockerfile                     # Multi-stage Docker build (Node 20 + Python 3.11 + FFmpeg)
 ├── requirements.txt               # Lightweight Python dependencies (< 512 MB RAM cloud compatible)
 ├── pyproject.toml                 # Project metadata & dependency specification
 ├── .env.example                   # Sanitized environment template (no real secrets)
+├── api/
+│   ├── app.py                     # FastAPI app setup, lifespan, CORS, CSP headers & SPA host
+│   ├── dependencies.py            # Shared auth, rate-limit & user serialization dependencies
+│   ├── schemas.py                 # Pydantic request validation schemas
+│   └── routes/                    # auth.py, jobs.py, chats.py, library.py, tutor.py
 ├── core/
 │   ├── config.py                  # Centralized settings, model allowlists & ALLOW_PAID_USAGE guard
-│   ├── auth.py                    # bcrypt + legacy PBKDF2 verification, HS256 JWT & auth rate limiter
-│   ├── db.py                      # SQLite WAL persistence & non-destructive schema migrations
-│   ├── provider_router.py         # Cross-provider router (Gemini <-> Groq), LangSmith wrap_gemini & telemetry
-│   ├── rate_limiter.py            # Per-user quotas, global RPM pacing, backoff & circuit breaker
-│   ├── schemas.py                 # Pydantic v2 schemas (LectureDocument, Chapter, Concept, ContentBlock)
-│   ├── prompts.py                 # Subject-aware templates & English/Hinglish instructions
-│   ├── gemini_video.py            # Official google-genai YouTube video understanding & JSON repair
-│   ├── youtube_helper.py          # SSRF-safe URL normalization, playlist discovery & caption extraction
-│   ├── audio_processor.py         # Zero-RAM FFmpeg conversion & 22MB audio chunking for uploads
-│   ├── transcriber.py             # Groq Cloud Whisper transcription (cloud OOM safe)
-│   ├── guardrail.py               # Educational classifier, injection detection & input sanitization
-│   ├── notes_generator.py         # Structured chapter-by-chapter generation + legacy Markdown fallback
-│   ├── cache.py                   # 5-layer SHA-256 keyed lecture cache
-│   ├── job_manager.py             # Persistent SQLite job worker, checkpoints, cancellation & recovery
-│   ├── evaluator.py               # Deterministic note & RAG evaluation metrics
-│   ├── pdf_exporter.py            # ReportLab PDF generator (standard/handwritten, light/dark, chapter/full)
-│   └── summarizer.py              # Legacy map-reduce summarizer & title generator
+│   ├── db/                        # connection.py, postgres.py, schema.py, users.py, chats.py,
+│   │                              # library.py, usage.py, migrate_postgres.py
+│   ├── security/                  # auth.py, accounts.py, guardrail.py, rate_limiter.py
+│   ├── ai/                        # schemas.py, prompts.py, provider_router.py, gemini_video.py,
+│   │                              # notes_generator.py, live_notes.py, evaluator.py
+│   ├── media/                     # youtube_helper.py, audio_processor.py, transcriber.py, pdf_exporter.py
+│   └── jobs/                      # cache.py, manager.py
 ├── rag/
 │   ├── isolated_engine.py         # User- and lecture-isolated RAG Q&A with injection protection
 │   └── retrieval.py               # Chapter-aware & timestamp-boosted TF-IDF retrieval
 ├── frontend/
 │   └── src/
-│       ├── App.tsx                # Workspace state, SSE job tracking, 3-panel layout & themes
-│       ├── api.ts                 # Typed REST & SSE client
-│       ├── types.ts               # TypeScript schemas matching core/schemas.py
+│       ├── App.tsx                # Top-level layout orchestrator
+│       ├── api/                   # client.ts, auth.ts, jobs.ts, chats.ts, library.ts, index.ts
+│       ├── hooks/                 # useThemePreferences, useWorkspaceSession, useJobStream, useActiveLecture
+│       ├── types.ts               # TypeScript schemas matching core/ai/schemas.py
+│       ├── utils/                 # chatTitle, diagram, flow, formatTime, webDiagrams
 │       └── components/            # HeroInput, Sidebar, TopNav, ChapterNavigation, NotesViewer,
 │                                  # ContentBlock, FormulaBlock, DiagramBlock, CodeBlock, RevisionView,
 │                                  # PracticeView, SourceViewer, StudyCompanion, ChatBox,
-│                                  # GenerationProgress, LibraryView, AuthModal, ThemeSettings
+│                                  # GenerationProgress, LibraryView, AuthPages, ThemeSettings
 └── tests/
     ├── conftest.py                # Isolated temporary DATA_DIR & test configuration fixtures
     ├── unit/                      # Auth, config, URL SSRF, cache, circuit breaker, PDF tests
-    ├── integration/               # v1->v2 DB migrations, user isolation, jobs, fallback, RAG quota tests
+    ├── integration/               # v1->v2 DB migrations, user isolation, jobs, fallback, RAG, Postgres tests
     └── evaluation/                # Lecture quality & RAG grounding evaluation tests
 ```
 
@@ -172,7 +169,8 @@ Copy [.env.example](file:///d:/Projects/AI-Video-Assistant/AI-Video-Assistant--m
 | `LANGCHAIN_API_KEY` | Optional | Server-side LangSmith key for tracing (`NotesGen-AI`). |
 | `LANGCHAIN_TRACING_V2` | Optional | `true` (auto-enabled when `LANGCHAIN_API_KEY` is set unless explicitly `false`). |
 | `LANGCHAIN_PROJECT` | Optional | `NotesGen-AI`. |
-| `DATA_DIR` | Optional | `./data` locally; set to `/var/data` when using a Render Persistent Disk. |
+| `DATABASE_URL` | PostgreSQL | Server-only connection string for all application tables. |
+| `DATA_DIR` | Optional | Local scratch files and SQLite data when PostgreSQL is disabled. |
 | `ALLOW_PAID_USAGE` | Optional | `false` (blocks paid-only Gemini models in the router; also configure hard provider caps). |
 | `DAILY_GENERATION_LIMIT` | Optional | `2` generations/user/day. |
 | `DAILY_CHAT_LIMIT` | Optional | `20` Doubt Tutor messages/user/day. |
@@ -215,20 +213,78 @@ Use /login for existing accounts and /signup for new accounts. The app checks
 the browser session before showing either form. Set JWT_SECRET to the same
 strong, private value on every deployment. Changing it invalidates saved sessions.
 
-For full persistence, mount a persistent disk at /var/data and set DATA_DIR=/var/data.
-Back up existing data before switching volumes. A directory name alone does not
-create a persistent disk.
+### PostgreSQL on Render
 
-For a disposable web server, optionally set ACCOUNT_DATABASE_URL to a private
-PostgreSQL connection string on the server. Use a dedicated database role with
-permission to create the notesgen_private schema, and require TLS for remote
-connections. The Docker build includes psycopg via requirements.txt. For a local
-uv run with this option, install psycopg[binary] in the environment as well.
-The app creates the accounts table at startup. New accounts and successfully
-authenticated local accounts are stored there with their existing IDs and
-password hashes. A valid session can restore that account to a fresh local database.
-This option covers login only. Notes, diagram selections, jobs, and quota history
-still use DATA_DIR. Accounts lost before configuration require a backup.
+Use one direct PostgreSQL database for the web service and its job worker. Set
+`DATABASE_URL` to the internal connection URL in the Render web service's Environment
+settings. Use a dedicated role with permission to create the `notesgen_private` schema.
+Require TLS on Render by setting `sslmode=require` in the URL. Keep `JWT_SECRET` unchanged.
+Never use a frontend variable for either secret.
+
+With `DATABASE_URL` configured, startup initializes all tables in PostgreSQL and fails
+if the database is unreachable. On Render, startup also fails if the URL is missing. With no URL, local development still uses SQLite.
+The old `ACCOUNT_DATABASE_URL` setting alone enables only the legacy login store.
+If you used that store, point `DATABASE_URL` at the **same database**. On first
+initialization, existing `notesgen_private.accounts` identities are copied into
+`notesgen_private.users`. The legacy table remains untouched. Remove the old variable
+after verifying the switch. Full mode never reads from a second database.
+
+For a fresh start, create a new empty database and skip the SQLite import.
+Deploy with `DATABASE_URL` set and verify `"storage": "postgresql"` at
+`/api/health`. Register one account, create a note, restart the service and
+confirm both survive. No persistent web disk or pgAdmin connection is needed.
+
+Installations that need to retain existing records should
+complete the import below **before** accepting new writes or redeploying a service
+with ephemeral local data.
+
+### Import an existing SQLite database
+
+1. Stop new writes and finish or cancel untranscribed uploads. Secure a consistent
+   backup of the **correct** database before any restart. On an ephemeral host,
+   obtain the backup while that instance is still accessible. Use SQLite's backup
+   API when WAL is active. A local developer database may differ from Render's.
+2. Install `requirements.txt` in the migration environment. It includes psycopg.
+   For uv, use `uv run --with "psycopg[binary]>=3.2,<4" python ...`.
+   Set `DATABASE_URL` privately in that environment. From a laptop use the external
+   PostgreSQL URL over TLS. Keep backups outside the repository and Docker context.
+3. Run the following from the project root, substituting the backup path.
+
+```sh
+python -m core.db.migrate_postgres /private/notesgen.db --check-source
+python -m core.db.migrate_postgres /private/notesgen.db
+# Only after verifying the source counts and successful rollback rehearsal
+python -m core.db.migrate_postgres /private/notesgen.db --apply
+```
+
+The importer upgrades a temporary SQLite copy. It transfers accounts, preferences,
+folders, lectures, messages, bookmarks, personal notes, practice attempts, jobs,
+checkpoints, saved diagrams, cache and usage records in one transaction.
+It excludes old provider keys and machine-specific paths. Matching account
+IDs and emails retain their PostgreSQL password hashes. Conflicting identities,
+duplicate inserts and repeated imports stop the transaction.
+
+4. Set the web service's `DATABASE_URL`, deploy one instance, and compare counts in
+   pgAdmin. Sign in with an existing account, open a lecture and try the tutor.
+   Verify again after restart. Keep the source backup until verified. If rollback
+   is needed, stop writes and reconcile anything added after the switch first.
+
+```sql
+SELECT (SELECT count(*) FROM notesgen_private.users) AS users,
+       (SELECT count(*) FROM notesgen_private.chats) AS lectures,
+       (SELECT count(*) FROM notesgen_private.messages) AS messages;
+```
+
+In PostgreSQL mode, the tutor derives its index from stored lecture evidence.
+Pending uploads are stored in 1 MiB parts until transcription or job cleanup.
+Allow database capacity for concurrent uploads. FFmpeg still needs writable
+temporary space. A persistent web disk is optional in this mode.
+
+For a live integration test only, set `NOTESGEN_TEST_DATABASE_URL` to a new disposable
+database named `notesgen_test` and run `python -m pytest tests/integration/test_postgres.py`.
+The test leaves synthetic data there. Never use production for tests.
+
+### Diagrams
 
 NotesGen draws process and architecture diagrams from structured lecture content with ELK.js and SVG.
 In a saved structured lecture, choose **Generate flow diagram** under a concept or **Regenerate flow**
@@ -238,10 +294,8 @@ Use SVG or PNG to download the diagram, or export detailed notes for a vector PD
 Flows support a single start, up to 12 nodes and five nodes per row. Cycles and labeled decisions
 can still use Mermaid.
 
-Public YouTube notes can request diagram suggestions from Wikimedia Commons using
-topic keywords as the concept enters view. Uploaded media requires a manual search.
-Saved diagrams store the source, credit, and image URL, so remote images need a
-network connection. The built-in queue comparison is served locally.
+Diagram search has been removed. Previously saved images still load from Wikimedia
+Commons with their attribution. The queue illustration is bundled with the app.
 
 ## Account and job persistence
 
@@ -267,7 +321,7 @@ key to retain accounts and jobs across redeployments.
 
 1. Create a **Web Service** on [Render](https://dashboard.render.com) using **Runtime: Docker** (`./Dockerfile`).
 2. Set **Health Check Path** to `/api/health`.
-3. Attach a **Render Persistent Disk** mounted at `/var/data` and set `DATA_DIR=/var/data` (without a persistent disk, Render's container filesystem resets on redeploys).
+3. Configure `DATABASE_URL` on the web service as above. The login-only variable cannot replace it.
 4. Set `JWT_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`, `GROQ_API_KEY`, `LANGCHAIN_TRACING_V2=true`, `LANGCHAIN_API_KEY`, `LANGCHAIN_PROJECT=NotesGen-AI`, and `ALLOW_PAID_USAGE=false` in Render Environment Variables.
 
 ---

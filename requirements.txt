@@ -1,35 +1,30 @@
-# ── NotesGen AI 2.0 ── requirements.txt ──────────────────────────────────────
-# Optimized for low-memory Docker / Render free-tier deployments (< 512 MB RAM).
-# Heavy local ML packages (torch, whisper, sentence-transformers, chromadb) are
-# intentionally omitted; video understanding uses Gemini API & uploads use Groq Whisper.
+# Optimized for low-memory Docker / Render deployments (< 512 MB RAM).
+# Heavy local ML packages (torch, whisper, sentence-transformers, chromadb) are omitted.
 
-# ── Multimodal Video & Transcript Ingestion ──────────────────────────────────
+# Multimodal Video & Transcript Ingestion
 google-genai>=1.0.0
 youtube_transcript_api>=0.6.2
 static-ffmpeg>=2.5
 groq>=0.9.0
 
-# ── LLM Orchestration & Observability ────────────────────────────────────────
-langchain>=0.2.0
+# LLM Orchestration & Observability
 langchain-core>=0.2.0
-langchain-community>=0.2.0
 langchain-text-splitters>=0.2.0
 langchain-groq>=0.1.0
 langchain-google-genai>=1.0.0
 langsmith>=0.1.0
 
-# ── Lightweight Topic-Isolated RAG ───────────────────────────────────────────
+# Lightweight Topic-Isolated RAG
 scikit-learn>=1.4.0
-numpy>=1.26.0
 
-# ── Backend API, Security & Validation ───────────────────────────────────────
+# Backend API, Security & Validation
 fastapi>=0.110.0
 uvicorn>=0.28.0
 python-multipart>=0.0.9
 pydantic>=2.7.0
 bcrypt>=4.1.0
 
-# ── PDF Export & Utilities ───────────────────────────────────────────────────
+# PDF Export, Database & Utilities
 reportlab>=4.2.0
 python-dotenv>=1.0.0
 requests>=2.32.0

@@ -6,9 +6,9 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from core.auth import create_access_token
+from core.security.auth import create_access_token
 from core.db import create_chat, create_user, get_chat, get_daily_usage_count
-from core.live_notes import get_draft, clear_draft, collect_chapter
+from core.ai.live_notes import get_draft, clear_draft, collect_chapter
 
 
 @pytest.mark.parametrize("provider", ["gemini", "groq"])

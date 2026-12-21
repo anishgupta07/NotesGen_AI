@@ -42,10 +42,6 @@
     color: var(--ng-text);
   }
 
-  .font-serif {
-    font-family: var(--font-serif);
-  }
-
   .font-handwritten {
     font-family: var(--font-hand);
     letter-spacing: 0.01em;

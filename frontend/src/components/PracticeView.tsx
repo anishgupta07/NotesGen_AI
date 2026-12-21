@@ -53,7 +53,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         ? userAns.toLowerCase() === q.correctAnswer.trim().toLowerCase()
         : userAns.length > 0;
 
-    setRevealed((prev) => ({ ...prev, [q.id]: true }));
     await onSubmitAttempt({
       question_id: q.id,
       concept_id: q.conceptId || undefined,
@@ -61,6 +60,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       is_correct: isCorrect,
       needs_revision: needsRev[q.id] ?? !isCorrect,
     });
+    setRevealed((prev) => ({ ...prev, [q.id]: true }));
   };
 
   if (questions.length === 0) {
@@ -180,7 +180,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCheckAnswer(q)}
-                    disabled={!selected.trim() && options.length > 0}
+                    disabled={!selected.trim()}
                     className="px-4 py-1.5 rounded-xl bg-[var(--ng-button)] hover:bg-[var(--ng-accent-hover)] disabled:opacity-40 text-white text-xs font-semibold transition cursor-pointer"
                   >
                     {isRevealed ? 'Save Attempt' : 'Check & Reveal'}

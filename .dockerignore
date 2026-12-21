@@ -13,5 +13,9 @@ downloads/
 tests/
 __pycache__
 *.py[cod]
+*.bundle
+*.db
+*.db-shm
+*.db-wal
 .DS_Store
 Thumbs.db

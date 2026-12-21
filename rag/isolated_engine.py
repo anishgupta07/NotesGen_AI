@@ -13,9 +13,9 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langsmith import traceable
 
 from core.config import get_settings
-from core.db import get_chat
-from core.guardrail import detect_prompt_injection, sanitize_untrusted_text
-from core.provider_router import (
+from core.db import get_chat, postgres_enabled
+from core.security.guardrail import detect_prompt_injection, sanitize_untrusted_text
+from core.ai.provider_router import (
     extract_and_log_token_usage,
     extract_text_from_llm_response,
     get_text_llm,
@@ -23,8 +23,8 @@ from core.provider_router import (
     setup_langsmith_tracing,
     stream_text,
 )
-from core.rate_limiter import retry_with_backoff
-from core.schemas import LectureDocument, format_seconds
+from core.security.rate_limiter import ProviderUnavailableError, QuotaExceededError, retry_with_backoff
+from core.ai.schemas import LectureDocument, format_seconds
 from rag.retrieval import retrieve_relevant_documents
 
 
@@ -54,14 +54,23 @@ def build_isolated_vector_store(
     user_id: Optional[str] = None,
 ) -> None:
     """Persist per-lecture RAG chunks (transcript + multimodal evidence + generated concepts/analogies)."""
+    doc_data = _document_chunks(chat_id, transcript, structured_doc, user_id)
+    with open(_store_path(chat_id), "w", encoding="utf-8") as f:
+        json.dump(doc_data, f, ensure_ascii=False)
+
+
+def _document_chunks(chat_id, transcript, structured_doc, user_id):
     doc_data: List[Dict[str, Any]] = []
     idx = 0
 
     # 1. Index authorized transcript / multimodal lecture evidence
     if transcript and transcript.strip():
         splitter = RecursiveCharacterTextSplitter(chunk_size=650, chunk_overlap=90)
-        for chunk in splitter.split_text(transcript):
-            ts = _extract_line_timestamp(chunk)
+        chunks = splitter.split_text(transcript)
+        stamps = [_extract_line_timestamp(c) for c in chunks]
+        for i, chunk in enumerate(chunks):
+            ts = stamps[i]
+            next_ts = next((s for s in stamps[i + 1 :] if s is not None and ts is not None and s >= ts), None)
             doc_data.append(
                 {
                     "content": chunk,
@@ -70,7 +79,7 @@ def build_isolated_vector_store(
                     "user_id": user_id,
                     "chunk_type": "source_evidence",
                     "start_time": ts,
-                    "end_time": (ts + 120) if ts is not None else None,
+                    "end_time": next_ts if next_ts is not None else ((ts + 120) if ts is not None else None),
                 }
             )
             idx += 1
@@ -85,7 +94,9 @@ def build_isolated_vector_store(
                     parts.append(concept.summary)
                 for blk in concept.blocks:
                     label = f"[{blk.type}/{blk.sourceType}]"
-                    if blk.content:
+                    if blk.flow:
+                        parts.extend(blk.flow.steps)
+                    elif blk.content:
                         parts.append(f"{label} {blk.content}")
                     elif blk.items:
                         parts.append(f"{label} " + "; ".join(blk.items))
@@ -107,32 +118,40 @@ def build_isolated_vector_store(
                 )
                 idx += 1
 
-    with open(_store_path(chat_id), "w", encoding="utf-8") as f:
-        json.dump(doc_data, f, ensure_ascii=False)
+    return doc_data
 
 
-def _load_documents(chat_id: str, user_id: Optional[str] = None) -> List[Document]:
-    store_file = _store_path(chat_id)
+def _load_documents(
+    chat_id: str,
+    user_id: Optional[str] = None,
+    chat: Optional[Dict[str, Any]] = None,
+) -> List[Document]:
     docs: List[Document] = []
-
-    if store_file.exists():
+    raw = []
+    chat_record = chat
+    if postgres_enabled() and user_id:
+        # The saved lecture is the source of truth even on a freshly deployed host.
+        chat_record = chat_record if chat_record is not None else get_chat(chat_id, user_id=user_id)
+        if chat_record:
+            structured = chat_record.get("structured_notes")
+            doc = LectureDocument.model_validate(structured) if structured else None
+            raw = _document_chunks(chat_id, chat_record.get("transcript") or "", doc, user_id) if doc else []
+    else:
         try:
-            with open(store_file, "r", encoding="utf-8") as f:
-                raw = json.load(f)
-            for item in raw:
-                if user_id and item.get("user_id") and item.get("user_id") != user_id:
-                    continue
-                docs.append(
-                    Document(
-                        page_content=item["content"],
-                        metadata={k: v for k, v in item.items() if k != "content"},
-                    )
-                )
-        except Exception:
-            docs = []
+            raw = json.loads(_store_path(chat_id).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    for item in raw:
+        if not isinstance(item, dict) or not item.get("content"):
+            continue
+        if user_id and item.get("user_id") != user_id:
+            continue
+        docs.append(Document(page_content=item["content"],
+                             metadata={k: v for k, v in item.items() if k != "content"}))
 
     if not docs:
-        chat_record = get_chat(chat_id, user_id=user_id)
+        if chat_record is None:
+            chat_record = get_chat(chat_id, user_id=user_id)
         if chat_record:
             fallback_text = "\n\n".join(
                 part for part in (chat_record.get("transcript"), chat_record.get("notes")) if part and part.strip()
@@ -151,17 +170,6 @@ def _load_documents(chat_id: str, user_id: Optional[str] = None) -> List[Documen
         docs = [Document(page_content="No transcript or note context is available for this lecture.", metadata={})]
 
     return docs
-
-
-def get_isolated_retriever(chat_id: str, k: int = 5, user_id: Optional[str] = None):
-    """Return a lightweight TFIDFRetriever strictly scoped to chat_id (and user_id when provided)."""
-    from langchain_community.retrievers import TFIDFRetriever
-
-    docs = _load_documents(chat_id, user_id=user_id)
-    return TFIDFRetriever.from_documents(docs, k=min(k, len(docs)))
-
-
-load_isolated_vector_store = get_isolated_retriever
 
 
 def _format_context(docs: List[Document]) -> str:
@@ -186,14 +194,11 @@ def _tutor_response(
     video_title: str,
     language: str = "english",
     recent_history: Optional[list] = None,
-    groq_api_key: Optional[str] = None,
     user_id: Optional[str] = None,
     streaming: bool = False,
+    chat: Optional[Dict[str, Any]] = None,
 ):
     """Answer user doubts strictly grounded in the active lecture with source citations and injection protection."""
-    _ = groq_api_key  # BYOK removed; server-managed providers only.
-    setup_langsmith_tracing()
-
     clean_question = sanitize_untrusted_text(question, max_len=1500).strip()
     if not clean_question:
         return "Please enter a question about this lecture."
@@ -204,7 +209,7 @@ def _tutor_response(
             "Please ask a question about the concepts covered in this lecture."
         )
 
-    docs = _load_documents(chat_id, user_id=user_id)
+    docs = _load_documents(chat_id, user_id=user_id, chat=chat)
     retrieval_query = clean_question
     if len(clean_question.split()) <= 6 and ":" not in clean_question:
         prev_context = " ".join(m.get("content", "")[:120] for m in (recent_history or [])[-2:])
@@ -260,36 +265,43 @@ SECURITY & GROUNDING RULES:
             first, rest = retry_with_backoff(start, provider=provider, max_attempts=2)
             return _answer_chunks(first, rest, llm)
         response = retry_with_backoff(lambda: llm.invoke(messages), provider=provider, max_attempts=2)
-        model_name = getattr(llm, "model_name", getattr(llm, "model", "llm"))
-        extract_and_log_token_usage(response, model_name=model_name, step_name="RAG Doubt Tutor")
+        extract_and_log_token_usage(response, model_name=provider, step_name="RAG Doubt Tutor")
         answer_text = extract_text_from_llm_response(response.content).strip()
         if answer_text:
             return answer_text
+        raise RuntimeError("No AI provider returned an answer.")
+    except (QuotaExceededError, ProviderUnavailableError):
+        raise
     except Exception:
-        pass
-
-    if settings.has_gemini():
-        rendered_system = system_prompt.replace("{context}", context_str)
-        answer_text, _ = invoke_gemini_text(
-            system_prompt=rendered_system,
-            user_prompt=clean_question,
-            temperature=0.2,
-            max_tokens=1500,
-            step_name="RAG Doubt Tutor Fallback",
-        )
-        return answer_text
-    raise RuntimeError("No AI provider could answer the doubt right now.")
+        if settings.has_gemini():
+            rendered_system = system_prompt.replace("{context}", context_str)
+            answer_text, _ = retry_with_backoff(
+                lambda: invoke_gemini_text(
+                    system_prompt=rendered_system,
+                    user_prompt=clean_question,
+                    temperature=0.2,
+                    max_tokens=1500,
+                    step_name="RAG Doubt Tutor Fallback",
+                ),
+                provider="gemini",
+                max_attempts=1,
+            )
+            return answer_text
+        raise
 
 def _answer_chunks(first, rest, llm):
     from itertools import chain
+
+    last_usage = None
     # Once a chunk is visible, retrying would duplicate the beginning of the answer.
     for chunk in chain((first,), rest):
         if getattr(chunk, "usage_metadata", None):
-            extract_and_log_token_usage(chunk, model_name=getattr(llm, "model_name", "llm"),
-                                        step_name="RAG Doubt Tutor")
+            last_usage = chunk
         text = stream_text(chunk.content)
         if text:
             yield text
+    if last_usage is not None:
+        extract_and_log_token_usage(last_usage, model_name=getattr(llm, "model_name", "stream"), step_name="RAG Doubt Tutor")
 
 
 @traceable(name="rag_doubt_tutor", run_type="chain")

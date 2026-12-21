@@ -43,6 +43,88 @@ const SOURCE_BADGE: Record<string, { label: string; className: string }> = {
   },
 };
 
+// Semantic callout palettes: red=warning, blue=definition/observation, indigo=intuition/analogy/example,
+// emerald=takeaway/solution, purple=question.
+const TONE_MAP: Record<string, { border: string; bg: string; labelColor: string; icon: React.ReactNode; defaultLabel: string }> = {
+  warning: {
+    border: 'border-red-500/35',
+    bg: 'bg-red-500/8',
+    labelColor: 'text-red-700 dark:text-red-400',
+    icon: <AlertTriangle className="w-3.5 h-3.5" />,
+    defaultLabel: 'Common Mistake / Watch Out',
+  },
+  definition: {
+    border: 'border-blue-500/30',
+    bg: 'bg-blue-500/6',
+    labelColor: 'text-blue-700 dark:text-blue-400',
+    icon: <BookOpen className="w-3.5 h-3.5" />,
+    defaultLabel: 'Definition',
+  },
+  observation: {
+    border: 'border-blue-500/30',
+    bg: 'bg-blue-500/6',
+    labelColor: 'text-blue-700 dark:text-blue-400',
+    icon: <BookOpen className="w-3.5 h-3.5" />,
+    defaultLabel: 'Key Observation',
+  },
+  intuition: {
+    border: 'border-indigo-500/35',
+    bg: 'bg-indigo-500/8',
+    labelColor: 'text-indigo-800 dark:text-indigo-300',
+    icon: <Lightbulb className="w-3.5 h-3.5" />,
+    defaultLabel: 'Intuition',
+  },
+  analogy: {
+    border: 'border-indigo-500/35',
+    bg: 'bg-indigo-500/8',
+    labelColor: 'text-indigo-800 dark:text-indigo-300',
+    icon: <Lightbulb className="w-3.5 h-3.5" />,
+    defaultLabel: 'Analogy',
+  },
+  example: {
+    border: 'border-indigo-500/30',
+    bg: 'bg-indigo-500/5',
+    labelColor: 'text-indigo-800 dark:text-indigo-300',
+    icon: <Lightbulb className="w-3.5 h-3.5" />,
+    defaultLabel: 'Worked Example',
+  },
+  dry_run: {
+    border: 'border-blue-500/30',
+    bg: 'bg-blue-500/6',
+    labelColor: 'text-blue-700 dark:text-blue-400',
+    icon: <BookOpen className="w-3.5 h-3.5" />,
+    defaultLabel: 'Dry Run',
+  },
+  key_takeaway: {
+    border: 'border-emerald-600/35',
+    bg: 'bg-emerald-500/8',
+    labelColor: 'text-emerald-800 dark:text-emerald-300',
+    icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+    defaultLabel: 'Key Learning',
+  },
+  solution: {
+    border: 'border-emerald-600/35',
+    bg: 'bg-emerald-500/8',
+    labelColor: 'text-emerald-800 dark:text-emerald-300',
+    icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+    defaultLabel: 'Solution',
+  },
+  question: {
+    border: 'border-purple-500/35',
+    bg: 'bg-purple-500/8',
+    labelColor: 'text-purple-700 dark:text-purple-300',
+    icon: <HelpCircle className="w-3.5 h-3.5" />,
+    defaultLabel: 'Practice / Recall Prompt',
+  },
+  comparison: {
+    border: 'border-blue-500/30',
+    bg: 'bg-blue-500/6',
+    labelColor: 'text-blue-700 dark:text-blue-400',
+    icon: <BookOpen className="w-3.5 h-3.5" />,
+    defaultLabel: 'Comparison',
+  },
+};
+
 export const ContentBlock: React.FC<ContentBlockProps> = ({
   onFlow,
   block,
@@ -53,7 +135,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
   const badge = SOURCE_BADGE[block.sourceType] || SOURCE_BADGE.instructor;
 
   const renderAttribution = () => {
-    if (block.sourceType === 'instructor' && !block.startTime) return null;
+    if (block.sourceType === 'instructor' && typeof block.startTime !== 'number') return null;
     return (
       <div className="flex items-center gap-2 mt-1.5">
         {block.sourceType !== 'instructor' && (
@@ -215,93 +297,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
     );
   }
 
-  // Semantic Callout Blocks:
-  // Red: warning / important concepts
-  // Blue: definition / observation
-  // Amber: intuition / analogy / example
-  // Green: key_takeaway / solution
-  // Purple: question
-  const toneMap: Record<string, { border: string; bg: string; labelColor: string; icon: React.ReactNode; defaultLabel: string }> = {
-    warning: {
-      border: 'border-red-500/35',
-      bg: 'bg-red-500/8',
-      labelColor: 'text-red-700 dark:text-red-400',
-      icon: <AlertTriangle className="w-3.5 h-3.5" />,
-      defaultLabel: 'Common Mistake / Watch Out',
-    },
-    definition: {
-      border: 'border-blue-500/30',
-      bg: 'bg-blue-500/6',
-      labelColor: 'text-blue-700 dark:text-blue-400',
-      icon: <BookOpen className="w-3.5 h-3.5" />,
-      defaultLabel: 'Definition',
-    },
-    observation: {
-      border: 'border-blue-500/30',
-      bg: 'bg-blue-500/6',
-      labelColor: 'text-blue-700 dark:text-blue-400',
-      icon: <BookOpen className="w-3.5 h-3.5" />,
-      defaultLabel: 'Key Observation',
-    },
-    intuition: {
-      border: 'border-indigo-500/35',
-      bg: 'bg-indigo-500/8',
-      labelColor: 'text-indigo-800 dark:text-indigo-300',
-      icon: <Lightbulb className="w-3.5 h-3.5" />,
-      defaultLabel: 'Intuition',
-    },
-    analogy: {
-      border: 'border-indigo-500/35',
-      bg: 'bg-indigo-500/8',
-      labelColor: 'text-indigo-800 dark:text-indigo-300',
-      icon: <Lightbulb className="w-3.5 h-3.5" />,
-      defaultLabel: 'Analogy',
-    },
-    example: {
-      border: 'border-indigo-500/30',
-      bg: 'bg-indigo-500/5',
-      labelColor: 'text-indigo-800 dark:text-indigo-300',
-      icon: <Lightbulb className="w-3.5 h-3.5" />,
-      defaultLabel: 'Worked Example',
-    },
-    dry_run: {
-      border: 'border-blue-500/30',
-      bg: 'bg-blue-500/6',
-      labelColor: 'text-blue-700 dark:text-blue-400',
-      icon: <BookOpen className="w-3.5 h-3.5" />,
-      defaultLabel: 'Dry Run',
-    },
-    key_takeaway: {
-      border: 'border-emerald-600/35',
-      bg: 'bg-emerald-500/8',
-      labelColor: 'text-emerald-800 dark:text-emerald-300',
-      icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-      defaultLabel: 'Key Learning',
-    },
-    solution: {
-      border: 'border-emerald-600/35',
-      bg: 'bg-emerald-500/8',
-      labelColor: 'text-emerald-800 dark:text-emerald-300',
-      icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-      defaultLabel: 'Solution',
-    },
-    question: {
-      border: 'border-purple-500/35',
-      bg: 'bg-purple-500/8',
-      labelColor: 'text-purple-700 dark:text-purple-300',
-      icon: <HelpCircle className="w-3.5 h-3.5" />,
-      defaultLabel: 'Practice / Recall Prompt',
-    },
-    comparison: {
-      border: 'border-blue-500/30',
-      bg: 'bg-blue-500/6',
-      labelColor: 'text-blue-700 dark:text-blue-400',
-      icon: <BookOpen className="w-3.5 h-3.5" />,
-      defaultLabel: 'Comparison',
-    },
-  };
-
-  const style = toneMap[block.type] || toneMap.observation;
+  const style = TONE_MAP[block.type] || TONE_MAP.observation;
 
   return (
     <div className={`my-3 rounded-xl border ${style.border} ${style.bg} px-4 py-3`}>

@@ -11,6 +11,8 @@ import tempfile
 _test_root = tempfile.TemporaryDirectory()
 os.environ["DATA_DIR"] = _test_root.name
 os.environ["ACCOUNT_DATABASE_URL"] = ""
+os.environ["DATABASE_URL"] = ""
+os.environ["RENDER"] = ""
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_API_KEY"] = ""
@@ -37,8 +39,8 @@ def isolated_env(tmp_path, monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "gsk_test_groq_key_placeholder_123456")
 
     from core.config import reset_settings_cache
-    from core.auth import auth_rate_limiter
-    from core.rate_limiter import circuit_breaker
+    from core.security.auth import auth_rate_limiter
+    from core.security.rate_limiter import circuit_breaker
     from core.db import init_db
 
     reset_settings_cache()

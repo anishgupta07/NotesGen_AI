@@ -39,3 +39,15 @@ export function updateUserPreferences(prefs: {
 export function fetchQuota(): Promise<UserQuota> {
   return apiRequest<UserQuota>('/quota', {}, 'Failed to load quota');
 }
+
+export function requestReset(email: string) {
+  return apiRequest<{ message: string }>('/auth/forgot-password', {
+    method: 'POST', auth: false, body: JSON.stringify({ email }),
+  }, 'Unable to request a reset link.');
+}
+
+export function resetPassword(token: string, password: string) {
+  return apiRequest<{ message: string }>('/auth/reset-password', {
+    method: 'POST', auth: false, body: JSON.stringify({ token, password }),
+  }, 'Unable to update your password.');
+}

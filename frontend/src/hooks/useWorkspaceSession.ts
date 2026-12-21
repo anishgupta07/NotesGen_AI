@@ -64,6 +64,10 @@ export function useWorkspaceSession({ onApplyPreferences, onJobsLoaded, onResetW
     const attempt = ++sessionAttempt.current;
     setSessionError(false);
     const token = getToken();
+    if (!knownUser && window.location.pathname === '/reset-password') {
+      setAuthPage('login');
+      return;
+    }
     if (!token) {
       if (window.location.pathname === '/signup') setAuthPage('signup');
       else showLogin();

@@ -1,0 +1,106 @@
+.ng-account {
+  min-height: 100dvh; display: grid; place-items: center; padding: 32px;
+  color: var(--ng-text); background: radial-gradient(ellipse at top left, #509dff22, transparent 65%), var(--ng-surface-alt);
+}
+.account-shell {
+  width: min(100%, 1020px); display: grid; grid-template-columns: 46% 54%; overflow: hidden;
+  border: 1px solid var(--ng-border); border-radius: 32px; background: var(--ng-surface);
+  box-shadow: 0 22px 70px #0e32751a;
+}
+.account-panel { width: min(100%, 456px); margin: auto; padding: 52px 32px; font-size: 14px; }
+.account-step { margin-top: 36px; animation: auth-in .35s ease-out; }
+.account-panel input {
+  display: block; width: 100%; border: 1px solid var(--ng-border); background: var(--ng-bg);
+  margin-top: 7px; border-radius: 12px; padding: 12px 14px; font-size: 16px; font-weight: 400;
+  transition: box-shadow .2s, border-color .2s;
+}
+.account-panel input:focus {
+  outline: 2px solid transparent; border-color: var(--ng-accent); box-shadow: 0 0 0 4px #568fff29;
+}
+.account-link { color: var(--ng-accent); font-weight: 600; }
+.account-link:hover { text-decoration: underline; }
+.account-panel button { cursor: pointer; }
+.account-submit {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; border-radius: 12px;
+  color: white; background: var(--ng-button); padding: 14px; font-weight: 600; box-shadow: 0 6px 16px #2455ca30;
+  transition: transform .2s, background .2s;
+}
+.account-submit:hover { transform: translateY(-2px); background: var(--ng-accent-hover); }
+.account-submit:active { transform: translateY(0); }
+.account-panel button:disabled { opacity: .65; cursor: wait; }
+
+.study-stage {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 600px; color: white;
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 32px;
+  background: radial-gradient(circle at 48% 35%, #568cf8, #224db6 51%, #102967);
+}
+.study-stage::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: repeating-radial-gradient(circle at 50% 41%, transparent 0 74px, #fff2 75px, transparent 76px);
+  mask-image: linear-gradient(black 50%, transparent 82%);
+}
+.study-caption { text-align: center; padding: 0 12px; line-height: 1.6; }
+.buddy { width: 330px; height: 334px; position: relative; perspective: 820px; }
+.orbit-tile {
+  position: absolute; padding: 14px; border-radius: 16px; box-shadow: 0 10px 26px #0921574a;
+  border: 1px solid #fff9; background: linear-gradient(145deg,#fff,#b7d6ff); color: #234fc2;
+  top: 60px; left: 0; rotate: -17deg; animation: hover-bot 5s ease-in-out infinite;
+}
+.orbit-tile:nth-child(2) { inset: 143px 0 auto auto; rotate: 16deg; color: #06685f; background: #a6fff0; animation-delay: -2s; }
+.buddy-shadow { position: absolute; bottom: 0; left: 65px; width: 200px; height: 28px; background: radial-gradient(ellipse,#03195480,transparent 70%); }
+.bot, .bot-head, .bot-book { transform-style: preserve-3d; position: absolute; }
+.bot { inset: 0; animation: hover-bot 4s ease-in-out infinite; }
+.bot-body, .bot-head, .mitten {
+  position: absolute; background: radial-gradient(ellipse at 40% 22%, white 22%, #e1edff 53%, #8aa7de 86%);
+  box-shadow: inset 3px 4px 5px white, inset -3px -7px 10px #2b49854f, 0 12px 25px #08217054;
+}
+.bot-body { top: 155px; left: 99px; width: 132px; height: 130px; border-radius: 48%; }
+.bot-head {
+  left: 73px; top: 52px; width: 184px; height: 139px; border-radius: 45% 45% 40% 40%;
+  transform: translateZ(15px) rotateY(var(--yaw, 7deg)) rotateX(var(--pitch, -4deg));
+  transition: transform .25s ease-out;
+}
+.antenna { position: absolute; background: #bbd1fc; top: -23px; left: 86px; width: 9px; height: 26px; }
+.antenna::before {
+  content: ''; position: absolute; left: -8px; top: -12px; width: 25px; height: 25px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%,white,#58ffea 35%, #0b907e); box-shadow: 0 0 22px #5affee;
+}
+.ear {
+  position: absolute; left: -12px; top: 47px; width: 28px; height: 59px; border-radius: 16px;
+  background: linear-gradient(110deg,#6ee9ff,#4086ef 42%,#14368c); transform: translateZ(-9px);
+}
+.right-ear { left: auto; right: -12px; }
+.visor {
+  position: absolute; inset: 23px 16px 19px; border-radius: 44% 44% 38% 38%; transform: translateZ(21px);
+  background: linear-gradient(151deg,#516ea2,#122951 35%,#071630 65%,#233f72);
+  box-shadow: inset 0 4px 9px #07132c, 0 3px 2px white, 0 0 0 3px #a7bfe6;
+}
+.eyes { position: absolute; inset: 30px 37px auto; display: flex; justify-content: space-between; transform: translateX(var(--gaze,0)); transition: transform .18s; }
+.eyes i { width: 15px; height: 27px; border-radius: 12px; background: #86fff7; box-shadow: 0 0 14px #26e7ff; animation: blink 5s infinite; }
+.smile { position: absolute; left: 65px; bottom: 21px; width: 22px; height: 11px; border-radius: 0 0 20px 20px; border-bottom: 4px solid #86fff7; }
+.shy .bot-head { transform: translateZ(15px) rotateY(-28deg) rotateX(-14deg); }
+.shy .eyes i { animation: none; transform: scaleY(.15); }
+.bot-book { inset: 202px 79px auto; height: 82px; transform: translateZ(58px) rotateX(-13deg); }
+.page {
+  position: absolute; width: 50%; height: 100%; background: linear-gradient(115deg,#39deca,#087e8a);
+  border: 2px solid #1ad7bd; border-radius: 8px 3px 3px 8px; box-shadow: inset 0 7px #ecffff, 0 8px 12px #00274e55;
+  transform-origin: right; transform: rotateY(-27deg) skewY(10deg);
+}
+.page-right { right: 0; transform-origin: left; transform: rotateY(27deg) skewY(-10deg); border-radius: 3px 8px 8px 3px; }
+.mitten { top: 22px; left: -14px; width: 40px; height: 45px; border-radius: 48%; transform: translateZ(8px) rotate(-22deg); }
+.right-hand { left: auto; right: -14px; transform: translateZ(8px) rotate(22deg); }
+@keyframes auth-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes hover-bot { 50% { transform: translateY(-12px); } }
+@keyframes blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
+@media (max-width: 840px) {
+  .ng-account { padding: 16px; }
+  .account-shell { grid-template-columns: 100%; max-width: 490px; border-radius: 22px; }
+  .study-stage { min-height: 148px; }
+  .buddy { position: absolute; scale: .43; }
+  .study-caption { display: none; }
+  .account-panel { padding: 24px; }
+  .account-step { margin-top: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ng-account * { animation: none !important; transition: none !important; }
+}

@@ -318,7 +318,7 @@ def test_gemini_fallback_to_authorized_transcript(isolated_env):
     headers = {"Authorization": f"Bearer {r.json()['token']}"}
 
     with patch("core.jobs.manager.fetch_video_oembed_metadata", return_value={"title": "Fallback Lecture", "public": True}), \
-         patch("core.jobs.manager.analyze_youtube_video_with_gemini", side_effect=GeminiVideoUnavailableError("Quota")), \
+         patch("core.jobs.manager.analyze_youtube_video_with_gemini", side_effect=GeminiVideoUnavailableError("Quota")) as analyze, \
          patch("core.jobs.manager.get_youtube_transcript_with_timestamps", return_value="[00:00] BFS uses a queue for level order traversal in graphs."), \
          patch("core.jobs.manager.check_video_educational", return_value=(True, "Educational")), \
          patch("core.ai.notes_generator._invoke_structured_json", side_effect=[_mock_outline(), _mock_chapter_payload()]):
@@ -330,6 +330,24 @@ def test_gemini_fallback_to_authorized_transcript(isolated_env):
 
     assert res.status_code == 200
     assert res.json()["source_metadata"]["ingestionMethod"] == "youtube_transcript"
+    assert analyze.call_count == 1
+
+
+def test_timeout_without_captions_retries_with_fewer_frames(isolated_env):
+    from core.jobs import manager as jobs
+    from core.db import create_user
+
+    user = create_user("Test", "retry@example.com", "unused")
+    with patch.object(jobs, "fetch_video_oembed_metadata", return_value={"public": True}), \
+         patch.object(jobs, "analyze_youtube_video_with_gemini",
+                      side_effect=[jobs.GeminiVideoUnavailableError("Timed out"), _mock_video_evidence()]) as analyze, \
+         patch.object(jobs, "get_youtube_transcript_with_timestamps", return_value=None) as captions, \
+         patch.object(jobs, "check_video_educational", return_value=(True, "Educational")), \
+         patch("core.ai.notes_generator._invoke_structured_json", side_effect=[_mock_outline(), _mock_chapter_payload()]):
+        result = jobs.enqueue_youtube_job(user["id"], "https://youtu.be/8hly31xKli0", run_async=False)
+    assert result["status"] == "COMPLETED", result.get("error_message")
+    assert captions.call_count == 1
+    assert [call.kwargs["reduced_sampling"] for call in analyze.call_args_list] == [False, True]
 
 
 def test_file_upload_validation_and_playlist_discovery_and_job_cancel(isolated_env):

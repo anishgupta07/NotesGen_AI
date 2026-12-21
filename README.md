@@ -213,6 +213,27 @@ Use /login for existing accounts and /signup for new accounts. The app checks
 the browser session before showing either form. Set JWT_SECRET to the same
 strong, private value on every deployment. Changing it invalidates saved sessions.
 
+New passwords must contain 12–256 characters, including an uppercase letter,
+a lowercase letter, a digit and a symbol. Existing passwords still work for login.
+
+### Password recovery
+
+Use the unified PostgreSQL database (`DATABASE_URL`) or local SQLite. Recovery
+is disabled on older installations that use only `ACCOUNT_DATABASE_URL`.
+The reset table is created automatically at startup.
+
+In the Render web service environment, set `RESEND_API_KEY` to a Resend sending
+key and `RESET_EMAIL_FROM` to a sender on your verified domain. Set
+`PUBLIC_APP_URL` to your public HTTPS origin without a path if you use a
+custom domain. Otherwise NotesGen uses `RENDER_EXTERNAL_URL`. Keep these
+settings on the backend. Disable email click tracking for reset links.
+
+After deployment, open /login and use **Forgot password?** with a test account.
+Open the email link, choose a new password and log in again. The account
+should retain its library. The old password, old sessions and used link should
+all fail. Links expire after 15 minutes. Wait at least a minute before requesting
+another link. Only the most recent link works.
+
 ### PostgreSQL on Render
 
 Use one direct PostgreSQL database for the web service and its job worker. Set

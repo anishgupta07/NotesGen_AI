@@ -17,7 +17,7 @@ CACHE_LAYERS = ("metadata", "evidence", "notes", "revision", "practice")
 def build_cache_key(
     cache_layer: str,
     video_id: str,
-    source_version: str = "v2",
+    source_version: Optional[str] = None,
     timeline_start: Optional[str] = None,
     timeline_end: Optional[str] = None,
     language: str = "english",
@@ -32,7 +32,8 @@ def build_cache_key(
         "layer": cache_layer,
         "subject_hint": (subject_hint or "").strip(),
         "video_id": video_id,
-        "source_version": source_version,
+        # Refresh chapter prose without paying to reanalyze the same video.
+        "source_version": source_version or ("v3" if cache_layer == "notes" else "v2"),
         "timeline_start": (timeline_start or "start").strip(),
         "timeline_end": (timeline_end or "end").strip(),
         "language": language.lower(),

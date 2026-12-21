@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import xml.etree.ElementTree as ET
@@ -13,6 +14,8 @@ import requests
 from youtube_transcript_api import YouTubeTranscriptApi
 
 from core.config import get_settings
+
+logger = logging.getLogger("notesgen.youtube")
 
 ALLOWED_YOUTUBE_HOSTS = {
     "youtube.com",
@@ -344,8 +347,8 @@ def fetch_raw_transcript(video_id: str, proxy_config=None):
                 return t.fetch().to_raw_data()
             except Exception:
                 pass
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.info("Caption listing failed: %s", type(exc).__name__)
 
     if hasattr(YouTubeTranscriptApi, "get_transcript"):
         for langs in (["en", "hi"], None):
@@ -369,7 +372,8 @@ def get_youtube_transcript_with_timestamps(url: str) -> Optional[str]:
     proxy_config = get_proxy_config()
     try:
         transcript_data = fetch_raw_transcript(video_id, proxy_config=proxy_config)
-    except Exception:
+    except Exception as exc:
+        logger.info("Caption retrieval failed: %s", type(exc).__name__)
         transcript_data = None
 
     if not transcript_data:

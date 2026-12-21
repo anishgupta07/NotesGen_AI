@@ -42,6 +42,7 @@ from core.media.transcriber import transcribe_all
 from core.media.youtube_helper import (
     fetch_video_oembed_metadata,
     filter_transcript_by_timeline,
+    parse_time_str_to_seconds,
     get_youtube_transcript_with_timestamps,
     normalize_youtube_url,
 )
@@ -587,6 +588,12 @@ def _execute_youtube_job(job_id: str) -> None:
         if _is_job_cancelled(job_id):
             return
 
+        clip_seconds = None
+        if timeline_mode == "custom" and end_time:
+            clip_seconds = parse_time_str_to_seconds(end_time) - parse_time_str_to_seconds(start_time)
+            if not 0 < clip_seconds <= settings.max_video_duration_minutes * 60:
+                raise ValueError("Select a valid, shorter timeline range.")
+
         # 1. VALIDATING & METADATA CACHE
         _update_job(job_id, status="VALIDATING", current_step="Validating YouTube video")
         meta_key = build_cache_key("metadata", video_id)
@@ -668,48 +675,65 @@ def _execute_youtube_job(job_id: str) -> None:
             gemini_edu_reason = cached_evidence.get("educational_reason")
             subject_hint = subject_hint or cached_evidence.get("subject")
         else:
-            gemini_error_msg: Optional[str] = None
-            if settings.has_gemini():
+            models = settings.get_gemini_model_candidates(light=False) if settings.has_gemini() else []
+            # Try captions immediately after the first failure, before sending
+            # another expensive video request. Never retry a cancelled job.
+            attempts = [*models[:1], None, *models[1:]]
+            errors = []
+            for index, model in enumerate(attempts):
+                if _is_job_cancelled(job_id):
+                    return
+                if model is None:
+                    _update_job(job_id, current_step="Checking available YouTube captions")
+                    transcript = get_youtube_transcript_with_timestamps(canonical_url)
+                    if not transcript or not transcript.strip():
+                        continue
+                    if timeline_mode == "custom" and (start_time or end_time):
+                        transcript = filter_transcript_by_timeline(transcript, start_time, end_time)
+                        if not transcript.strip():
+                            raise ValueError("No captions in the requested timeline. Select a different range.")
+                    evidence_text = transcript
+                    ingestion_method = "youtube_transcript"
+                    break
+
+                if index:
+                    _update_job(job_id, current_step="Retrying video analysis with fewer frames")
                 try:
                     extracted = analyze_youtube_video_with_gemini(
                         canonical_url=canonical_url,
                         start_time=start_time if timeline_mode == "custom" else None,
                         end_time=end_time if timeline_mode == "custom" else None,
                         job_id=job_id,
+                        model_name=model,
+                        reduced_sampling=index > 0,
                     )
-                    duration_sec = extracted.estimatedDurationSeconds
-                    if duration_sec and duration_sec > settings.max_video_duration_minutes * 60:
-                        raise ValueError(
-                            f"Video duration (~{duration_sec // 60} min) exceeds the configured "
-                            f"{settings.max_video_duration_minutes}-minute limit. Select a shorter custom timeline range."
-                        )
-                    evidence_text = format_video_evidence_as_transcript(extracted)
-                    detected_title = extracted.videoTitle or detected_title
-                    gemini_is_edu = extracted.isEducational
-                    gemini_edu_reason = extracted.educationalReason
-                    detected_subject = extracted.detectedSubject
-                    subject_hint = subject_hint or detected_subject
-                    ingestion_method = "gemini_video"
-                except GeminiVideoUnavailableError as g_err:
-                    gemini_error_msg = str(g_err)
-                    logger.info("Gemini video understanding unavailable (%s); trying authorized transcript fallback.", g_err)
+                except GeminiVideoUnavailableError as exc:
+                    errors.append(str(exc))
+                    logger.info("Video analysis failed on %s: %s", model, exc)
+                    continue
 
-            if not evidence_text:
-                _update_job(job_id, current_step="Checking authorized lecture transcript fallback")
-                transcript = get_youtube_transcript_with_timestamps(canonical_url)
-                if not transcript:
+                evidence_text = format_video_evidence_as_transcript(extracted)
+                if not evidence_text:
+                    errors.append("Gemini returned no lecture content.")
+                    continue
+                duration_sec = extracted.estimatedDurationSeconds
+                if duration_sec and clip_seconds:
+                    duration_sec = min(duration_sec, clip_seconds)
+                if duration_sec and duration_sec > settings.max_video_duration_minutes * 60:
                     raise ValueError(
-                        gemini_error_msg
-                        or "Could not analyze this YouTube video directly and no authorized captions are available. "
-                        "If this is a private, restricted, or captionless video, please upload the audio/video file directly in the Upload tab."
+                        f"Video duration (~{duration_sec // 60} min) exceeds the configured "
+                        f"{settings.max_video_duration_minutes}-minute limit. Select a shorter custom timeline range."
                     )
-                if timeline_mode == "custom" and (start_time or end_time):
-                    sliced = filter_transcript_by_timeline(transcript, start_time, end_time)
-                    if not sliced.strip():
-                        raise ValueError("No captions in the requested timeline. Select a different range.")
-                    transcript = sliced
-                evidence_text = transcript
-                ingestion_method = "youtube_transcript"
+                detected_title = extracted.videoTitle or detected_title
+                gemini_is_edu = extracted.isEducational
+                gemini_edu_reason = extracted.educationalReason
+                detected_subject = extracted.detectedSubject
+                subject_hint = subject_hint or detected_subject
+                break
+            else:
+                reason = errors[0] if errors else "Direct video analysis is not configured."
+                raise ValueError(f"{reason} YouTube captions could not be retrieved. "
+                                 "You can also upload an authorized audio or video file.")
 
             set_cached_payload(
                 evidence_key,

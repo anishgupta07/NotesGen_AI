@@ -76,6 +76,15 @@ def _create_core_tables(cursor: Any) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_users_email ON users (email)")
 
     user_cols = _table_columns(cursor, "users")
+    if "auth_version" not in user_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN auth_version INTEGER NOT NULL DEFAULT 0")
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS password_resets (
+            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            digest TEXT UNIQUE NOT NULL,
+            expires_at BIGINT NOT NULL
+        )
+    """)
     if "theme_preference" not in user_cols:
         cursor.execute("ALTER TABLE users ADD COLUMN theme_preference TEXT DEFAULT 'light'")
     if "notes_font_preference" not in user_cols:

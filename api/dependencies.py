@@ -54,4 +54,6 @@ def get_current_user(authorization: Optional[str] = Header(None)) -> Dict[str, A
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Your account record is missing from this server. Check the deployment storage before creating another account.",
         )
+    if payload.get("auth_version", 0) != user.get("auth_version", 0):
+        raise HTTPException(status_code=401, detail="Password changed. Please log in again.")
     return user

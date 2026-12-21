@@ -81,7 +81,7 @@ def _b64url_decode(s: str) -> bytes:
     return base64.urlsafe_b64decode(s + padding)
 
 
-def create_access_token(user_id: str, email: str, name: str) -> str:
+def create_access_token(user_id: str, email: str, name: str, auth_version: int = 0) -> str:
     """Generate a signed HS256 JWT token using server-managed JWT_SECRET."""
     settings = get_settings()
     now = int(time.time())
@@ -91,6 +91,7 @@ def create_access_token(user_id: str, email: str, name: str) -> str:
         "user_id": user_id,
         "email": email,
         "name": name,
+        "auth_version": auth_version,
         "iat": now,
         "exp": now + settings.token_expiry_seconds,
     }

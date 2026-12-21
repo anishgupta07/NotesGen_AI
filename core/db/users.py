@@ -60,9 +60,10 @@ def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
     return _sanitize_user_row(row) if row else None
 
 
-def update_user_password_hash(user_id: str, new_hash: str) -> None:
+def update_user_password_hash(user_id: str, new_hash: str, old_hash: str) -> None:
     with closing(get_db()) as conn, conn:
-        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, user_id))
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?",
+                     (new_hash, user_id, old_hash))
 
 
 def update_user_preferences(

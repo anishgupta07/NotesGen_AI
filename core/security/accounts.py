@@ -91,7 +91,7 @@ def login(email, password):
         if not local or not verify_password(password, local["password_hash"]):
             return None
         if needs_password_rehash(local["password_hash"]):
-            db.update_user_password_hash(local["id"], hash_password(password))
+            db.update_user_password_hash(local["id"], hash_password(password), local["password_hash"])
         return local
 
     with connection() as conn:

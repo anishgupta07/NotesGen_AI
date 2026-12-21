@@ -10,7 +10,16 @@ from pydantic import BaseModel, Field
 class RegisterRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     email: str = Field(min_length=3, max_length=160)
-    password: str = Field(min_length=6, max_length=256)
+    password: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(max_length=160)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    password: str
 
 
 class LoginRequest(BaseModel):

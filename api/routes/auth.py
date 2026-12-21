@@ -4,31 +4,58 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 
 from api.dependencies import enforce_auth_rate_limit, get_current_user, public_user_payload
-from api.schemas import LoginRequest, RegisterRequest, UpdatePreferencesRequest
+from api.schemas import (
+    ForgotPasswordRequest, LoginRequest, RegisterRequest, ResetPasswordRequest, UpdatePreferencesRequest,
+)
 from core.ai.provider_router import get_langsmith_status
 from core.config import get_settings
 from core.db import postgres_enabled, update_user_preferences
-from core.security import accounts
+from core.security import accounts, recovery
 from core.security.auth import create_access_token
 from core.security.rate_limiter import get_user_quota_summary
 
 router = APIRouter(tags=["auth"])
 
 
+def require_strong_password(password: str):
+    if not recovery.strong_password(password):
+        raise HTTPException(400, "Use 12–256 characters with uppercase and lowercase letters, a digit and a symbol.")
+
+
+@router.post("/api/auth/forgot-password")
+def forgot_password(req: ForgotPasswordRequest, request: Request, tasks: BackgroundTasks):
+    enforce_auth_rate_limit(request, "forgot")
+    if accounts.enabled() or not recovery.configured():
+        raise HTTPException(503, "Password recovery is unavailable. Please contact support.")
+    tasks.add_task(recovery.send_link, req.email.strip().lower())
+    return {"message": "If an account exists, a reset link will arrive by email."}
+
+
+@router.post("/api/auth/reset-password")
+def reset_password(req: ResetPasswordRequest, request: Request):
+    enforce_auth_rate_limit(request, "reset")
+    require_strong_password(req.password)
+    if accounts.enabled() or not recovery.consume(req.token, req.password):
+        raise HTTPException(400, "This link is invalid or expired. Request a new link.")
+    return {"message": "Password updated. Log in with your new password."}
+
+
 @router.post("/api/auth/register")
 def register(req: RegisterRequest, request: Request):
     enforce_auth_rate_limit(request, "register")
     email_clean = req.email.strip().lower()
-    if "@" not in email_clean or "." not in email_clean.split("@")[-1]:
+    require_strong_password(req.password)
+    if not recovery.valid_email(email_clean):
         raise HTTPException(status_code=400, detail="Please enter a valid email address.")
     try:
         user = accounts.register(req.name, email_clean, req.password)
     except accounts.ExistingAccount:
         raise HTTPException(status_code=409, detail="An account with this email already exists. Please log in.")
-    token = create_access_token(user_id=user["id"], email=user["email"], name=user["name"])
+    token = create_access_token(user_id=user["id"], email=user["email"], name=user["name"],
+                                auth_version=user.get("auth_version", 0))
     return {"token": token, "user": public_user_payload(user)}
 
 
@@ -39,7 +66,8 @@ def login(req: LoginRequest, request: Request):
     user = accounts.login(email_clean, req.password)
     if not user:
         raise HTTPException(status_code=401, detail="Incorrect email or password. Please try again.")
-    token = create_access_token(user_id=user["id"], email=user["email"], name=user["name"])
+    token = create_access_token(user_id=user["id"], email=user["email"], name=user["name"],
+                                auth_version=user.get("auth_version", 0))
     return {"token": token, "user": public_user_payload(user)}
 
 

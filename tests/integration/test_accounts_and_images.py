@@ -63,7 +63,7 @@ def test_account_restore_with_separate_store(isolated_env, monkeypatch):
     monkeypatch.setattr(accounts, "connection", connect)
     accounts.initialize()
     client = TestClient(server.app)
-    credentials = {"email": "reader@example.com", "password": "test-password"}
+    credentials = {"email": "reader@example.com", "password": "Study!Pass1234"}
     response = client.post("/api/auth/register", json={**credentials, "name": "Reader"})
     assert response.status_code == 200
     account = response.json()
@@ -90,6 +90,6 @@ def test_auth_routes_and_builtin_diagram(isolated_env):
         import pytest
         pytest.skip("Requires built frontend")
     client = TestClient(server.app)
-    for route in ["/login", "/signup"]:
+    for route in ["/login", "/signup", "/reset-password"]:
         assert 'id="root"' in client.get(route).text
     assert "Asynchronous" in client.get("/queue-messaging.svg").text

@@ -220,12 +220,12 @@ def test_end_to_end_youtube_job_cache_isolation_rag_and_quota(isolated_env):
     client = TestClient(server.app)
 
     # 1. Register User A & User B without any API keys
-    r_a = client.post("/api/auth/register", json={"name": "Alice", "email": "alice@example.com", "password": "password123"})
+    r_a = client.post("/api/auth/register", json={"name": "Alice", "email": "alice@example.com", "password": "Study!Pass1234"})
     assert r_a.status_code == 200
     token_a = r_a.json()["token"]
     assert "groq_api_key" not in r_a.json()["user"]
 
-    r_b = client.post("/api/auth/register", json={"name": "Bob", "email": "bob@example.com", "password": "password123"})
+    r_b = client.post("/api/auth/register", json={"name": "Bob", "email": "bob@example.com", "password": "Study!Pass1234"})
     assert r_b.status_code == 200
     token_b = r_b.json()["token"]
 
@@ -314,7 +314,7 @@ def test_gemini_fallback_to_authorized_transcript(isolated_env):
     from core.ai.gemini_video import GeminiVideoUnavailableError
 
     client = TestClient(server.app)
-    r = client.post("/api/auth/register", json={"name": "Cara", "email": "cara@example.com", "password": "password123"})
+    r = client.post("/api/auth/register", json={"name": "Cara", "email": "cara@example.com", "password": "Study!Pass1234"})
     headers = {"Authorization": f"Bearer {r.json()['token']}"}
 
     with patch("core.jobs.manager.fetch_video_oembed_metadata", return_value={"title": "Fallback Lecture", "public": True}), \
@@ -355,7 +355,7 @@ def test_file_upload_validation_and_playlist_discovery_and_job_cancel(isolated_e
     from core.jobs.manager import recover_stale_jobs
 
     client = TestClient(server.app)
-    r = client.post("/api/auth/register", json={"name": "Dan", "email": "dan@example.com", "password": "password123"})
+    r = client.post("/api/auth/register", json={"name": "Dan", "email": "dan@example.com", "password": "Study!Pass1234"})
     headers = {"Authorization": f"Bearer {r.json()['token']}"}
 
     # Invalid file extension rejected
@@ -480,7 +480,7 @@ def test_account_and_session_survive_local_restart(isolated_env, monkeypatch):
     reset_settings_cache()
     client = TestClient(server.app)
     account = client.post("/api/auth/register", json={
-        "name": "Student", "email": "student@example.org", "password": "testing123"
+        "name": "Student", "email": "student@example.org", "password": "Study!Pass1234"
     }).json()
     reset_settings_cache()
     init_db()

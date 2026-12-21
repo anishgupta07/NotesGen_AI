@@ -243,7 +243,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
                 onChange={(e) => {
                   setPlaylistUrl(e.target.value);
                   setPlaylistData(null);
-                  setSelectedPlaylistUrls([]);
+                  setSelectedPlaylistUrls(new Set<string>());
                 }}
                 placeholder="Paste a public YouTube playlist URL (?list=...)"
                 className="flex-1 bg-[var(--ng-bg)] border border-[var(--ng-border)] focus:border-[var(--ng-accent)] rounded-xl px-4 py-2.5 text-sm outline-none"

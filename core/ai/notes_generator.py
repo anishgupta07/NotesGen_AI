@@ -7,7 +7,6 @@ import json
 import logging
 import os
 import re
-import time
 from typing import Callable, List, Optional
 
 from google.genai import types
@@ -15,12 +14,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langsmith import traceable
 
 from core.ai.live_notes import clean_prose, clear_draft, collect_chapter
-from core.ai.prompts import (
-    render_prompt,
-    build_chapter_notes_prompt,
-    build_outline_prompt,
-    detect_subject_template,
-)
+from core.ai.prompts import render_prompt
 from core.ai.provider_router import (
     extract_and_log_token_usage,
     extract_text_from_llm_response,
@@ -44,7 +38,6 @@ from core.ai.schemas import (
     RevisionItem,
     SourceMetadata,
     SourceReference,
-    SubjectTemplate,
     render_lecture_document_to_markdown,
 )
 from core.config import get_settings
@@ -573,121 +566,21 @@ def generate_structured_lecture(
     on_chapter_ready: Optional[Callable[[Chapter, int, int], None]] = None,
     is_cancelled: Optional[Callable[[], bool]] = None,
 ) -> LectureDocument:
-    """Generate a full LectureDocument (outline -> per-chapter structured notes -> revision & practice)."""
-    source = source_meta or SourceMetadata()
-    outline_prompt = build_outline_prompt(language=language, subject_hint=subject_hint)
+    """Run the chapter graph with the same callbacks for web and CLI callers."""
+    from core.graphs.chapters import ChapterRun, chapter_graph
 
-    if source.rangeEnd or source.durationSeconds:
-        outline_prompt += "\n" + render_prompt(
-            "outline", "bounds", start=source.rangeStart, end=source.rangeEnd or source.durationSeconds
-        )
-    windows = _evidence_windows(evidence_text)
-    if not windows:
-        raise ValueError("No lecture evidence available.")
-
-    outline, sources, completed = _build_or_restore_outline(
-        windows=windows,
-        evidence_text=evidence_text,
-        source=source,
-        outline_prompt=outline_prompt,
-        checkpoint=checkpoint or {},
-        save_plan=save_plan,
-        job_id=job_id,
+    run = ChapterRun(
+        evidence_text=evidence_text, source=source_meta or SourceMetadata(),
+        language=language, note_style=note_style, subject_hint=subject_hint,
+        job_id=job_id, checkpoint=checkpoint or {}, save_plan=save_plan,
+        on_outline_ready=on_outline_ready, on_chapter_ready=on_chapter_ready,
         is_cancelled=is_cancelled,
     )
-    outline_chapters = outline.chapters
-    if source.title and outline.title in {"Lecture Study Notes", "Untitled", ""}:
-        outline.title = source.title
-
-    detected_template: SubjectTemplate = outline.detectedTemplate or detect_subject_template(
-        f"{outline.subject} {outline.title} {evidence_text[:800]}"
-    )
-
-    if on_outline_ready:
-        on_outline_ready(outline)
-
-    chapters: List[Chapter] = []
-    total_chapters = len(outline_chapters)
-    multi_window = len(windows) > 1
-
-    for idx, ch_item in enumerate(outline_chapters):
-        if is_cancelled and is_cancelled():
-            break
-
-        if idx < len(completed):
-            chapters.append(completed[idx])
-            if on_chapter_ready:
-                on_chapter_ready(completed[idx], idx + 1, total_chapters)
-            continue
-
-        ch_id = ch_item.id or f"chapter-{idx + 1}"
-        shared_end = (
-            idx + 1 < len(outline_chapters) and sources[idx] == sources[idx + 1]
-            and outline_chapters[idx + 1].startTime == ch_item.endTime
-        )
-        slice_text = _slice_evidence_for_chapter(
-            windows[sources[idx]], ch_item.startTime, ch_item.endTime, shared_end=shared_end
-        )
-        covered = _covered_topics(chapters)
-        context = render_prompt("chapter", "covered", titles=covered) + "\n" if covered else ""
-        ch_prompt = build_chapter_notes_prompt(
-            chapter_title=ch_item.title,
-            start_time=ch_item.startTime,
-            end_time=ch_item.endTime,
-            language=language,
-            template=detected_template,
-            note_style=note_style,
-        )
-
-        try:
-            payload = _invoke_structured_json(
-                system_prompt=ch_prompt,
-                user_prompt=render_prompt(
-                    "chapter", "evidence", context=context, topic=ch_item.topicSummary, evidence=slice_text,
-                ),
-                schema_cls=BilingualPayload if language == "bilingual" else ChapterGenerationPayload,
-                draft_title=ch_item.title,
-                step_name=f"Chapter {idx + 1}/{total_chapters}",
-                light=False,
-                job_id=job_id,
-            )
-        except Exception as ch_err:
-            logger.error("Chapter %s generation failed (%s); preserving completed chapters.", ch_id, ch_err)
-            raise
-        finally:
-            clear_draft(job_id)
-
-        if language == "bilingual":
-            _prepare_bilingual(payload, job_id)
-        _prepare_visuals(payload, language)
-        if not payload.concepts or any(not c.blocks for c in payload.concepts):
-            raise ValueError(f"Missing concept content in chapter {idx + 1}.")
-
-        chapter_obj = _normalize_chapter(ch_item, ch_id, payload, chapters, multi_window)
-        chapters.append(_bound_chapter(chapter_obj))
-
-        if on_chapter_ready:
-            on_chapter_ready(chapter_obj, idx + 1, total_chapters)
-
-        if idx < total_chapters - 1:
-            time.sleep(0.35)
-
-    revision_summary, practice_bank = _aggregate_study_artifacts(chapters)
-    coverage = _compute_coverage_report(chapters, outline_chapters)
-
-    return LectureDocument(
-        schemaVersion=2,
-        title=outline.title,
-        subject=subject_hint or outline.subject or "General",
-        detectedTemplate=detected_template,
-        language=language,
-        source=source,
-        chapters=chapters,
-        revisionSummary=revision_summary,
-        practiceBank=practice_bank,
-        evidenceTranscript=evidence_text,
-        coverage=coverage,
-    )
+    # Each iteration advances exactly one chapter. Allow long playlists/lectures.
+    chapter_graph.invoke({"index": 0}, context=run, config={"recursion_limit": 10000})
+    if run.document is None:
+        raise RuntimeError("Generation cancelled")
+    return run.document
 
 
 __all__ = [

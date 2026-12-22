@@ -441,7 +441,7 @@ def test_interrupted_chapter_resumes_once_without_caching_partial(isolated_env):
     outline.chapters.append(outline.chapters[0].model_copy(update={"id": "chapter-2"}))
     with patch.object(jobs, "fetch_video_oembed_metadata", return_value={"public": True, "duration_seconds": 600}), \
          patch.object(jobs, "analyze_youtube_video_with_gemini", return_value=_mock_video_evidence()), \
-         patch("core.ai.notes_generator.time.sleep"), \
+         patch("core.graphs.chapters.time.sleep"), \
          patch("core.ai.notes_generator._invoke_structured_json",
                side_effect=[outline, _mock_chapter_payload(), RuntimeError("interrupted")]):
         job = jobs.enqueue_youtube_job(uid, "https://youtu.be/8hly31xKli0", run_async=False)

@@ -89,7 +89,10 @@ def evaluate_lecture_document(doc: LectureDocument) -> Dict[str, Any]:
         if blk.type in {"paragraph", "intuition", "analogy", "definition"}
     ).lower()
     hinglish_hits = sum(1 for w in re.findall(r"[a-z]+", sample_text) if w in _HINGLISH_MARKERS)
-    if doc.language.lower() in {"hinglish", "hindi"}:
+    if doc.language == "bilingual":
+        language_consistency = float(all(any(b.title == "Hinglish intuition" for b in c.blocks)
+                                         for ch in doc.chapters for c in ch.concepts))
+    elif doc.language.lower() in {"hinglish", "hindi"}:
         language_consistency = 1.0 if hinglish_hits >= 3 else (0.6 if hinglish_hits >= 1 else 0.25)
     else:
         language_consistency = 1.0 if hinglish_hits <= 2 else 0.5

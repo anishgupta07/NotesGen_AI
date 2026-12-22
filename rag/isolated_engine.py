@@ -233,6 +233,8 @@ def _tutor_response(
         else "LANGUAGE: Answer in clear, easy-to-understand English."
     )
 
+    if language == "bilingual":
+        lang_rule = "Provide a concise Hinglish intuition followed by a clear English explanation."
     system_prompt = f"""You are an expert AI study tutor strictly dedicated to the lecture: "{sanitize_untrusted_text(video_title, 180)}".
 
 SECURITY & GROUNDING RULES:

@@ -24,7 +24,7 @@ def _extract_text(res) -> str:
 def transcribe_chunk_with_groq(chunk_path: str, api_key: str, language: str = "english") -> Optional[str]:
     client = _groq_client(api_key)
     filename = os.path.basename(chunk_path)
-    is_hindi = language.lower() in {"hinglish", "hindi"}
+    is_hindi = language.lower() in {"hinglish", "hindi", "bilingual"}
 
     def _call(fn, model: str) -> str:
         with open(chunk_path, "rb") as audio_file:

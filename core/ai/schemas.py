@@ -255,6 +255,14 @@ class ChapterGenerationPayload(BaseModel):
     practiceQuestions: List[PracticeQuestion] = Field(default_factory=list)
 
 
+class BilingualConcept(Concept):
+    hinglishExplanation: str = Field(min_length=1, description="Short Roman Hindi intuition using English technical terms")
+
+
+class BilingualPayload(ChapterGenerationPayload):
+    concepts: List[BilingualConcept]
+
+
 def format_seconds(seconds: Optional[int]) -> str:
     if seconds is None or seconds < 0:
         return "00:00"

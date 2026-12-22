@@ -1,4 +1,5 @@
 """Latest ephemeral draft per running job. Only authenticated job readers receive it."""
+import re
 from threading import Lock
 from time import monotonic
 
@@ -20,6 +21,19 @@ def clear_draft(job_id):
         _drafts.pop(job_id, None)
 
 
+_EDITOR_NOTE = re.compile(
+    r"^(?:wait[\s,.:—-]*)?(?:let me|i (?:need to|should|must|will)|i['’]ll)\b"
+    r".*?\b(?:diagram block|flow object|json|schema|output format|formatting|previous response)\b",
+    re.I,
+)
+
+
+def clean_prose(text):
+    if not text:
+        return text
+    return "\n".join(line for line in text.split("\n") if not _EDITOR_NOTE.match(line.strip())).strip()
+
+
 def _readable(raw):
     try:
         doc = from_json(raw, allow_partial="trailing-strings")
@@ -31,7 +45,8 @@ def _readable(raw):
 
     def add(value):
         if isinstance(value, str) and value.strip():
-            lines.append(value)
+            if cleaned := clean_prose(value):
+                lines.append(cleaned)
 
     def items(value):
         return value if isinstance(value, list) else []

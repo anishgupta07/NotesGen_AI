@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import time
 from typing import Callable, List, Optional
@@ -81,40 +82,7 @@ def _invoke_structured_json(
     """Call Gemini (with native response_schema) or Groq (with JSON repair) to produce a validated Pydantic object."""
     settings = get_settings()
 
-    # 1. Prefer Gemini native structured output when GEMINI_API_KEY is available
-    if settings.has_gemini():
-        client = get_gemini_client(timeout_ms=60000)
-        gemini_err: Optional[Exception] = None
-        for model_name in settings.get_gemini_model_candidates(light=light):
-            try:
-                def request_gemini():
-                    params = dict(
-                        model=model_name, contents=user_prompt,
-                        config=types.GenerateContentConfig(
-                            system_instruction=system_prompt, response_mime_type="application/json",
-                            response_schema=schema_cls, temperature=0.15,
-                        ),
-                    )
-                    if job_id and draft_title:
-                        return collect_chapter(client.models.generate_content_stream(**params),
-                                               job_id, draft_title, "gemini")
-                    response = client.models.generate_content(**params)
-                    return response, response.text or ""
-
-                resp, raw = retry_with_backoff(request_gemini, provider="gemini", max_attempts=2)
-                extract_and_log_token_usage(resp, model_name=model_name, step_name=step_name, job_id=job_id)
-                raw = _clean_json(raw)
-                return schema_cls.model_validate_json(raw)
-            except Exception as exc:
-                gemini_err = exc
-                log_rate_limit_diagnostic(exc, model_name)
-                continue
-
-        if not settings.has_groq() and gemini_err is not None:
-            raise gemini_err
-
-    # 2. Groq / LangChain JSON generation + schema validation + bounded repair
-    if settings.has_groq():
+    def groq_request():
         llm = get_text_llm(
             temperature=0.15,
             light=light,
@@ -168,7 +136,55 @@ def _invoke_structured_json(
                 provider="groq",
                 max_attempts=2,
             )
+            extract_and_log_token_usage(repair_resp, settings.groq_light_model, "JSON repair", job_id)
             return schema_cls.model_validate_json(_clean_json(extract_text_from_llm_response(repair_resp.content)))
+
+    def gemini_request():
+        client = get_gemini_client(timeout_ms=60000)
+        gemini_err: Optional[Exception] = None
+        for model_name in settings.get_gemini_model_candidates(light=light):
+            try:
+                def request_gemini():
+                    params = dict(
+                        model=model_name, contents=user_prompt,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_prompt, response_mime_type="application/json",
+                            response_schema=schema_cls, temperature=0.15,
+                        ),
+                    )
+                    if job_id and draft_title:
+                        return collect_chapter(client.models.generate_content_stream(**params),
+                                               job_id, draft_title, "gemini")
+                    response = client.models.generate_content(**params)
+                    return response, response.text or ""
+
+                resp, raw = retry_with_backoff(request_gemini, provider="gemini", max_attempts=2)
+                extract_and_log_token_usage(resp, model_name=model_name, step_name=step_name, job_id=job_id)
+                raw = _clean_json(raw)
+                return schema_cls.model_validate_json(raw)
+            except Exception as exc:
+                gemini_err = exc
+                log_rate_limit_diagnostic(exc, model_name)
+                continue
+
+        if gemini_err is not None:
+            raise gemini_err
+
+    choices = []
+    if settings.has_groq():
+        choices.append(groq_request)
+    if settings.has_gemini():
+        choices.append(gemini_request)
+    if os.getenv("NOTES_TEXT_PROVIDER", "groq").lower() == "gemini":
+        choices.reverse()
+    for index, request in enumerate(choices):
+        try:
+            return request()
+        except Exception:
+            if index + 1 == len(choices):
+                raise
+            logger.warning("Switching text provider after %s failed", request.__name__)
+            clear_draft(job_id)
 
     raise ValueError("No server AI provider is configured (GEMINI_API_KEY or GROQ_API_KEY).")
 

@@ -256,7 +256,7 @@ SECURITY & GROUNDING RULES:
     settings = get_settings()
     try:
         llm = get_text_llm(temperature=0.2, max_tokens=1500)
-        provider = "gemini" if settings.has_gemini() else "groq"
+        provider = "groq" if settings.has_groq() else "gemini"
         if streaming:
             def start():
                 chunks = iter(llm.stream(messages))

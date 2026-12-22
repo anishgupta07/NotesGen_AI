@@ -94,10 +94,10 @@ Output strictly valid JSON:
         llm = get_text_llm(temperature=0.0, light=True, max_tokens=160)
         response = retry_with_backoff(
             lambda: llm.invoke([SystemMessage(content=system_prompt), HumanMessage(content=human_content)]),
-            provider="gemini" if settings.has_gemini() else "groq",
+            provider="groq" if settings.has_groq() else "gemini",
             max_attempts=2,
         )
-        extract_and_log_token_usage(response, model_name="guardrail-light", step_name="Educational Guardrail")
+        extract_and_log_token_usage(response, model_name=settings.groq_light_model if settings.has_groq() else settings.gemini_light_model, step_name="Educational Guardrail")
         raw_text = extract_text_from_llm_response(response.content).strip()
         cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.MULTILINE).strip()
         data = json.loads(cleaned)

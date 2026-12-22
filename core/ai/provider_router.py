@@ -120,7 +120,7 @@ def get_text_llm(
     excluded = exclude_providers or set()
 
     candidates = []
-    order = ["gemini", "groq"] if prefer_provider != "groq" else ["groq", "gemini"]
+    order = ["gemini", "groq"] if prefer_provider == "gemini" else ["groq", "gemini"]
 
     for provider in order:
         if provider in excluded:

@@ -241,6 +241,11 @@ def _create_workspace_tables(cursor: Any) -> None:
 
 def _create_platform_tables(cursor: Any) -> None:
     cursor.execute("""
+        CREATE TABLE IF NOT EXISTS gemini_video_usage (
+            day_key TEXT PRIMARY KEY, seconds_used BIGINT NOT NULL, calls BIGINT NOT NULL
+        )
+    """)
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS model_usage (
             month_key TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL,
             task TEXT NOT NULL, calls BIGINT NOT NULL, tokens BIGINT NOT NULL,

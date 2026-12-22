@@ -23,6 +23,7 @@ TABLES = (
     "note_diagrams",
     "lecture_cache",
     "usage_records",
+    "gemini_video_usage",
 )
 EXCLUDED = {"groq_api_key", "langsmith_api_key", "upload_path"}
 MARKER = "004_sqlite_import"

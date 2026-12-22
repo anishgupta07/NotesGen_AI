@@ -10,6 +10,7 @@ from google.genai import types
 from langsmith import traceable
 
 from core.config import get_settings
+from core.db.model_usage import record_video
 from core.ai.prompts import render_prompt
 from core.ai.provider_router import extract_and_log_token_usage, get_gemini_client, log_rate_limit_diagnostic
 from core.security.rate_limiter import retry_with_backoff
@@ -109,6 +110,13 @@ def analyze_youtube_video_with_gemini(
     except Exception as exc:
         log_rate_limit_diagnostic(exc, used_model)
         raise GeminiVideoUnavailableError(_video_error(exc)) from exc
+
+    # Use the requested clip, never a model-generated timestamp or duration.
+    if end_sec is not None and end_sec > (start_sec or 0):
+        try:
+            record_video(end_sec - (start_sec or 0))
+        except Exception:
+            logger.warning("Could not record Gemini video duration", exc_info=True)
 
     extract_and_log_token_usage(response, model_name=used_model, step_name="Gemini Video Understanding", job_id=job_id)
 

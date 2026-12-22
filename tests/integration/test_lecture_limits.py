@@ -68,6 +68,7 @@ def test_owner_usage(isolated_env, monkeypatch):
     extract_and_log_token_usage(response, "gemini-flash", "Video")
     report = client.get("/api/owner/usage", headers=headers).json()
     assert report["total"] == 85
+    assert report["gemini_video"]["used_seconds"] == 0  # Token reports alone do not count video.
     gemini, groq = report["providers"]
     assert gemini["remaining"] is None
     assert groq["remaining"] == 40 and groq["breakdown"][0]["calls"] == 2

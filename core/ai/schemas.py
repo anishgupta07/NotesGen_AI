@@ -36,6 +36,8 @@ SubjectTemplate = Literal[
     "mathematics",
     "science_engineering",
     "system_design_ai",
+    "lld",
+    "machine_learning",
     "general_theory",
 ]
 
@@ -304,6 +306,7 @@ def render_lecture_document_to_markdown(doc: LectureDocument) -> str:
                     lines.extend(f"{i}. {step}" for i, step in enumerate(block.flow.steps, 1))
                 elif block.type == "diagram" and block.content:
                     lines.append(f"```mermaid\n{block.content}\n```")
+                    lines.extend(f"- {item}" for item in block.items or [])
                 elif block.items:
                     for idx, item in enumerate(block.items, 1):
                         prefix = f"{idx}." if block.type == "step_list" else "-"

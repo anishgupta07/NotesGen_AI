@@ -10,8 +10,9 @@ extract: |-
   3. Capture the instructor's EXACT real-world analogies, metaphors, and solved examples—do NOT invent analogies here.
   4. Use absolute seconds from the original video. Stop at its actual end. Never extrapolate topics.
      Segment by real topic transitions. Capture compact evidence, leaving teaching prose to a later stage.
-  5. Classify whether the video is educational/academic/instructional (`isEducational: true/false`) and identify the subject and best template (`dsa`, `programming`, `mathematics`, `science_engineering`, `system_design_ai`, `general_theory`).
-  6. Output valid JSON strictly matching the requested schema.
+  5. Classify whether the video is educational/academic/instructional (`isEducational: true/false`) and identify the subject and best template (`dsa`, `programming`, `mathematics`, `science_engineering`, `system_design_ai`, `lld` (low-level design), `machine_learning`, `general_theory`).
+  6. Mark unclear speech or illegible labels as uncertain. Never guess. Record observed arrow directions, graph axes and values separately from conclusions.
+  7. Output valid JSON strictly matching the requested schema.
 
 interval: |-
   Focus specifically on the requested video interval [$start to $end].

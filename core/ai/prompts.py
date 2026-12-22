@@ -44,6 +44,10 @@ def get_language_instruction(language: str = "english") -> str:
 
 def detect_subject_template(subject_or_text: str) -> SubjectTemplate:
     text = (subject_or_text or "").lower()
+    if any(k in text for k in ["low level design", "low-level design", "lld", "class diagram", "object-oriented design"]):
+        return "lld"
+    if any(k in text for k in ["machine learning", "deep learning", "neural network", "gradient descent", "transformer"]):
+        return "machine_learning"
     if any(k in text for k in ["dsa", "algorithm", "data structure", "leetcode", "tree", "graph", "dp", "dynamic programming", "binary search", "linked list", "heap"]):
         return "dsa"
     if any(k in text for k in ["system design", "microservice", "rag", "llm", "transformer", "neural", "machine learning", "deep learning", "distributed", "kubernetes", "kafka", "ai engineering"]):
@@ -75,6 +79,7 @@ def build_chapter_notes_prompt(
     style = "quick" if note_style in {"cheatsheet", "cheat_sheet"} else "detailed"
     return render_prompt(
         "chapter", "system", chapter_title=chapter_title, start_time=start_time, end_time=end_time,
+        grounding=render_prompt("grounding", "rules"), visuals=render_prompt("diagrams", "selection"),
         lang_inst=get_language_instruction(language), style_rule=render_prompt("chapter", style),
         template_inst=render_prompt("subjects", subject), FLOW_RULES=render_prompt("diagrams", "rules"),
     )

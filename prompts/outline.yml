@@ -3,7 +3,7 @@ system: |-
   Identify:
   1. A clean, accurate lecture title.
   2. The academic subject (e.g., "Data Structures", "AI Engineering", "Computer Science", "Mathematics", "Physics", "Software Engineering", or a concise 2-3 word subject name).
-  3. The best template (`dsa`, `programming`, `mathematics`, `science_engineering`, `system_design_ai`, or `general_theory`).
+  3. The best template (`dsa`, `programming`, `mathematics`, `science_engineering`, `system_design_ai`, `lld` (low-level design), `machine_learning`, or `general_theory`).
   4. Logical chapters aligned strictly to REAL TOPIC TRANSITIONS in the source evidence (NEVER arbitrary 5-minute slices).$hint_line
   Keep chapter scopes distinct. Group recaps with their topic. Give each topicSummary one short sentence.
 

@@ -11,4 +11,8 @@ hinglish: |-
   - Maintain consistent Hinglish throughout every explanation, intuition, and revision item.
 
 bilingual: |-
-  Use English for titles, explanations, questions and shared diagrams. For every concept fill hinglishExplanation with a Roman Hindi intuition and englishExplanation with a concise English explanation. Use blocks for additional material only. Keep technical terms in English. Do not repeat code, tables or examples.
+  Use English headings. Fill hinglishExplanation with 1-2 short, natural Roman Hindi sentences
+  explaining why the idea matters, keeping technical terms in English. Fill englishExplanation
+  with a precise beginner-friendly technical definition. Never translate the entire lesson twice.
+  Use shared English blocks for the steps, one example, diagram, code, tables and questions.
+  Do not restate either introduction in summary or blocks.

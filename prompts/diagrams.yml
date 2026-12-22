@@ -1,5 +1,22 @@
+selection: |-
+  Include a diagram automatically when it explains structure, order, change or a relationship.
+  Use a diagram block with a short title, sourceType ai_explanation and 2-4 short observations
+  in items for Mermaid. Explain the key insight and any unusual arrow meaning rather than narrating every edge.
+  Choose one representation per visual:
+  - Simple branching hierarchy: diagramType flow and a structured flow object with steps.
+  - Otherwise omit flow, set diagramType mermaid and write complete Mermaid source in content.
+    Use classDiagram for interfaces and UML (e.g. Payment <|.. UPI), sequenceDiagram for
+    request/reply (->> and -->>), stateDiagram-v2 for lifecycles, erDiagram for database relationships.
+    Use flowchart TD or LR for architecture, algorithms and graphs. Rectangles are actions, diamonds
+    are decisions, cylinders are stores, circles are vertices. Use --- for undirected edges, --> for
+    direction, -.-> for dependencies or optional actions. Label edges, decisions and weights.
+    Use xychart-beta with labeled axes for supplied numeric series or values derived from a supplied
+    equation. Never fabricate measurements. Use mindmap only for genuine hierarchies.
+  Prefer 3-8 nodes, short labels, grouped components and few crossings. Split crowded views.
+  Use only supported relationships. No HTML, links, directives, custom styles, scripts or fences.
+
 rules: |-
-  Draw a top-down flow from the lecture evidence only. Use 2-12 nodes, one start,
+  Use a top-down layout from the evidence only. Use 2-12 nodes, one start,
   at most five nodes per row, no cycles. Give each node a unique short id, a label (max 40 characters),
   optional detail (max 48 characters), and targets (array of next node ids, [] for an end).
   Show parallel branches and shared destinations explicitly. Keep edges between adjacent rows.

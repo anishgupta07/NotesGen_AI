@@ -1,4 +1,5 @@
 import React from 'react';
+import { DailyUsage } from '../layout/UsageButton';
 import { OwnerUsage } from './OwnerUsage';
 import type { User } from '../../types';
 import { Moon, PenTool, Sun, Type, X } from 'lucide-react';
@@ -127,21 +128,7 @@ export const ThemeSettings: React.FC<ThemeSettingsProps> = ({
 
           {quota && (
             <div className="rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface-alt)] p-3.5 space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ng-muted)]">
-                Daily Usage Allowance
-              </div>
-              <div className="flex justify-between text-xs">
-                <span>Lecture generations today</span>
-                <span className="font-mono font-semibold">
-                  {quota.daily_generation_used} / {quota.daily_generation_limit}
-                </span>
-              </div>
-              <div className="flex justify-between text-xs">
-                <span>Doubt tutor questions today</span>
-                <span className="font-mono font-semibold">
-                  {quota.daily_chat_used} / {quota.daily_chat_limit}
-                </span>
-              </div>
+              <DailyUsage quota={quota} />
             </div>
           )}
         </div>

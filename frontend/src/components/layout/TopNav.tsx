@@ -11,7 +11,8 @@ import {
   Settings,
   Sun,
 } from 'lucide-react';
-import { ChatDetail, NotesFontMode, ThemeMode, User } from '../../types';
+import { ChatDetail, NotesFontMode, ThemeMode, User, UserQuota } from '../../types';
+import { UsageButton } from './UsageButton';
 import { getChatTitle } from '../../utils/chatTitle';
 
 interface TopNavProps {
@@ -35,6 +36,8 @@ interface TopNavProps {
     chapterOnly: boolean;
   }) => Promise<void>;
   user: User | null;
+  quota: UserQuota | null;
+  onQuotaUpdate: (quota: UserQuota) => void;
   onOpenAuth: () => void;
   onOpenSettings: () => void;
   onLogout: () => void;
@@ -56,6 +59,8 @@ export const TopNav: React.FC<TopNavProps> = ({
   onToggleTheme,
   onExportPdf,
   user,
+  quota,
+  onQuotaUpdate,
   onOpenAuth,
   onOpenSettings,
   onLogout,
@@ -78,7 +83,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   };
 
   return (
-    <header className="h-14 border-b border-[var(--ng-border)] bg-[var(--ng-bg)] px-4 flex items-center justify-between gap-3 shrink-0 z-20 select-none">
+    <header className="h-14 border-b border-[var(--ng-border)] bg-[var(--ng-bg)] px-1.5 sm:px-4 flex items-center justify-between gap-1 sm:gap-3 shrink-0 z-20 select-none">
       <div className="flex items-center gap-2.5 min-w-0">
         {!isSidebarOpen && (
           <button
@@ -94,7 +99,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button
           type="button"
           onClick={onNewNotes}
-          className="font-serif font-bold text-base text-[var(--ng-text)] hover:text-[var(--ng-accent)] cursor-pointer shrink-0"
+          className={`${activeChat ? "hidden sm:block" : "truncate"} font-serif font-bold text-base text-[var(--ng-text)] hover:text-[var(--ng-accent)] cursor-pointer`}
         >
           NotesGen AI
         </button>
@@ -109,7 +114,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         )}
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-0.5 sm:gap-2 shrink-0 max-sm:[&>button]:px-1.5 max-sm:[&>div>button]:px-1.5">
         {activeChat && (
           <>
             <button
@@ -196,6 +201,8 @@ export const TopNav: React.FC<TopNavProps> = ({
             </div>
           </>
         )}
+
+        {user && <UsageButton key={user.id} quota={quota} onUpdate={onQuotaUpdate} />}
 
         <button
           type="button"

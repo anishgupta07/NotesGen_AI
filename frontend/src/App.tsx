@@ -185,6 +185,8 @@ export const App: React.FC = () => {
 
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
         <TopNav
+          quota={session.quota}
+          onQuotaUpdate={session.setQuota}
           isSidebarOpen={sidebarOpen && !focusMode}
           onToggleSidebar={() => {
             if (focusMode) setFocusMode(false);

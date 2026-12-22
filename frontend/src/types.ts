@@ -162,9 +162,10 @@ export interface LectureDocument {
 
 export interface UserQuota {
   daily_generation_used: number;
-  daily_generation_limit: number;
+  daily_generation_limit: number | null;
+  waiting_jobs: number;
   daily_chat_used: number;
-  daily_chat_limit: number;
+  daily_chat_limit: number | null;
   active_jobs: number;
   max_concurrent_jobs: number;
   max_video_duration_minutes: number;

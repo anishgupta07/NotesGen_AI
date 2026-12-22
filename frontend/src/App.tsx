@@ -301,6 +301,12 @@ export const App: React.FC = () => {
 
               <div className="flex-1 min-w-0 h-full overflow-hidden">
                 <NotesViewer
+                  rebuilding={jobs.isSubmittingJob}
+                  onRebuild={chat => jobs.handleStartYouTube({
+                    url: chat.structured_notes?.source.url || chat.video_url,
+                    style: chat.note_style, language: chat.language, timeline_mode: 'full',
+                    folder_id: chat.folder_id || undefined,
+                  })}
                   key={lecture.activeChat.id}
                   chat={lecture.activeChat}
                   theme={theme}

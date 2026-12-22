@@ -1,6 +1,11 @@
 export type ThemeMode = 'light' | 'dark';
 export type NotesFontMode = 'standard' | 'handwritten';
-export type LanguageMode = 'english' | 'hinglish';
+export const languageLabels = {
+  english: 'English',
+  hinglish: 'Hinglish',
+  bilingual: 'Hinglish + English',
+} as const;
+export type LanguageMode = keyof typeof languageLabels;
 export type StudyStyleMode = 'detailed' | 'cheatsheet';
 
 export type SourceAttribution = 'instructor' | 'ai_explanation' | 'ai_example' | 'transcript_quote';
@@ -119,6 +124,8 @@ export interface SourceMetadata {
   title?: string | null;
   channel?: string | null;
   durationSeconds?: number | null;
+  rangeStart?: number;
+  rangeEnd?: number | null;
   ingestionMethod: 'gemini_video' | 'youtube_transcript' | 'groq_whisper';
   timelineLimited?: boolean;
   timelineNote?: string | null;

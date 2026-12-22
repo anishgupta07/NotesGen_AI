@@ -1,3 +1,4 @@
+import { languageLabels } from '../types';
 import React, { useRef, useState } from 'react';
 import {
   ChevronDown,
@@ -337,6 +338,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
               >
                 <option value="english">English</option>
                 <option value="hinglish">Hinglish</option>
+                <option value="bilingual">Hinglish + English</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-[var(--ng-muted)] absolute right-2 top-2.5 pointer-events-none" />
             </div>
@@ -538,7 +540,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-[var(--ng-muted)] mt-3">
-                  <span>{chat.language === 'hinglish' ? 'Hinglish' : 'English'}</span>
+                  <span>{languageLabels[chat.language] || 'English'}</span>
                   <span>{new Date(chat.created_at).toLocaleDateString()}</span>
                 </div>
               </button>

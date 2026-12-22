@@ -1,3 +1,4 @@
+import { languageLabels } from '../types';
 import React, { useMemo, useState } from 'react';
 import ReactMarkdown, { Components } from 'react-markdown';
 import {
@@ -22,7 +23,6 @@ import { getChatTitle } from '../utils/chatTitle';
 import { formatSeconds } from '../utils/formatTime';
 import { DiagramBlock, VisualOutline } from './DiagramBlock';
 import { conceptOutline, isDiagram } from '../utils/diagram';
-import { FlowAction } from './FlowDiagram';
 import { WebDiagrams } from './WebDiagrams';
 import { ContentBlock } from './ContentBlock';
 import { PracticeView } from './PracticeView';
@@ -33,6 +33,8 @@ export type CenterTab = 'understand' | 'revise' | 'practice' | 'source';
 
 interface NotesViewerProps {
   chat: ChatDetail;
+  onRebuild: (chat: ChatDetail) => void;
+  rebuilding: boolean;
   onFlow: (conceptId: string, index?: number) => Promise<void>;
   onDiagramChange: (conceptId: string, diagram: import('../utils/webDiagrams').WebDiagram | null) => Promise<void>;
   theme: ThemeMode;
@@ -62,6 +64,8 @@ interface NotesViewerProps {
 
 export const NotesViewer: React.FC<NotesViewerProps> = ({
   chat,
+  onRebuild,
+  rebuilding,
   onFlow,
   onDiagramChange,
   theme,
@@ -202,7 +206,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
               <span>·</span>
               <span>{chat.note_style === 'cheatsheet' ? 'Cheat Sheet' : 'Detailed Notes'}</span>
               <span>·</span>
-              <span>{chat.language === 'hinglish' ? 'Hinglish' : 'English'}</span>
+              <span>{languageLabels[chat.language] || 'English'}</span>
               <span>·</span>
               <span className="text-[var(--ng-muted)]">{readTimeMinutes} min read</span>
             </div>
@@ -211,6 +215,18 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
               {getChatTitle(chat)}
             </h1>
 
+            {structured?.source?.videoId && structured.source.rangeStart == null && (
+              <div className="rounded-xl bg-[var(--ng-surface-alt)] p-3 text-sm">
+                <p>These notes predate timeline checks. Some timestamps may be inaccurate.</p>
+                <button type="button" disabled={rebuilding} onClick={() => onRebuild(chat)}
+                  className="mt-1 cursor-pointer font-semibold text-[var(--ng-accent)] disabled:opacity-50">
+                  {rebuilding ? 'Starting…' : 'Generate a new full-video copy'}
+                </button>
+              </div>
+            )}
+            {structured?.source?.rangeStart != null && structured.source.durationSeconds && (
+              <p className="text-xs text-[var(--ng-muted)]">Video length · {formatSeconds(structured.source.durationSeconds)}</p>
+            )}
             {chat.coverage_report?.notes && (
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ng-muted)] pt-1">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--ng-surface-alt)] border border-[var(--ng-border)]">
@@ -361,11 +377,8 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                   </div>
                                 </div>
 
-                                {!concept.blocks.some(b => b.flow) && (
-                                  <FlowAction key={chat.id + concept.id} generate={() => onFlow(concept.id)} />
-                                )}
-                                <WebDiagrams key={chat.id + ':' + concept.id} title={concept.title}
-                                  saved={chat.diagrams?.[concept.id]} onSave={diagram => onDiagramChange(concept.id, diagram)} />
+                                {chat.diagrams?.[concept.id] && <WebDiagrams key={chat.id + ':' + concept.id} title={concept.title}
+                                  saved={chat.diagrams[concept.id]} onSave={diagram => onDiagramChange(concept.id, diagram)} />}
                                 <div className="space-y-1">
                                   {concept.blocks.map((block, bIdx) => (
                                     <ContentBlock

@@ -1,3 +1,4 @@
+import { languageLabels } from '../types';
 import React, { useState } from 'react';
 import {
   Bookmark,
@@ -54,7 +55,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
   const [folderDraft, setFolderDraft] = useState('');
 
-  const filteredChats = chats.filter((c) => {
+  const [languageFolder, setLanguageFolder] = useState('all');
+  const matches = chats.filter((c) => {
     const matchesQuery =
       !searchQuery.trim() ||
       getChatTitle(c).toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -68,6 +70,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     }
     return c.folder_id === selectedFolderId;
   });
+
+  const filteredChats = mode === 'library' && languageFolder !== 'all'
+    ? matches.filter(chat => chat.language === languageFolder)
+    : matches;
 
   if (mode === 'bookmarks') {
     return (
@@ -291,6 +297,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       </div>
 
+      <nav aria-label="Language folders" className="flex flex-wrap gap-2">
+        {Object.entries({ all: 'All languages', ...languageLabels }).map(([id, label]) => {
+          const count = id === 'all' ? matches.length : matches.filter(chat => chat.language === id).length;
+          return <button key={id} type="button" aria-pressed={languageFolder === id}
+            onClick={() => setLanguageFolder(id)}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] px-3 py-2 text-sm aria-pressed:border-[var(--ng-accent)] aria-pressed:text-[var(--ng-accent)]">
+            <FolderOpen size={16} />{label}<span className="text-xs tabular-nums">{count}</span>
+          </button>;
+        })}
+      </nav>
       {filteredChats.length === 0 ? (
         <div className="rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-8 text-center text-sm text-[var(--ng-muted)]">
           No lectures match this filter.
@@ -335,7 +351,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         <span>{chat.subject || 'General'}</span>
                         <span>·</span>
                         <span className="text-[var(--ng-muted)]">
-                          {chat.language === 'hinglish' ? 'Hinglish' : 'English'}
+                          {languageLabels[chat.language] || 'English'}
                         </span>
                         <span>·</span>
                         <span className="text-[var(--ng-muted)]">

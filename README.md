@@ -180,7 +180,9 @@ Set `RESEND_API_KEY`, `RESET_EMAIL_FROM` with a verified sender, and `PUBLIC_APP
 
 ### Owner dashboard
 
-Set `NOTES_OWNER_USER_ID` to the owner's account ID. Configure `GEMINI_MONTHLY_TOKEN_BUDGET` and `GROQ_MONTHLY_TOKEN_BUDGET` to compare recorded usage against monthly targets. Remaining tokens are estimates against those targets. Check each provider for actual quotas and charges.
+Set `NOTES_OWNER_USER_ID` to the owner's account ID from Workspace Settings. This account can generate lectures and ask tutor questions without daily caps. Its usage is still recorded. Other accounts keep `DAILY_GENERATION_LIMIT` and `DAILY_CHAT_LIMIT`. The circular icon in the top bar shows remaining lecture capacity. Select it to see both daily counts and queued work. Daily counters reset at 00:00 UTC. Job concurrency, file and duration limits, and provider restrictions still apply to everyone. Configure `GEMINI_MONTHLY_TOKEN_BUDGET` and `GROQ_MONTHLY_TOKEN_BUDGET` to compare recorded usage against monthly targets. Remaining tokens are estimates against those targets. Check each provider for actual quotas and charges.
+
+Open **Settings → Owner dashboard** to see today's estimated Gemini YouTube usage across all users. The daily meter compares video time against `GEMINI_DAILY_VIDEO_MINUTES` (default 480). The counter starts at deployment and resets at midnight UTC (05:30 IST). It counts the requested duration of each direct video request that returns a response, even if the response needs repair. Clips count only their selected interval. Cached results, caption retrieval, uploads, failed requests without a response and text-only repairs add no video time. Usage outside this app and provider-side charges for timeouts may differ. This meter does not enforce a quota or change `DAILY_GENERATION_LIMIT`.
 
 ### Optional SQLite import
 

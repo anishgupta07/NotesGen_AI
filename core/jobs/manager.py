@@ -48,7 +48,7 @@ from core.media.youtube_helper import (
 )
 from core.security.guardrail import check_video_educational
 from core.security.rate_limiter import QuotaExceededError
-from rag.isolated_engine import build_isolated_vector_store
+from core.rag.isolated_engine import build_isolated_vector_store
 
 logger = logging.getLogger("notesgen.jobs")
 

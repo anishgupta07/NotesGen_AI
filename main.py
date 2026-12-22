@@ -12,7 +12,7 @@ from core.ai.notes_generator import generate_structured_lecture, render_lecture_
 from core.ai.schemas import SourceMetadata
 from core.media.transcriber import transcribe_all
 from core.media.youtube_helper import get_youtube_transcript_with_timestamps, normalize_youtube_url
-from rag.isolated_engine import build_isolated_vector_store, query_isolated_rag
+from core.rag.isolated_engine import build_isolated_vector_store, query_isolated_rag
 
 
 def run_pipeline(source: str, language: str = "english", style: str = "detailed"):

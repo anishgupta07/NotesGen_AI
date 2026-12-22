@@ -52,7 +52,7 @@ def test_quota_admission_is_atomic(isolated_env):
 
 def test_exact_timestamp_can_retrieve_outside_top_keywords():
     from langchain_core.documents import Document
-    from rag.retrieval import retrieve_relevant_documents
+    from core.rag.retrieval import retrieve_relevant_documents
     docs = [Document(page_content=f"Lecture segment {i}",
                      metadata={"start_time": i * 60, "end_time": i * 60 + 59}) for i in range(30)]
     assert retrieve_relevant_documents(docs, "What happens at 23:45?", k=1) == [docs[23]]

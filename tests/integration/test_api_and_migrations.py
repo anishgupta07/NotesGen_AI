@@ -308,7 +308,7 @@ def test_end_to_end_youtube_job_cache_isolation_rag_and_quota(isolated_env):
                 usage_metadata = {"input_tokens": 120, "output_tokens": 20, "total_tokens": 140}
             return _R()
 
-    with patch("rag.isolated_engine.get_text_llm", return_value=_FakeLLM()):
+    with patch("core.rag.isolated_engine.get_text_llm", return_value=_FakeLLM()):
         for _ in range(5):
             c_res = client.post(f"/api/chats/{chat_id}/chat", headers=headers_a, json={"question": "Why queue?"})
             assert c_res.status_code == 200

@@ -46,7 +46,7 @@ def test_tutor_stream_saves_only_complete_answers(isolated_env, interrupt):
             yield SimpleNamespace(content=[{"type": "text", "text": " queue"}])
             yield SimpleNamespace(content=".")
 
-    with patch("rag.isolated_engine.get_text_llm", return_value=Tutor()):
+    with patch("core.rag.isolated_engine.get_text_llm", return_value=Tutor()):
         response = TestClient(server.app).post(
             f"/api/chats/{chat['id']}/chat", json={"question": "How does BFS work?"},
             headers={"Authorization": f"Bearer {token}", "Accept": "text/event-stream"},

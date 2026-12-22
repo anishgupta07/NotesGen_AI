@@ -15,7 +15,7 @@ from api.dependencies import get_current_user
 from api.schemas import ChatMessageRequest
 from core.ai.provider_router import redact_secrets
 from core.db import add_message, get_chat, release_chat_usage, reserve_chat_usage, utc_now_iso
-from rag.isolated_engine import query_isolated_rag, stream_isolated_rag
+from core.rag.isolated_engine import query_isolated_rag, stream_isolated_rag
 
 logger = logging.getLogger("notesgen.api.tutor")
 router = APIRouter(tags=["tutor"])

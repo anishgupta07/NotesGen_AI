@@ -11,7 +11,7 @@ from core import db
 from core.jobs import manager as job_manager
 from core.security import accounts
 from core.db.migrate_postgres import ImportConflict, copy_records, migrate, snapshot
-from rag.isolated_engine import _load_documents
+from core.rag.isolated_engine import _load_documents
 
 
 def seed():

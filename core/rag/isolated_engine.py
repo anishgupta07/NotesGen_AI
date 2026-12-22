@@ -25,7 +25,7 @@ from core.ai.provider_router import (
 )
 from core.security.rate_limiter import ProviderUnavailableError, QuotaExceededError, retry_with_backoff
 from core.ai.schemas import LectureDocument, format_seconds
-from rag.retrieval import retrieve_relevant_documents
+from core.rag.retrieval import retrieve_relevant_documents
 
 
 def _get_vector_dir() -> Path:

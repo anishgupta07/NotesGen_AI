@@ -86,3 +86,47 @@ def test_groq_first_and_gemini_fallback(isolated_env, monkeypatch):
         gemini.return_value.models.generate_content.return_value = SimpleNamespace(text=result)
         assert generator._invoke_structured_json("s", "u", LectureOutlineResponse, "outline").title == "Caching"
         gemini.assert_called_once()
+
+def test_bilingual_structured_content_needs_no_repair():
+    payload = BilingualPayload(concepts=[
+        dict(id=str(i), title="Caching", hinglishExplanation="Data cache mein hai.", **fields)
+        for i, fields in enumerate([
+            dict(summary="The cache stores data."),
+            dict(blocks=[dict(type="step_list", items=["Read the key", "Check the cache"])]),
+            dict(blocks=[dict(type="table", rows=[["Hit", "Return the value"]])]),
+            dict(englishExplanation="The value is cached."),
+        ])
+    ])
+    with patch.object(generator, "_invoke_structured_json") as model:
+        generator._prepare_bilingual(payload, None)
+        model.assert_not_called()
+    assert all(c.blocks[0].title == "Hinglish intuition" for c in payload.concepts)
+    assert payload.concepts[-1].blocks[1].content == "The value is cached."
+
+
+def test_bilingual_repairs_only_missing_explanations():
+    payload = BilingualPayload(concepts=[
+        dict(id="hit", title="Hit", hinglishExplanation="Data mila.", blocks=[dict(type="code", content="get(k)")]),
+        dict(id="other", title="Key", hinglishExplanation="Key unique hai.", summary="A key is unique."),
+        dict(id="miss", title="Miss", hinglishExplanation="Data nahi mila."),
+    ])
+    repair = SimpleNamespace(explanations=["Found the value.", "Value missing."])
+    with patch.object(generator, "_invoke_structured_json", return_value=repair) as model:
+        generator._prepare_bilingual(payload, "job")
+        model.assert_called_once()
+        assert "Key unique" not in model.call_args.kwargs["user_prompt"]
+    assert payload.concepts[0].blocks[1].content == "Found the value."
+    assert payload.concepts[0].blocks[2].type == "code"
+    assert payload.concepts[2].blocks[1].content == "Value missing."
+
+
+def test_bilingual_translation_failure_preserves_chapter(isolated_env):
+    outline = LectureOutlineResponse(title="Caching", subject="Design", chapters=[
+        dict(id="ch", title="Cache", startTime=0, endTime=10, topicSummary="Lookup")
+    ])
+    payload = BilingualPayload(concepts=[dict(id="key", title="Lookup", hinglishExplanation="Data mila.")])
+    with patch.object(generator, "_invoke_structured_json", side_effect=[outline, payload, RuntimeError("quota")]):
+        doc = generator.generate_structured_lecture("[00:00 - 00:10] Lookup", language="bilingual")
+    blocks = doc.chapters[0].concepts[0].blocks
+    assert blocks[0].content == "Data mila."
+    assert blocks[1].type == "warning"

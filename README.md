@@ -111,13 +111,20 @@ flowchart TD
     B -->|Yes| C["Draft next chapter"]
     C --> D{"Bilingual?"}
     D -->|Yes| E["Check and repair translations"]
-    D -->|No| F["Check diagrams"]
-    E --> F
+    D -->|No| R{"Flagged blocks?"}
+    E --> R
+    R -->|Yes| P["One targeted repair batch"]
+    R -->|No| F["Check diagrams"]
+    P --> F
     F --> G["Normalize and save chapter"]
     G --> B
     B -->|No| H["Assemble revision and practice"]
     H --> I["Return document for evaluation"]
 ```
+
+**Quality checks** — Notes use short explanations, bullets, worked examples and diagrams selected for the concept. If a chapter stream starts looping, the app clears the draft and retries that chapter once. [The review step](core/ai/quality.py) checks prose length, repeated material, direct quotes, selected measurements and diagram structure. Flagged blocks share one repair request with the relevant lecture excerpt. Invalid replacements are dropped. If no usable explanation remains, generation stops rather than saving an empty chapter. These checks cannot verify every factual claim.
+
+Previously saved lectures keep their original data. The reader collapses obvious repeated prose behind **View original**. Regenerate a lecture to apply the new prompts. The cache version has changed so previous generated results cannot override new notes.
 
 **Recovery example** — If chapter 4 of 8 fails, the web job can retain the evidence, outline and first three chapters. On resume, a matching plan restores `index = 3`. The next draft is chapter 4 because Python counts from zero. An incompatible plan is rebuilt. The existing application database owns recovery. There is no separate LangGraph checkpoint database or external graph server.
 
@@ -156,8 +163,10 @@ Each file in [prompts/](prompts/) is a mapping of template names to text. [The l
 | [outline.yml](prompts/outline.yml) | Identify topics, subject hints and time limits |
 | [chapter.yml](prompts/chapter.yml) | Write detailed notes or cheat sheets, avoid repeated topics and repair missing translations |
 | [languages.yml](prompts/languages.yml) | English, Hinglish and bilingual instructions |
-| [subjects.yml](prompts/subjects.yml) | Subject-specific teaching rules for six categories |
-| [diagrams.yml](prompts/diagrams.yml) | Decide when a flow helps and define diagram structure |
+| [subjects.yml](prompts/subjects.yml) | Eight subject profiles including low-level design and machine learning |
+| [grounding.yml](prompts/grounding.yml) | Lecture evidence, uncertainty and attribution of examples |
+| [quality.yml](prompts/quality.yml) | Targeted block repair and bounded retry after a repetition loop |
+| [diagrams.yml](prompts/diagrams.yml) | Select structured flows, UML, sequence, state, relationship diagrams, graphs or data charts |
 | [structured.yml](prompts/structured.yml) | Enforce JSON schemas and repair malformed output |
 | [tutor.yml](prompts/tutor.yml) | Ground answers in the active lecture and conversation history |
 

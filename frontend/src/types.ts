@@ -172,6 +172,7 @@ export interface UserQuota {
 }
 
 export interface User {
+  is_owner?: boolean;
   id: string;
   name: string;
   email: string;

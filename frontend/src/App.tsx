@@ -133,6 +133,7 @@ export const App: React.FC = () => {
       className="ng-workspace flex h-screen w-screen overflow-hidden bg-[var(--ng-bg)] text-[var(--ng-text)] antialiased"
     >
       <ThemeSettings
+        user={session.currentUser}
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         theme={theme}

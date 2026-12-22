@@ -1,8 +1,11 @@
 import React from 'react';
+import { OwnerUsage } from './OwnerUsage';
+import type { User } from '../types';
 import { Moon, PenTool, Sun, Type, X } from 'lucide-react';
 import { NotesFontMode, ThemeMode, UserQuota } from '../types';
 
 interface ThemeSettingsProps {
+  user: User;
   isOpen: boolean;
   onClose: () => void;
   theme: ThemeMode;
@@ -13,6 +16,7 @@ interface ThemeSettingsProps {
 }
 
 export const ThemeSettings: React.FC<ThemeSettingsProps> = ({
+  user,
   isOpen,
   onClose,
   theme,
@@ -40,6 +44,11 @@ export const ThemeSettings: React.FC<ThemeSettingsProps> = ({
         </div>
 
         <div className="p-6 space-y-5">
+          {user.is_owner && <OwnerUsage />}
+          <details className="text-xs text-[var(--ng-muted)]">
+            <summary className="cursor-pointer">Account ID</summary>
+            <code className="select-all break-all">{user.id}</code>
+          </details>
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--ng-muted)] mb-2">
               Color Theme

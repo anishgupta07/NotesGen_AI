@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any, Dict, Optional
 
 from fastapi import Header, HTTPException, Request, status
@@ -25,9 +26,15 @@ def enforce_auth_rate_limit(request: Request, scope: str) -> None:
         )
 
 
+def is_owner(user: Dict[str, Any]) -> bool:
+    owner = os.getenv("NOTES_OWNER_USER_ID", "").strip()
+    return bool(owner and user["id"] == owner)
+
+
 def public_user_payload(user: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": user["id"],
+        "is_owner": is_owner(user),
         "name": user["name"],
         "email": user["email"],
         "theme_preference": user.get("theme_preference") or "light",

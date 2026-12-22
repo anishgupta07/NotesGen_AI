@@ -6,7 +6,7 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 
-from api.dependencies import enforce_auth_rate_limit, get_current_user, public_user_payload
+from api.dependencies import enforce_auth_rate_limit, get_current_user, is_owner, public_user_payload
 from api.schemas import (
     ForgotPasswordRequest, LoginRequest, RegisterRequest, ResetPasswordRequest, UpdatePreferencesRequest,
 )
@@ -106,6 +106,14 @@ def health_check():
         "version": s.app_version,
         "capabilities": s.public_capabilities(),
     }
+
+
+@router.get("/api/owner/usage")
+def owner_usage(current_user: Dict[str, Any] = Depends(get_current_user)):
+    if not is_owner(current_user):
+        raise HTTPException(403, "Owner access required.")
+    from core.db.model_usage import report
+    return report()
 
 
 @router.get("/api/quota")

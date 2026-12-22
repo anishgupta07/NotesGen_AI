@@ -17,7 +17,7 @@ from api.routes import auth, chats, jobs, library, tutor
 from core.config import get_settings
 from core.db import init_db, postgres_enabled
 from core.jobs.manager import recover_stale_jobs, start_pending_jobs
-from core.security import accounts
+from core.security import accounts, recovery
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("notesgen.server")
@@ -32,6 +32,9 @@ async def lifespan(_app: FastAPI):
     await run_in_threadpool(init_db)
     logger.info("NotesGen storage initialized: %s", "PostgreSQL" if postgres_enabled() else "SQLite")
     await run_in_threadpool(accounts.initialize)
+    issues = recovery.configuration_errors()
+    if issues:
+        logger.warning("Password recovery disabled. %s", ". ".join(issues))
     recovered = await run_in_threadpool(recover_stale_jobs)
     await run_in_threadpool(start_pending_jobs)
     if recovered:

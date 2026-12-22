@@ -6,6 +6,25 @@ from fastapi.testclient import TestClient
 from core.security import recovery
 
 
+def test_render_recovery_settings(isolated_env, monkeypatch):
+    import server
+    client = TestClient(server.app)
+    monkeypatch.setenv("PUBLIC_APP_URL", " ")
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://notesgen.onrender.com/")
+    monkeypatch.setenv("RESEND_API_KEY", "test-secret")
+    monkeypatch.setenv("RESET_EMAIL_FROM", "reset@example.org")
+    assert recovery.app_url() == "https://notesgen.onrender.com"
+    health = client.get("/api/health")
+    assert health.json()["password_recovery_configured"] is True
+    assert "test-secret" not in health.text and "reset@example.org" not in health.text
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://example.org/login")
+    assert not recovery.configured()
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://example.org")
+    assert recovery.app_url() == "https://example.org"
+    monkeypatch.setenv("RESET_EMAIL_FROM", "  ")
+    assert client.get("/api/health").json()["password_recovery_configured"] is False
+
+
 @pytest.mark.parametrize("password", [
     "Abc1!", "abcdefghijk1!", "ABCDEFGHIJK1!", "Abcdefghijkl!", "Abcdefghijk1 ", "Ab1!" * 65
 ])

@@ -28,7 +28,7 @@ def require_strong_password(password: str):
 @router.post("/api/auth/forgot-password")
 def forgot_password(req: ForgotPasswordRequest, request: Request, tasks: BackgroundTasks):
     enforce_auth_rate_limit(request, "forgot")
-    if accounts.enabled() or not recovery.configured():
+    if not recovery.configured():
         raise HTTPException(503, "Password recovery is unavailable. Please contact support.")
     tasks.add_task(recovery.send_link, req.email.strip().lower())
     return {"message": "If an account exists, a reset link will arrive by email."}
@@ -102,6 +102,7 @@ def health_check():
         "status": "ok",
         "app": s.app_name,
         "storage": "postgresql" if postgres_enabled() else "sqlite",
+        "password_recovery_configured": recovery.configured(),
         "version": s.app_version,
         "capabilities": s.public_capabilities(),
     }

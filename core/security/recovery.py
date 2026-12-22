@@ -12,6 +12,7 @@ from contextlib import closing
 import requests
 
 from core.db import get_db
+from core.security import accounts
 from core.security.auth import hash_password
 
 TTL = 15 * 60
@@ -34,12 +35,26 @@ def valid_email(email: str) -> bool:
 
 
 def app_url() -> str:
-    return (os.getenv("PUBLIC_APP_URL") or os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")
+    origin = os.getenv("PUBLIC_APP_URL", "").strip() or os.getenv("RENDER_EXTERNAL_URL", "").strip()
+    return origin.rstrip("/")
+
+
+def configuration_errors() -> list[str]:
+    """Report setup problems without including email addresses or secret values."""
+    errors = []
+    if accounts.enabled():
+        errors.append("Switch from ACCOUNT_DATABASE_URL to DATABASE_URL")
+    if not os.getenv("RESEND_API_KEY", "").strip():
+        errors.append("Set RESEND_API_KEY")
+    if not os.getenv("RESET_EMAIL_FROM", "").strip():
+        errors.append("Set RESET_EMAIL_FROM")
+    if not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::\d+)?", app_url()):
+        errors.append("Set PUBLIC_APP_URL to an HTTPS origin without a path")
+    return errors
 
 
 def configured() -> bool:
-    return bool(os.getenv("RESEND_API_KEY") and os.getenv("RESET_EMAIL_FROM")
-                and re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::\d+)?", app_url()))
+    return not configuration_errors()
 
 
 def digest(token: str) -> str:
@@ -65,9 +80,9 @@ def send_link(email: str) -> None:
     try:
         response = requests.post(
             "https://api.resend.com/emails",
-            headers={"Authorization": "Bearer " + os.environ["RESEND_API_KEY"]},
+            headers={"Authorization": "Bearer " + os.environ["RESEND_API_KEY"].strip()},
             json={
-                "from": os.environ["RESET_EMAIL_FROM"], "to": [email],
+                "from": os.environ["RESET_EMAIL_FROM"].strip(), "to": [email],
                 "subject": "Reset your NotesGen AI password",
                 "text": f"Choose a new password within 15 minutes:\n\n{link}\n\n"
                         "If you didn't request this, you can ignore this email.",

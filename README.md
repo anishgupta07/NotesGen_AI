@@ -228,6 +228,16 @@ key and `RESET_EMAIL_FROM` to a sender on your verified domain. Set
 custom domain. Otherwise NotesGen uses `RENDER_EXTERNAL_URL`. Keep these
 settings on the backend. Disable email click tracking for reset links.
 
+1. Verify your sending domain in [Resend](https://resend.com/domains) and
+   create a [sending-only key](https://resend.com/api-keys) for that domain.
+2. In the Render web service, open **Environment** and add the two variables
+   above. Use a sender such as `reset@your-verified-domain.com`. Leave
+   `JWT_SECRET` and `DATABASE_URL` unchanged.
+3. Deploy the changes. Open `/api/health` and check that
+   `password_recovery_configured` is `true`. If false, the startup logs
+   identify missing settings. This check does not contact the email provider
+   or validate delivery.
+
 After deployment, open /login and use **Forgot password?** with a test account.
 Open the email link, choose a new password and log in again. The account
 should retain its library. The old password, old sessions and used link should

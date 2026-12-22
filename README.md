@@ -2,7 +2,7 @@
 
 Turn a YouTube lecture, playlist, or media upload into timestamped study notes. Choose **English**, **Hinglish**, or **Hinglish + English**, then switch between detailed explanations, revision, and practice.
 
-[Run locally](#run-locally) · [Architecture](#architecture) · [Edit prompts](#edit-prompts) · [Deploy on Render](#deploy-on-render) · [Tests](#tests)
+[Run locally](#run-locally) · [Architecture](#architecture) / [Learn LangGraph](#how-langgraph-runs-a-lecture) · [Edit prompts](#edit-prompts) · [Deploy on Render](#deploy-on-render) · [Tests](#tests)
 
 ## Interface
 
@@ -81,12 +81,57 @@ flowchart TD
     Prompts --> Tutor
 ```
 
+### How LangGraph runs a lecture
+
+**LangChain** supplies model clients, messages and text-processing utilities. **LangGraph** decides which Python function runs next. NotesGen compiles three graphs, one each for lectures, chapters and tutor questions. Each request gets its own data. The graphs use explicit rules for routing, so choosing the next step costs no model tokens.
+
+| Term | Example in NotesGen |
+| --- | --- |
+| Node | A Python function such as `captions` that performs one task |
+| State | Small values used to route work, such as `cache_hit`, `attempt` and the current chapter `index` |
+| Context | An object for this run containing the transcript, draft, callbacks and other data the nodes need |
+| Edge | A fixed transition, such as metadata lookup followed by a cache check |
+| Conditional edge | A function that chooses the next node, such as `select_evidence` |
+| Checkpoint | A database record that lets a web job recover after interruption |
+
+#### Follow one request
+
+A student requests bilingual notes for a 33:14 lecture. Suppose Gemini times out on the first call and captions are available.
+
+1. [The worker](core/jobs/manager.py) claims the queued job. [The lecture graph](core/graphs/lecture.py) chooses YouTube or upload. The CLI uses the same graph without saving a web job.
+2. [Source nodes](core/graphs/sources.py) check metadata and caches. A valid notes hit goes straight to evaluation. A matching evidence hit skips extraction. Uploaded files bypass the shared YouTube cache.
+3. With a verified runtime, the first Gemini attempt can extract visual details. On failure the graph tries captions before another video model. In this example captions succeed, so the retry is skipped. When runtime is unknown, only captions are tried.
+4. The educational check can stop the graph before any chapter calls. Accepted evidence goes to [the chapter graph](core/graphs/chapters.py). The outline is bounded by the source, so a proposed chapter starting at 49:15 cannot enter a verified 33:14 lecture.
+5. Each chapter uses its evidence and the topics already covered. Bilingual runs check for missing English text. Visual processing keeps usable diagrams and can request one extra flow per chapter. After validation the worker saves progress.
+6. Revision and practice items are assembled from the chapters. The lecture graph checks structure, coverage and timestamps before publishing. These checks cannot guarantee that every generated claim is accurate.
+
+```mermaid
+flowchart TD
+    A["Plan or restore outline"] --> B{"Unfinished chapter?"}
+    B -->|Yes| C["Draft next chapter"]
+    C --> D{"Bilingual?"}
+    D -->|Yes| E["Check and repair translations"]
+    D -->|No| F["Check diagrams"]
+    E --> F
+    F --> G["Normalize and save chapter"]
+    G --> B
+    B -->|No| H["Assemble revision and practice"]
+    H --> I["Return document for evaluation"]
+```
+
+**Recovery example** — If chapter 4 of 8 fails, the web job can retain the evidence, outline and first three chapters. On resume, a matching plan restores `index = 3`. The next draft is chapter 4 because Python counts from zero. An incompatible plan is rebuilt. The existing application database owns recovery. There is no separate LangGraph checkpoint database or external graph server.
+
+**Tutor** — [The tutor graph](core/graphs/tutor.py) screens the question, retrieves relevant passages from the authorized lecture and starts an answer only if retrieval finds support. The caller consumes the response stream directly.
+
+**Try it offline** — Run `python -m pytest tests/integration/test_graphs.py -q` after installing the test dependencies. The tests exercise real graph transitions with simulated provider responses.
+
 ### Where to make changes
 
 | Directory | Responsibility |
 | --- | --- |
 | [api/](api/) | App startup, request schemas, dependencies and routes for auth, jobs, library, chat and tutoring |
 | [core/media/](core/media/) | YouTube metadata and captions, upload processing and transcription |
+| [core/graphs/](core/graphs/) | LangGraph routing for sources, lecture generation, chapters and tutor questions |
 | [core/jobs/](core/jobs/) | Background work, progress, checkpoints and cached results |
 | [core/ai/](core/ai/) | Provider calls, video analysis, note generation, output schemas and evaluation |
 | [prompts/](prompts/) | Model instructions and message templates, grouped by task |

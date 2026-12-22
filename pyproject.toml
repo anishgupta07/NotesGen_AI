@@ -1,7 +1,7 @@
 [project]
 name = "ai-video-assistant-main"
 version = "0.1.0"
-description = "Add your description here"
+description = "Turn video lectures into structured study notes, diagrams, and practice questions."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -16,6 +16,7 @@ dependencies = [
     "langsmith>=0.1.0",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2.7.0",
+    "pyyaml>=6.0.2",
     "python-dotenv>=1.0.0",
     "python-multipart>=0.0.9",
     "reportlab>=4.2.0",

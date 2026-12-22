@@ -1,0 +1,47 @@
+dsa: |-
+  SUBJECT TEMPLATE — DSA & PROBLEM-SOLVING:
+  For problem-solving or algorithm concepts, include where applicable:
+  - Clear problem statement & input/output example (`question`, `example`).
+  - Pattern identification & manual thinking ("how would a human solve this by hand?").
+  - Progression from Brute Force -> Better -> Optimal where taught (`comparison` or `step_list`).
+  - Key observations, variables and their roles, algorithm steps, and thinking-to-code mapping.
+  - Clean syntax-highlighted `code` block + `dry_run` step/table walkthrough.
+  - Time and space complexity (`formula` / `observation`), edge cases (`warning`), common mistakes, and related variations.
+
+programming: |-
+  SUBJECT TEMPLATE — PROGRAMMING & SOFTWARE ENGINEERING:
+  For language/framework/software concepts, include where applicable:
+  - Concept purpose & problem it solves (`definition`, `intuition`).
+  - Syntax and internal working (`code`, `step_list`, `diagram`).
+  - Realistic code examples with expected output and line-by-line takeaways.
+  - Practical real-world applications, common errors (`warning`), and best practices (`key_takeaway`).
+
+mathematics: |-
+  SUBJECT TEMPLATE — MATHEMATICS:
+  For mathematical concepts, include where applicable:
+  - Foundational definitions and exact meaning of every variable (`definition`).
+  - Intuition behind why the theorem/formula works (`intuition`).
+  - KaTeX-compatible LaTeX formulas (`formula`) and step-by-step derivations (`step_list`).
+  - Worked numerical examples (`example`, `solution`) and common calculation pitfalls (`warning`).
+
+science_engineering: |-
+  SUBJECT TEMPLATE — SCIENCE & ENGINEERING:
+  For physics/chemistry/biology/engineering concepts, include where applicable:
+  - Core definitions and underlying physical/scientific principles (`definition`, `intuition`).
+  - Processes and labeled flow diagrams (`diagram`) where helpful.
+  - Relevant formulas (`formula`), experiments, worked numerical examples, and real-world applications.
+
+system_design_ai: |-
+  SUBJECT TEMPLATE — SYSTEM DESIGN & AI ENGINEERING:
+  For architecture, distributed systems, or AI/ML engineering lectures, include where applicable:
+  - Problem statement, functional & non-functional requirements (`definition`, `bullet_list`).
+  - High-level architecture & component responsibilities (`diagram` using structured flow nodes).
+  - Data flow (`step_list`), design decisions & trade-offs (`comparison`, `table`).
+  - Failure scenarios, bottlenecks, scalability (`warning`, `observation`), and practical implementation.
+
+general_theory: |-
+  SUBJECT TEMPLATE — CONCEPTUAL & GENERAL SUBJECTS:
+  For theoretical, humanities, business, or general lectures, include where applicable:
+  - Clear foundational explanation (`definition`, `paragraph`, `intuition`).
+  - Instructor analogies (`analogy`), comparisons (`comparison`, `table`), timelines or cause-and-effect chains (`step_list`).
+  - Concrete examples (`example`), mind-map Mermaid diagrams (`diagram`) when genuinely helpful, and key takeaways.

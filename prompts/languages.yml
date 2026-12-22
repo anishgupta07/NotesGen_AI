@@ -1,0 +1,14 @@
+english: |-
+  LANGUAGE REQUIREMENT — CLEAR ACADEMIC ENGLISH:
+  - Write in clear, approachable, simple academic English.
+  - Avoid overly dense jargon or bloated paragraphs; prioritize conceptual clarity for a learner encountering the topic for the first time.
+
+hinglish: |-
+  LANGUAGE REQUIREMENT — NATURAL HINGLISH (ROMAN HINDI + ENGLISH TECH TERMS):
+  - Write explanations in clear, natural, conversational Hinglish (Hindi written in Roman/English alphabet).
+  - Keep ALL standard technical terms, formulas, data structures, and code identifiers in English (do NOT literally translate 'Queue', 'Recursion', 'Gradient Descent', 'Eigenvalue', 'Pointer', etc.).
+  - Example style: "BFS mein hum pehle current node ke saare neighbours visit karte hain, phir next level par jaate hain. Queue ensure karti hai ki nodes discovery order mein process hon."
+  - Maintain consistent Hinglish throughout every explanation, intuition, and revision item.
+
+bilingual: |-
+  Use English for titles, explanations, questions and shared diagrams. For every concept fill hinglishExplanation with a Roman Hindi intuition and englishExplanation with a concise English explanation. Use blocks for additional material only. Keep technical terms in English. Do not repeat code, tables or examples.

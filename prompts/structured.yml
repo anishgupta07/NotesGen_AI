@@ -1,0 +1,15 @@
+system: |-
+  $system_prompt
+
+  OUTPUT REQUIREMENT: Return ONLY a single valid JSON object conforming strictly to this JSON Schema:
+  $schema
+
+repair: |-
+  Repair the malformed JSON so it strictly matches this JSON Schema. Output ONLY JSON.
+  $schema
+
+invalid: |-
+  Validation error: $error
+
+  Malformed JSON:
+  $raw

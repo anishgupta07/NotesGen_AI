@@ -77,7 +77,10 @@ def collect_chapter(chunks, job_id, title, provider):
     raw = ""
     last = None
     next_update = 0
+    usage_chunk = None
     for last in chunks:
+        if getattr(last, "usage_metadata", None) or (getattr(last, "response_metadata", None) or {}).get("token_usage"):
+            usage_chunk = last
         delta = last.text if provider == "gemini" else stream_text(last.content)
         if not delta:
             continue
@@ -90,4 +93,4 @@ def collect_chapter(chunks, job_id, title, provider):
             next_update = monotonic() + 0.08
     if not raw.strip():
         raise ValueError("The provider returned an empty chapter.")
-    return last, raw
+    return usage_chunk if usage_chunk is not None else last, raw

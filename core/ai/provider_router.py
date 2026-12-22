@@ -260,7 +260,21 @@ def extract_and_log_token_usage(
 
     prompt_tokens = usage.get("prompt_tokens", 0)
     completion_tokens = usage.get("completion_tokens", 0)
-    total_tokens = usage.get("total_tokens", prompt_tokens + completion_tokens)
+    total_tokens = usage.get("total_tokens") or prompt_tokens + completion_tokens
+    if total_tokens and not cache_hit:
+        try:
+            from core.db.model_usage import record
+            metadata = getattr(response, "response_metadata", None) or {}
+            model = metadata.get("model_name") or metadata.get("model") or model_name
+            if "gemini" in model.lower():
+                provider = "Gemini"
+            elif model == "stream":
+                provider = "Other"
+            else:
+                provider = "Groq"
+            record(provider, model, step_name, total_tokens, prompt_tokens, completion_tokens)
+        except Exception:
+            logger.warning("Could not record model usage")
 
     logger.info(
         "[Telemetry] step=%s job=%s model=%s cache_hit=%s prompt=%d completion=%d total=%d",

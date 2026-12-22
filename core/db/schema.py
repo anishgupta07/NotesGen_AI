@@ -240,6 +240,14 @@ def _create_workspace_tables(cursor: Any) -> None:
 
 
 def _create_platform_tables(cursor: Any) -> None:
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS model_usage (
+            month_key TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL,
+            task TEXT NOT NULL, calls BIGINT NOT NULL, tokens BIGINT NOT NULL,
+            input_tokens BIGINT NOT NULL, output_tokens BIGINT NOT NULL,
+            PRIMARY KEY (month_key, provider, model, task)
+        )
+    """)
     cursor.execute(
         """
         CREATE TABLE IF NOT EXISTS generation_jobs (

@@ -297,7 +297,7 @@ def _answer_chunks(first, rest, llm):
     last_usage = None
     # Once a chunk is visible, retrying would duplicate the beginning of the answer.
     for chunk in chain((first,), rest):
-        if getattr(chunk, "usage_metadata", None):
+        if getattr(chunk, "usage_metadata", None) or (getattr(chunk, "response_metadata", None) or {}).get("token_usage"):
             last_usage = chunk
         text = stream_text(chunk.content)
         if text:

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
+  FileText,
   FolderOpen,
   ListVideo,
   Loader2,
@@ -159,16 +160,20 @@ export const HeroInput: React.FC<HeroInputProps> = ({
   });
 
   return (
-    <div className="max-w-4xl mx-auto py-10 md:py-14 px-4 md:px-6 space-y-12 text-[var(--ng-text)]">
+    <div className="ng-home max-w-4xl mx-auto py-10 md:py-14 px-4 md:px-6 space-y-12 text-[var(--ng-text)]">
       {/* Hero Header */}
       <div className="text-center space-y-3">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--ng-surface-alt)] border border-[var(--ng-border)] text-[11px] font-semibold text-[var(--ng-accent)]">
-          <Sparkles className="w-3 h-3" />
+          <span className="ng-signal" aria-hidden="true">
+            <Play size={12} fill="currentColor" />
+            <i /><i /><i /><i /><i /><i /><i />
+            <FileText size={14} />
+          </span>
           <span>Multimodal Lecture Intelligence</span>
         </div>
 
         <h1 className="text-3xl md:text-5xl font-serif font-bold tracking-tight leading-[1.12]">
-          Don&apos;t just watch. Understand.
+          Don&apos;t just watch. <span className="ng-emphasis">Understand.</span>
         </h1>
 
         <p className="text-sm md:text-base text-[var(--ng-muted)] max-w-xl mx-auto leading-relaxed">
@@ -192,6 +197,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={inputMode === tab.id}
                 onClick={() => setInputMode(tab.id as any)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
                   inputMode === tab.id
@@ -222,7 +228,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
 
         {/* Input Field */}
         {inputMode === 'youtube' && (
-          <div className="flex flex-col md:flex-row gap-2.5">
+          <div className="ng-enter flex flex-col md:flex-row gap-2.5">
             <input
               type="url"
               value={url}
@@ -235,7 +241,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
         )}
 
         {inputMode === 'playlist' && (
-          <div className="space-y-3">
+          <div className="ng-enter space-y-3">
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="url"
@@ -297,7 +303,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
         )}
 
         {inputMode === 'upload' && (
-          <div className="flex flex-col sm:flex-row items-center gap-3 p-4 rounded-xl border border-dashed border-[var(--ng-border)] bg-[var(--ng-bg)]">
+          <div className="ng-enter flex flex-col sm:flex-row items-center gap-3 p-4 rounded-xl border border-dashed border-[var(--ng-border)] bg-[var(--ng-bg)]">
             <input
               type="file"
               ref={fileInputRef}
@@ -351,7 +357,8 @@ export const HeroInput: React.FC<HeroInputProps> = ({
             {/* Collapsed Advanced Options Toggle */}
             <button
               type="button"
-              onClick={() => setShowAdvanced(!showAdvanced)}
+              aria-expanded={showAdvanced}
+                onClick={() => setShowAdvanced(!showAdvanced)}
               className="text-xs text-[var(--ng-muted)] hover:text-[var(--ng-text)] px-2.5 py-2 rounded-xl border border-transparent hover:border-[var(--ng-border)] flex items-center gap-1 cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -381,7 +388,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
 
         {/* Collapsed Advanced Options */}
         {showAdvanced && (
-          <div className="pt-3 border-t border-[var(--ng-border)] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="ng-enter pt-3 border-t border-[var(--ng-border)] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div>
               <label className="block text-[11px] font-semibold text-[var(--ng-muted)] mb-1">
                 Subject / Course (optional)

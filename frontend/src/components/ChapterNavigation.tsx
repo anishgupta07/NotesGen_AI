@@ -109,7 +109,7 @@ export const ChapterNavigation: React.FC<ChapterNavigationProps> = ({
                   className="mt-0.5 cursor-pointer shrink-0"
                 >
                   {isUnderstood ? (
-                    <CheckCircle2 className="w-4 h-4 text-[var(--ng-learning)]" />
+                    <CheckCircle2 className="ng-pop w-4 h-4 text-[var(--ng-learning)]" />
                   ) : (
                     <Circle className="w-4 h-4 text-[var(--ng-muted)] hover:text-[var(--ng-learning)]" />
                   )}

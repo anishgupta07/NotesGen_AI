@@ -71,7 +71,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   if (mode === 'bookmarks') {
     return (
-      <div className="max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
+      <div className="ng-library max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
         <div>
           <h1 className="text-2xl font-serif font-bold">Saved Concept Bookmarks</h1>
           <p className="text-xs text-[var(--ng-muted)] mt-1">
@@ -84,7 +84,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             No bookmarks yet. Open any lecture and click the bookmark icon next to a concept.
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="ng-cards space-y-2.5">
             {bookmarks.map((bm) => (
               <div
                 key={bm.id}
@@ -125,7 +125,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   if (mode === 'revision') {
     return (
-      <div className="max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
+      <div className="ng-library max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
         <div>
           <h1 className="text-2xl font-serif font-bold">Revision Hub</h1>
           <p className="text-xs text-[var(--ng-muted)] mt-1">
@@ -133,7 +133,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="ng-cards grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {filteredChats.map((c) => (
             <button
               key={c.id}
@@ -161,7 +161,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   if (mode === 'practice') {
     const needsRevision = practiceHistory.filter((p) => p.needs_revision);
     return (
-      <div className="max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
+      <div className="ng-library max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
         <div>
           <h1 className="text-2xl font-serif font-bold">Practice & Weak Areas</h1>
           <p className="text-xs text-[var(--ng-muted)] mt-1">
@@ -174,7 +174,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <div className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
               Flagged for Revision ({needsRevision.length})
             </div>
-            <div className="space-y-2">
+            <div className="ng-cards space-y-2">
               {needsRevision.slice(0, 8).map((item) => (
                 <button
                   key={item.id}
@@ -192,7 +192,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="ng-cards grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {filteredChats.map((c) => (
             <button
               key={c.id}
@@ -221,7 +221,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const activeFolder = folders.find((f) => f.id === selectedFolderId);
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
+    <div className="ng-library max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-serif font-bold">
@@ -296,7 +296,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           No lectures match this filter.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="ng-cards space-y-3">
           {filteredChats.map((chat) => {
             const isEditing = editingChatId === chat.id;
             return (

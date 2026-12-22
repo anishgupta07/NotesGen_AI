@@ -35,7 +35,7 @@ const ChatMessageBubble = React.memo<{ message: ChatMessage; theme?: 'light' | '
   const components = useMemo(() => makeMarkdownComponents(isDraft, theme), [isDraft, theme]);
 
   return (
-    <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
+    <div className={`ng-message flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
       {isUser ? (
         <div className="max-w-[88%] rounded-2xl rounded-tr-xs px-3.5 py-2 bg-[var(--ng-button)] text-white text-sm leading-6 break-words whitespace-pre-wrap">
           {message.content}

@@ -1,7 +1,14 @@
-import { useEffect, useRef } from 'react';
-import { FileText, Play, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { FileText, Mail, MailCheck, Play, Sparkles } from 'lucide-react';
 
-export default function StudyBuddy({ privateMode }: { privateMode: boolean }) {
+type Props = {
+  privateMode: boolean;
+  mood: 'reading' | 'sending' | 'sent' | 'thinking' | 'error';
+};
+
+export default function StudyBuddy({ privateMode, mood }: Props) {
+  const [waving, setWaving] = useState(false);
+  const Tile = mood === 'sent' ? MailCheck : mood === 'sending' ? Mail : FileText;
   const scene = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -21,10 +28,11 @@ export default function StudyBuddy({ privateMode }: { privateMode: boolean }) {
   }, []);
 
   return (
-    <aside className="study-stage">
-      <div aria-hidden="true" ref={scene} className={privateMode ? 'buddy shy' : 'buddy'}>
+    <aside className="study-stage" data-mood={mood}>
+      <div className="study-stars" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
+      <div ref={scene} className={privateMode ? 'buddy shy' : 'buddy'}>
         <span className="orbit-tile"><Play fill="currentColor" /></span>
-        <span className="orbit-tile"><FileText /></span>
+        <span className="orbit-tile"><Tile key={mood} /></span>
         <Sparkles className="absolute top-4 right-16 text-cyan-200" />
         <div className="buddy-shadow" />
         <div className="bot">
@@ -36,9 +44,13 @@ export default function StudyBuddy({ privateMode }: { privateMode: boolean }) {
           </div>
           <div className="bot-book">
             <div className="page" /><div className="page page-right" />
-            <div className="mitten" /><div className="mitten right-hand" />
+            <div className="mitten" />
+            <div className={waving ? 'mitten right-hand waving' : 'mitten right-hand'}
+              onAnimationEnd={() => setWaving(false)} />
           </div>
         </div>
+        <button type="button" className="buddy-hello" aria-label="Wave to the study robot"
+          title="Say hello!" onClick={() => setWaving(true)} />
       </div>
       <div className="study-caption">
         <p className="font-serif text-3xl font-bold">From video to notes.</p>

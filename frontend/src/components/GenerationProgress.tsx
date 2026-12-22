@@ -46,7 +46,7 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
   const partialChapters = job.partial_result?.chapters || [];
 
   return (
-    <div className="max-w-3xl mx-auto py-6 px-4 space-y-6 text-[var(--ng-text)]">
+    <div className="ng-enter max-w-3xl mx-auto py-6 px-4 space-y-6 text-[var(--ng-text)]">
       <div className="rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-6 space-y-5 shadow-xs">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -99,7 +99,7 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
             return (
               <div key={stage.key} className="flex items-center gap-3 text-sm">
                 {isDone ? (
-                  <CheckCircle2 className="w-4 h-4 text-[var(--ng-learning)] shrink-0" />
+                  <CheckCircle2 className="ng-pop w-4 h-4 text-[var(--ng-learning)] shrink-0" />
                 ) : isActive ? (
                   <Loader2 className="w-4 h-4 text-[var(--ng-accent)] animate-spin shrink-0" />
                 ) : (

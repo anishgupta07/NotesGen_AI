@@ -81,7 +81,7 @@ export const RevisionView: React.FC<RevisionViewProps> = ({
 
       {/* Flashcards */}
       {flashcards.length > 0 && (
-        <section className="space-y-3">
+        <section className="ng-enter space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
             <Layers className="w-3.5 h-3.5" />
             <span>Flashcards (Click to flip)</span>
@@ -116,7 +116,7 @@ export const RevisionView: React.FC<RevisionViewProps> = ({
 
       {/* Key Formulas */}
       {formulas.length > 0 && (
-        <section className="space-y-2">
+        <section className="ng-enter space-y-2">
           <div className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
             Important Formulas
           </div>
@@ -133,7 +133,7 @@ export const RevisionView: React.FC<RevisionViewProps> = ({
 
       {/* Summaries, Definitions, Intuitions, Mistakes */}
       {summariesAndMistakes.length > 0 && (
-        <section className="space-y-2.5">
+        <section className="ng-enter space-y-2.5">
           <div className="text-xs font-bold uppercase tracking-wider text-[var(--ng-muted)]">
             High-Yield Notes & Common Pitfalls
           </div>
@@ -160,7 +160,7 @@ export const RevisionView: React.FC<RevisionViewProps> = ({
 
       {/* Final Revision Checklist */}
       {checklist.length > 0 && (
-        <section className="rounded-2xl border border-emerald-600/30 bg-emerald-500/5 p-4 space-y-2.5">
+        <section className="ng-enter rounded-2xl border border-emerald-600/30 bg-emerald-500/5 p-4 space-y-2.5">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
             <CheckSquare className="w-3.5 h-3.5" />
             <span>Final Revision Checklist</span>

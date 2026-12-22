@@ -115,7 +115,8 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
           <button
             key={item.id}
             type="button"
-            onClick={() => setTab(item.id as CompanionTab)}
+            aria-pressed={tab === item.id}
+                onClick={() => setTab(item.id as CompanionTab)}
             className={`px-0.5 py-1.5 rounded-lg text-[11px] font-medium flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
               tab === item.id
                 ? 'bg-[var(--ng-surface)] text-[var(--ng-text)] shadow-2xs font-semibold'

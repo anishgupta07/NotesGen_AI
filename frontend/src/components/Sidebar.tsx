@@ -141,6 +141,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => onNavigate(item.id)}
                 className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 transition cursor-pointer ${
                   active

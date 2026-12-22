@@ -24,8 +24,8 @@ export const ThemeSettings: React.FC<ThemeSettingsProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-      <div className="bg-[var(--ng-surface)] border border-[var(--ng-border)] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden text-[var(--ng-text)]">
+    <div className="ng-dialog fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+      <div className="bg-[var(--ng-surface)] border border-[var(--ng-border)] rounded-2xl w-full max-w-lg shadow-2xl max-h-[90dvh] overflow-y-auto text-[var(--ng-text)]">
         <div className="px-6 py-4 border-b border-[var(--ng-border)] flex items-center justify-between">
           <div>
             <h3 className="text-base font-serif font-bold">Workspace Settings</h3>

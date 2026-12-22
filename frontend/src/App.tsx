@@ -130,7 +130,7 @@ export const App: React.FC = () => {
   return (
     <div
       data-theme={theme}
-      className="flex h-screen w-screen overflow-hidden bg-[var(--ng-bg)] text-[var(--ng-text)] antialiased"
+      className="ng-workspace flex h-screen w-screen overflow-hidden bg-[var(--ng-bg)] text-[var(--ng-text)] antialiased"
     >
       <ThemeSettings
         isOpen={isSettingsOpen}

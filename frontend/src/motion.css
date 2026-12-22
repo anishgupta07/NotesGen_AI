@@ -1,0 +1,75 @@
+.ng-home { position: relative; isolation: isolate; }
+.ng-home::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 360px; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at 36% 36%, #5987ff18, transparent 56%),
+              radial-gradient(ellipse at 65% 40%, #31dac411, transparent 48%);
+}
+.ng-emphasis { position: relative; white-space: nowrap; }
+.ng-emphasis::after {
+  content: ""; position: absolute; inset: auto 2% -5% 1%; height: .16em;
+  border-top: .075em solid var(--ng-learning); border-radius: 55%; transform-origin: left;
+  rotate: -1deg; opacity: .8;
+}
+.ng-signal { display: inline-flex; gap: 2px; align-items: center; color: var(--ng-learning); }
+.ng-signal i { height: 13px; width: 2px; border-radius: 3px; background: currentColor; }
+.ng-signal i:nth-of-type(odd) { height: 7px; }
+.ng-signal i:nth-of-type(3n) { height: 10px; }
+.ng-signal svg:last-child { margin-left: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ng-workspace { transition: background-color .25s, color .25s; }
+  .ng-enter, .ng-library > h2, .ng-home > :first-child > *, .ng-home > form, .ng-home > section,
+  .ng-cards > *, .ng-dialog > div, .ng-message:last-child {
+    animation: ng-arrive .32s cubic-bezier(.2,.72,.25,1) backwards;
+  }
+  .ng-home > :first-child > h1, .ng-cards > :nth-child(2) { animation-delay: 45ms; }
+  .ng-home > :first-child > p, .ng-cards > :nth-child(3) { animation-delay: 90ms; }
+  .ng-home > form, .ng-cards > :nth-child(n+4) { animation-delay: 135ms; }
+  .ng-home > section { animation-delay: 190ms; }
+  .ng-fade, .ng-dialog, .ng-library { animation: ng-fade .2s ease-out; }
+  .ng-pop, .ng-workspace :is([aria-pressed=true], [aria-current=page]) > svg {
+    animation: ng-pop .36s ease-out;
+  }
+  .ng-emphasis::after { animation: ng-draw .58s .32s ease-out backwards; }
+  .ng-home::before { animation: ng-glow 7s ease-in-out infinite alternate; }
+  .ng-signal i { animation: ng-wave 2.8s ease-in-out infinite; }
+  .ng-signal i:nth-child(3) { animation-delay: .09s; }
+  .ng-signal i:nth-child(4) { animation-delay: .18s; }
+  .ng-signal i:nth-child(5) { animation-delay: .27s; }
+  .ng-signal i:nth-child(6) { animation-delay: .36s; }
+  .ng-signal i:nth-child(7) { animation-delay: .45s; }
+  .ng-signal i:nth-child(8) { animation-delay: .54s; }
+  .ng-signal svg:last-child { animation: ng-note 2.8s .72s ease-in-out infinite; }
+  .ng-home > form, .ng-cards > *, .ng-workspace :where(button, input, textarea, select) {
+    transition: background-color .18s, border-color .18s, box-shadow .22s, color .18s, scale .15s, translate .18s;
+  }
+  .ng-home > form:focus-within {
+    border-color: var(--ng-accent);
+    box-shadow: 0 0 0 4px #528aff12, 0 12px 32px #081e480d;
+  }
+  .ng-workspace button:enabled:active { scale: .97; }
+  .ng-workspace nav button svg, .ng-workspace button .lucide-settings,
+  .ng-home button .lucide-sparkles { transition: rotate .32s ease, translate .22s; }
+  @media (hover: hover) {
+    .ng-workspace nav button:hover svg { translate: 3px; }
+    .ng-workspace button:hover .lucide-settings { rotate: 55deg; }
+    .ng-home button:enabled:hover .lucide-sparkles { rotate: -16deg; }
+    .ng-cards > :hover, .ng-home section button:hover, .ng-home button[type=submit]:enabled:hover {
+      translate: 0 -2px; box-shadow: 0 7px 18px #07163517;
+    }
+  }
+}
+
+@keyframes ng-arrive { from { opacity: 0; translate: 0 9px; } }
+@keyframes ng-fade { from { opacity: 0; } }
+@keyframes ng-pop { 0% { scale: .65; } 60% { scale: 1.18; } }
+@keyframes ng-draw { from { scale: 0 1; } }
+@keyframes ng-glow { to { opacity: .45; translate: 0 16px; } }
+@keyframes ng-wave { 0%, 42%, 100% { scale: 1 .45; } 20% { scale: 1 1.12; } }
+@keyframes ng-note { 12% { translate: 0 -2px; rotate: 9deg; } 28%, 100% { translate: 0; rotate: 0deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ng-workspace *, .ng-workspace *::before, .ng-workspace *::after {
+    transition: none !important; animation: none !important; scroll-behavior: auto !important;
+  }
+}

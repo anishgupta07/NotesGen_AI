@@ -92,7 +92,8 @@ function AccountPage({ initial, onSuccess, notice }: Props & { initial: Mode }) 
   return (
     <main className="ng-account">
       <div className="account-shell">
-        <StudyBuddy privateMode={editing || visible} />
+        <StudyBuddy privateMode={editing || visible}
+          mood={busy ? 'thinking' : error ? 'error' : mode === 'sent' ? 'sent' : mode === 'forgot' ? 'sending' : 'reading'} />
         <section className="account-panel">
           <div className="flex items-center gap-2 font-bold text-lg"><BookOpen className="text-[var(--ng-accent)]" />NotesGen AI</div>
           <div key={mode} className="account-step">
@@ -102,7 +103,7 @@ function AccountPage({ initial, onSuccess, notice }: Props & { initial: Mode }) 
             {info && !error && <p role="status" className="mt-4 rounded-xl bg-[var(--ng-surface-alt)] p-3">{info}</p>}
             {error && <p role="alert" className="mt-4 text-red-700 dark:text-red-300">{error}</p>}
             {mode === 'reset' && !token ? <p role="alert" className="mt-4">Reopen the link from your email or request a new one.</p>
-              : mode !== 'sent' && <form onSubmit={submit} className="mt-6 space-y-4 font-medium">
+              : mode !== 'sent' && <form onSubmit={submit} aria-busy={busy} className="mt-6 space-y-4 font-medium">
                 {mode === 'signup' && <label className="block">Full name
                   <input name="name" autoComplete="name" required maxLength={80} />
                 </label>}
@@ -128,7 +129,7 @@ function AccountPage({ initial, onSuccess, notice }: Props & { initial: Mode }) 
                       </button>
                     </div>
                     {creating && <ul className="flex flex-wrap gap-x-4 gap-y-2 mt-3 text-xs">
-                      {checks.map(([label, ok]) => <li key={label} className={'flex items-center gap-1 ' + (ok ? 'text-[var(--ng-learning)]' : 'text-[var(--ng-muted)]')}>
+                      {checks.map(([label, ok]) => <li key={label} data-met={ok} className={'flex items-center gap-1 ' + (ok ? 'text-[var(--ng-learning)]' : 'text-[var(--ng-muted)]')}>
                         {ok ? <Check size={14} /> : <Circle size={12} />}<span className="sr-only">{ok ? 'Met' : 'Required'}</span>{label}
                       </li>)}
                     </ul>}

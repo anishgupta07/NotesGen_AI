@@ -72,7 +72,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="ng-enter space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-serif font-bold text-[var(--ng-text)]">Active Recall & Practice</h2>
@@ -225,7 +225,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               </div>
 
               {isRevealed && (
-                <div className="mt-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-1.5 text-xs md:text-sm">
+                <div className="ng-enter mt-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-1.5 text-xs md:text-sm">
                   <div className="font-semibold text-emerald-800 dark:text-emerald-300">
                     Answer: {q.correctAnswer}
                   </div>

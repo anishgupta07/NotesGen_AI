@@ -146,7 +146,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
   const fontClass = notesFont === 'handwritten' ? 'font-handwritten text-[17px]' : '';
 
   return (
-    <div className="h-full flex flex-col bg-[var(--ng-bg)] text-[var(--ng-text)] overflow-hidden">
+    <div className="ng-fade h-full flex flex-col bg-[var(--ng-bg)] text-[var(--ng-text)] overflow-hidden">
       {/* Top 4-Tab Bar */}
       <div className="px-4 md:px-8 pt-3 pb-2 border-b border-[var(--ng-border)] bg-[var(--ng-bg)] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1 bg-[var(--ng-surface-alt)] p-1 rounded-xl border border-[var(--ng-border)] overflow-x-auto max-w-full">
@@ -154,7 +154,8 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
             <button
               key={tab.id}
               type="button"
-              onClick={() => onChangeTab(tab.id)}
+              aria-pressed={activeTab === tab.id}
+                onClick={() => onChangeTab(tab.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                 activeTab === tab.id
                   ? 'bg-[var(--ng-surface)] text-[var(--ng-text)] shadow-2xs font-semibold'

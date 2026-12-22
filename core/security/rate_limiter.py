@@ -10,7 +10,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from typing import Callable, Dict, Optional, Tuple, TypeVar
 
-from core.config import get_settings
+from core.config import get_settings, is_owner_id
 from core.db import get_daily_usage_count, get_db
 from core.jobs import ACTIVE_JOB_STATUSES
 
@@ -108,6 +108,8 @@ def check_user_generation_quota(user_id: str) -> Tuple[bool, Optional[str]]:
             f"You already have {active_jobs} active generation job in progress. Please wait for it to finish or cancel it first.",
         )
 
+    if is_owner_id(user_id):
+        return True, None
     used_today = get_daily_usage_count(user_id, "generation")
     if used_today >= settings.daily_generation_limit:
         return (
@@ -120,14 +122,20 @@ def check_user_generation_quota(user_id: str) -> Tuple[bool, Optional[str]]:
 
 def get_user_quota_summary(user_id: str) -> Dict[str, object]:
     settings = get_settings()
+    unlimited = is_owner_id(user_id)
+    with closing(get_db()) as conn:
+        waiting = conn.execute(
+            "SELECT COUNT(*) AS n FROM generation_jobs WHERE user_id=? AND status='WAITING'", (user_id,)
+        ).fetchone()["n"]
     gen_used = get_daily_usage_count(user_id, "generation")
     chat_used = get_daily_usage_count(user_id, "chat")
     active_jobs = count_active_jobs_for_user(user_id)
     return {
         "daily_generation_used": gen_used,
-        "daily_generation_limit": settings.daily_generation_limit,
+        "daily_generation_limit": None if unlimited else settings.daily_generation_limit,
+        "waiting_jobs": waiting,
         "daily_chat_used": chat_used,
-        "daily_chat_limit": settings.daily_chat_limit,
+        "daily_chat_limit": None if unlimited else settings.daily_chat_limit,
         "active_jobs": active_jobs,
         "max_concurrent_jobs": settings.max_concurrent_jobs_per_user,
         "max_video_duration_minutes": settings.max_video_duration_minutes,

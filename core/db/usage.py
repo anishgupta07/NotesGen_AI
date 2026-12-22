@@ -7,7 +7,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from typing import Optional
 
-from core.config import get_settings
+from core.config import get_settings, is_owner_id
 from core.db.connection import begin_write, get_db, utc_now_iso
 
 
@@ -24,7 +24,7 @@ def reserve_chat_usage(user_id: str) -> Optional[str]:
             "SELECT COUNT(*) AS n FROM usage_records WHERE user_id=? AND date_key=? AND action_type='chat'",
             (user_id, today),
         ).fetchone()["n"]
-        if used >= get_settings().daily_chat_limit:
+        if not is_owner_id(user_id) and used >= get_settings().daily_chat_limit:
             return None
         conn.execute(
             """INSERT INTO usage_records (id, user_id, date_key, action_type, tokens_used, duration_seconds,

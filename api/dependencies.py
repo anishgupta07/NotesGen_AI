@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import os
 from typing import Any, Dict, Optional
 
 from fastapi import Header, HTTPException, Request, status
 
-from core.config import get_settings
+from core.config import get_settings, is_owner_id
 from core.security import accounts
 from core.security.auth import auth_rate_limiter, decode_access_token
 
@@ -27,8 +26,7 @@ def enforce_auth_rate_limit(request: Request, scope: str) -> None:
 
 
 def is_owner(user: Dict[str, Any]) -> bool:
-    owner = os.getenv("NOTES_OWNER_USER_ID", "").strip()
-    return bool(owner and user["id"] == owner)
+    return is_owner_id(user["id"])
 
 
 def public_user_payload(user: Dict[str, Any]) -> Dict[str, Any]:

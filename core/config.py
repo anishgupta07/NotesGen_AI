@@ -18,6 +18,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
+def is_owner_id(user_id: str) -> bool:
+    """Only the account configured on the server has owner privileges."""
+    owner = os.getenv("NOTES_OWNER_USER_ID", "").strip()
+    return bool(owner and user_id == owner)
+
+
 logger = logging.getLogger("notesgen.config")
 
 # Models verified as free-tier eligible / non-paid-only on Gemini API.

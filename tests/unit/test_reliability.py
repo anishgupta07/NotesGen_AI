@@ -71,3 +71,40 @@ def test_real_ffmpeg_uses_only_upload_workspace(isolated_env):
     assert chunks and all(Path(chunk).parent == directory for chunk in chunks)
     cleanup_upload(str(path))
     assert not directory.exists()
+
+
+def test_daily_limits_exempt_only_configured_owner(isolated_env, monkeypatch):
+    from core.db.usage import record_usage
+    from core.security.rate_limiter import check_user_generation_quota, get_user_quota_summary
+
+    owner = create_user("Owner", "owner@example.org", "unused")["id"]
+    student = create_user("Student", "student@example.org", "unused")["id"]
+    monkeypatch.setenv("NOTES_OWNER_USER_ID", owner)
+    for uid in (owner, student):
+        for _ in range(2):
+            record_usage(uid, "generation")
+        for _ in range(5):
+            assert reserve_chat_usage(uid)
+
+    assert reserve_chat_usage(owner)
+    assert reserve_chat_usage(student) is None
+    assert check_user_generation_quota(owner)[0]
+    assert not check_user_generation_quota(student)[0]
+    quota = get_user_quota_summary(owner)
+    assert quota["daily_generation_limit"] is quota["daily_chat_limit"] is None
+    assert quota["daily_generation_used"] == 2 and quota["daily_chat_used"] == 6
+    assert get_user_quota_summary(student)["daily_generation_limit"] == 2
+
+    urls = [f"https://youtu.be/8hly31xKli{i}" for i in range(3)]
+    with patch.object(jobs._EXECUTOR, "submit"):
+        with pytest.raises(QuotaExceededError, match="Daily generation"):
+            jobs.enqueue_youtube_job(student, urls[0])
+        result = jobs.enqueue_youtube_job(owner, urls[0], playlist_urls=urls, source_type="playlist_item")
+        assert result["accepted_urls"] == urls and not result["skipped_due_to_quota"]
+        assert get_user_quota_summary(owner)["waiting_jobs"] == 2
+        with pytest.raises(QuotaExceededError, match="in progress"):
+            jobs.enqueue_youtube_job(owner, urls[1])
+
+    monkeypatch.delenv("NOTES_OWNER_USER_ID")
+    assert reserve_chat_usage(owner) is None
+    assert get_user_quota_summary(owner)["daily_chat_limit"] == 5

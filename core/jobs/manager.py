@@ -17,7 +17,7 @@ from core.ai.schemas import (
     LectureDocument,
     render_lecture_document_to_markdown,
 )
-from core.config import get_settings
+from core.config import get_settings, is_owner_id
 from core.db import begin_write, create_chat, get_db, postgres_enabled
 from core.jobs import ACTIVE_JOB_STATUSES
 from core.media.audio_processor import (
@@ -43,7 +43,8 @@ def _transaction():
         yield conn
 
 
-def _remaining(conn, user_id):
+def _remaining(conn, user_id: str) -> int | None:
+    """None leaves the playlist slice unbounded while preserving worker limits."""
     settings = get_settings()
     active = conn.execute(
         f"SELECT count(*) AS n FROM generation_jobs WHERE user_id=? AND status IN ({_ACTIVE})",
@@ -51,6 +52,8 @@ def _remaining(conn, user_id):
     ).fetchone()["n"]
     if active >= settings.max_concurrent_jobs_per_user:
         raise QuotaExceededError("Another lecture is in progress. Wait for it to finish.")
+    if is_owner_id(user_id):
+        return None
     reserved = conn.execute(
         "SELECT count(*) AS n FROM generation_jobs WHERE user_id=? AND status='WAITING'", (user_id,)
     ).fetchone()["n"]

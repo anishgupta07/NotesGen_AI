@@ -14,7 +14,7 @@ from langsmith import traceable
 
 from core.config import get_settings
 from core.db import get_chat, postgres_enabled
-from core.security.guardrail import detect_prompt_injection, sanitize_untrusted_text
+from core.security.guardrail import sanitize_untrusted_text
 from core.ai.prompts import language_key, render_prompt
 from core.ai.provider_router import (
     extract_and_log_token_usage,
@@ -26,7 +26,6 @@ from core.ai.provider_router import (
 )
 from core.security.rate_limiter import ProviderUnavailableError, QuotaExceededError, retry_with_backoff
 from core.ai.schemas import LectureDocument, format_seconds
-from core.rag.retrieval import retrieve_relevant_documents
 
 
 def _get_vector_dir() -> Path:
@@ -200,26 +199,14 @@ def _tutor_response(
     chat: Optional[Dict[str, Any]] = None,
 ):
     """Answer user doubts strictly grounded in the active lecture with source citations and injection protection."""
-    clean_question = sanitize_untrusted_text(question, max_len=1500).strip()
-    if not clean_question:
-        return "Please enter a question about this lecture."
+    from core.graphs.tutor import TutorRun, tutor_graph
 
-    if detect_prompt_injection(clean_question):
-        return (
-            f"I can only answer educational questions grounded in '{video_title}'. "
-            "Please ask a question about the concepts covered in this lecture."
-        )
+    run = TutorRun(chat_id, question, video_title, language, recent_history or [], user_id, streaming, chat)
+    tutor_graph.invoke({}, context=run)
+    return run.answer
 
-    docs = _load_documents(chat_id, user_id=user_id, chat=chat)
-    retrieval_query = clean_question
-    if len(clean_question.split()) <= 6 and ":" not in clean_question:
-        prev_context = " ".join(m.get("content", "")[:120] for m in (recent_history or [])[-2:])
-        retrieval_query = f"{video_title} {prev_context} {clean_question}".strip()
-    selected_docs = retrieve_relevant_documents(docs, retrieval_query, k=6)
-    if not selected_docs:
-        return "I couldn't find supporting material in this lecture. Try a chapter title or timestamp."
-    context_str = _format_context(selected_docs)
 
+def _answer_from_context(clean_question, video_title, language, recent_history, context_str, streaming):
     history_context = ""
     if recent_history:
         history_lines = [

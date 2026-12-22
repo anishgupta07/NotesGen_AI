@@ -20,6 +20,8 @@ import {
   ThemeMode,
 } from '../../types';
 import { getChatTitle } from '../../utils/chatTitle';
+import { hasProseLoop } from '../../utils/noteQuality';
+import { RepeatedText } from './RepeatedText';
 import { formatSeconds } from '../../utils/formatTime';
 import { DiagramBlock, VisualOutline } from '../diagrams/DiagramBlock';
 import { conceptOutline, isDiagram } from '../../utils/diagram';
@@ -338,7 +340,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                     <h3 className="text-lg font-serif font-semibold text-[var(--ng-text)]">
                                       {concept.title}
                                     </h3>
-                                    {concept.summary && (
+                                    {concept.summary && (hasProseLoop(concept.summary) ? <RepeatedText text={concept.summary} /> :
                                       <p className="text-sm text-[var(--ng-muted)] mt-0.5 leading-relaxed">
                                         {concept.summary}
                                       </p>

@@ -14,6 +14,8 @@ import { CodeBlock } from './CodeBlock';
 import { FlowDiagram } from '../diagrams/FlowDiagram';
 import { DiagramBlock } from '../diagrams/DiagramBlock';
 import { FormulaBlock } from './FormulaBlock';
+import { hasProseLoop } from '../../utils/noteQuality';
+import { RepeatedText } from './RepeatedText';
 import { formatSeconds } from '../../utils/formatTime';
 
 interface ContentBlockProps {
@@ -170,6 +172,14 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
       <div className="min-w-0">
         <DiagramBlock code={diagramSource(block)} title={block.title || concept?.title} theme={theme}
           fallback={concept ? conceptOutline(concept) : undefined} />
+        {!!block.items?.length && (
+          <aside className="mb-4 border-l-2 border-[var(--ng-accent)] pl-4">
+            <h5 className="mb-1 text-xs font-semibold text-[var(--ng-accent)]">What to notice</h5>
+            <ul className="list-disc pl-4 space-y-1 text-[15px] leading-6">
+              {block.items.map((item, index) => <li key={index}>{item}</li>)}
+            </ul>
+          </aside>
+        )}
         {renderAttribution()}
       </div>
     );
@@ -238,6 +248,10 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
     );
   }
 
+  if (block.content && hasProseLoop(block.content)) {
+    return <RepeatedText text={block.content} />;
+  }
+
   if (block.type === 'paragraph') {
     return (
       <div className="my-2.5 text-[15px] md:text-base leading-7 text-[var(--ng-text)]">
@@ -263,8 +277,8 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
           }`}
         >
           {(block.items || []).map((item, idx) => (
-            <li key={idx} className="marker:text-[var(--ng-accent)]">
-              {item}
+            <li key={idx} className="pl-1 marker:font-semibold marker:text-[var(--ng-accent)]">
+              {hasProseLoop(item) ? <RepeatedText text={item} /> : item}
             </li>
           ))}
         </ListTag>

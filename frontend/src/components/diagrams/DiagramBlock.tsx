@@ -2,7 +2,7 @@ import React, { useEffect, useId, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { ArrowDown, Minus, Plus } from 'lucide-react';
 import type { ThemeMode } from '../../types';
-import { cleanDiagram, type Outline } from '../../utils/diagram';
+import { cleanDiagram, diagramLabel, type Outline } from '../../utils/diagram';
 
 export function VisualOutline({ outline }: { outline: Outline }) {
   const steps = outline.kind === 'steps';
@@ -62,6 +62,9 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
       const { default: mermaid } = await import('mermaid');
       mermaid.initialize({
         startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true,
+        maxEdges: 60, maxTextSize: 6000,
+        flowchart: { curve: 'linear', nodeSpacing: 36, rankSpacing: 52, htmlLabels: false },
+        sequence: { wrap: true, actorMargin: 36 },
         htmlLabels: false, theme: theme === 'dark' ? 'dark' : 'neutral',
       });
       const { svg } = await mermaid.render('ng-diagram-' + id, source);
@@ -96,7 +99,10 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
   return (
     <figure className="my-4 min-w-0 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-4">
       <figcaption className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
-        <span>{title || 'Diagram'}</span>
+        <span className="min-w-0 break-words">
+          <span className="block text-[11px] uppercase tracking-wider text-[var(--ng-accent)]">{diagramLabel(source)}</span>
+          {title}
+        </span>
         {image && <div className="flex shrink-0 items-center gap-2 text-[var(--ng-accent)]">
           <button type="button" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((z) => z - 0.25)}><Minus size={16} /></button>
           <button type="button" aria-label="Reset zoom" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
@@ -104,9 +110,9 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
         </div>}
       </figcaption>
       {image ? (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-xl bg-[var(--ng-surface-alt)] p-3">
           <img src={image.url} alt={title || 'Lecture diagram'} onError={() => setFailed(true)}
-            style={{ width: image.width * zoom, maxWidth: 'none' }} className="mx-auto h-auto" />
+            style={{ width: `min(${image.width * zoom}px, ${zoom * 100}%)`, maxWidth: 'none' }} className="mx-auto h-auto" />
         </div>
       ) : <p role="status" className="text-sm text-[var(--ng-muted)]">Drawing diagram…</p>}
     </figure>

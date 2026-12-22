@@ -17,9 +17,24 @@ export function diagramSource(block: ContentBlock) {
   const code = cleanDiagram(block.content || block.items?.join('\n') || '');
   const kind = (block.diagramType || '').trim();
   if (!code && kind.includes('\n')) return cleanDiagram(kind);
-  if (/^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|mindmap|gantt|pie|journey|timeline|%%|---)/i.test(code)) return code;
-  if (code && /^(?:flowchart (?:TD|TB|LR|RL|BT)|sequenceDiagram)$/i.test(kind)) return kind + '\n' + code;
+  if (/^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|mindmap|xychart|gantt|pie|journey|timeline|%%|---)/i.test(code)) return code;
+  if (code && /^(?:(?:flowchart|graph) (?:TD|TB|LR|RL|BT)|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|mindmap|xychart(?:-beta)?)$/i.test(kind)) return kind + '\n' + code;
   return code;
+}
+
+export function diagramLabel(source: string) {
+  const kind = source.trim().split(/\s/)[0];
+  switch (kind) {
+    case 'classDiagram': return 'Class diagram';
+    case 'sequenceDiagram': return 'Sequence diagram';
+    case 'stateDiagram':
+    case 'stateDiagram-v2': return 'State transitions';
+    case 'erDiagram': return 'Entity relationships';
+    case 'xychart':
+    case 'xychart-beta': return 'Data chart';
+    case 'mindmap': return 'Concept map';
+    default: return 'Diagram';
+  }
 }
 
 type Node = { label: string; detail: string };
@@ -31,6 +46,10 @@ export function conceptOutline(concept: Concept): Outline {
   if (steps) return {
     kind: 'steps', title: concept.title,
     nodes: steps.map((detail, i) => ({ label: String(i + 1), detail })),
+  };
+  const bullets = concept.blocks.find(b => b.type === 'bullet_list' && b.items?.length)?.items;
+  if (bullets) return {
+    kind: 'map', title: concept.title, nodes: bullets.slice(0, 6).map(label => ({ label, detail: '' })),
   };
   const table = concept.blocks.find(b => b.headers?.length && b.rows?.length);
   if (table?.headers && table.rows) {

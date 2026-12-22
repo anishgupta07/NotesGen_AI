@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { conceptOutline, diagramSource, isDiagram } from '../src/utils/diagram.ts';
+import { conceptOutline, diagramLabel, diagramSource, isDiagram } from '../src/utils/diagram.ts';
 
 test('recovers a flowchart from an empty diagram and adjacent steps', () => {
   const empty = { type: 'diagram', diagramType: 'flowchart TD', content: null };
@@ -27,4 +27,27 @@ test('accepts fenced Mermaid, code blocks and split headers', () => {
   const expected = 'flowchart TD\n' + body;
   assert.equal(diagramSource({ content: '```mermaid\nflowchart TD\\nA --> B\n```' }), expected);
   assert.equal(diagramSource({ diagramType: 'flowchart TD', content: body }), expected);
+});
+
+test('keeps UML, state, relationship, sequence, chart and graph notation', () => {
+  for (const [kind, body] of [
+    ['classDiagram', 'Payment <|.. UPI'],
+    ['stateDiagram-v2', '[*] --> Created'],
+    ['sequenceDiagram', 'Client->>API: Request\nAPI-->>Client: Result'],
+    ['erDiagram', 'USER ||--o{ NOTE : writes'],
+    ['xychart-beta', 'x-axis [A, B]\nline [1, 2]'],
+    ['graph LR', 'A((Start)) --- B{Check}\nB -.-> C[(Store)]'],
+  ]) {
+    const source = diagramSource({ diagramType: kind, content: body });
+    assert.equal(source, kind + '\n' + body);
+    assert.ok(diagramLabel(source));
+  }
+});
+
+test('bullet fallback keeps the facts without inventing a sequence', () => {
+  const outline = conceptOutline({title: 'LLD', blocks: [
+    {type: 'bullet_list', items: ['Classes', 'Interfaces']},
+  ]});
+  assert.equal(outline.kind, 'map');
+  assert.deepEqual(outline.nodes.map(node => node.label), ['Classes', 'Interfaces']);
 });

@@ -13,8 +13,9 @@ from google.genai import types
 from langchain_core.messages import HumanMessage, SystemMessage
 from langsmith import traceable
 
-from core.ai.live_notes import clean_prose, clear_draft, collect_chapter
+from core.ai.live_notes import RepetitiveOutput, clean_prose, clear_draft, collect_chapter
 from core.ai.prompts import render_prompt
+from core.ai.quality import mermaid_source
 from core.ai.provider_router import (
     extract_and_log_token_usage,
     extract_text_from_llm_response,
@@ -139,7 +140,7 @@ def _invoke_structured_json(
                         model=model_name, contents=user_prompt,
                         config=types.GenerateContentConfig(
                             system_instruction=system_prompt, response_mime_type="application/json",
-                            response_schema=schema_cls, temperature=0.15,
+                            response_schema=schema_cls, temperature=0.15, max_output_tokens=8192,
                         ),
                     )
                     if job_id and draft_title:
@@ -152,6 +153,8 @@ def _invoke_structured_json(
                 extract_and_log_token_usage(resp, model_name=model_name, step_name=step_name, job_id=job_id)
                 raw = _clean_json(raw)
                 return schema_cls.model_validate_json(raw)
+            except RepetitiveOutput:
+                raise
             except Exception as exc:
                 gemini_err = exc
                 log_rate_limit_diagnostic(exc, model_name)
@@ -170,6 +173,8 @@ def _invoke_structured_json(
     for index, request in enumerate(choices):
         try:
             return request()
+        except RepetitiveOutput:
+            raise
         except Exception:
             if index + 1 == len(choices):
                 raise
@@ -321,7 +326,7 @@ def _build_or_restore_outline(
     is_cancelled: Optional[Callable[[], bool]],
 ) -> tuple[LectureOutlineResponse, List[int], List[Chapter]]:
     bounds = (source.rangeStart, source.rangeEnd, source.durationSeconds)
-    fingerprint = hashlib.sha256(f"v5{bounds}{outline_prompt}{evidence_text}".encode()).hexdigest()
+    fingerprint = hashlib.sha256(f"v6{bounds}{outline_prompt}{evidence_text}".encode()).hexdigest()
     if checkpoint.get("fingerprint") == fingerprint:
         outline = LectureOutlineResponse.model_validate(checkpoint["outline"])
         sources = checkpoint["sources"]
@@ -422,9 +427,9 @@ def _prepare_bilingual(payload: BilingualPayload, job_id: Optional[str]) -> None
                                                sourceType="ai_explanation"))
 
 
-def _prepare_visuals(payload: ChapterGenerationPayload, language: str) -> None:
+def _prepare_visuals(payload: ChapterGenerationPayload, language: str, *, allow_repair: bool = True) -> None:
     """Prefer inline flows. Allow one small repair call per chapter."""
-    attempted = False
+    attempted = not allow_repair
     for concept in payload.concepts:
         concept.summary = clean_prose(concept.summary)
         kept = []
@@ -441,7 +446,7 @@ def _prepare_visuals(payload: ChapterGenerationPayload, language: str) -> None:
                         block.flow.layers()
                     except ValueError:
                         block.flow = None
-                if not block.flow and not re.match(r"\s*(flowchart|graph|sequenceDiagram|mindmap)\b", block.content or ""):
+                if not block.flow and not mermaid_source(block.content):
                     continue
             kept.append(block)
         concept.blocks = kept

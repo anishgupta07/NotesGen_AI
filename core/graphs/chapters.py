@@ -1,5 +1,6 @@
 """Plan once, process each unfinished chapter, then assemble study materials."""
 
+import json
 import time
 from dataclasses import dataclass, field
 from typing import Callable, TypedDict
@@ -8,6 +9,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from core.ai import notes_generator as notes
+from core.ai.live_notes import RepetitiveOutput
+from core.ai.quality import QualityRepair, apply_repairs, inspect_chapter
 from core.ai.prompts import (
     build_chapter_notes_prompt, build_outline_prompt, detect_subject_template, render_prompt,
 )
@@ -21,6 +24,8 @@ class ChapterState(TypedDict, total=False):
     index: int
     total: int
     bilingual_mode: bool
+    retry_stream: bool
+    needs_repair: bool
 
 
 @dataclass
@@ -44,6 +49,8 @@ class ChapterRun:
     chapters: list[Chapter] = field(default_factory=list)
     payload: ChapterGenerationPayload | None = None
     document: LectureDocument | None = None
+    evidence_slice: str = ""
+    issues: dict = field(default_factory=dict)
 
     def check_cancelled(self):
         if self.is_cancelled and self.is_cancelled():
@@ -77,9 +84,9 @@ def plan(state: ChapterState, runtime: Runtime[ChapterRun]):
     if source.title and outline.title in {"Lecture Study Notes", "Untitled", ""}:
         outline.title = source.title
 
-    run.template = outline.detectedTemplate or detect_subject_template(
-        f"{outline.subject} {outline.title} {evidence_text[:800]}"
-    )
+    run.template = outline.detectedTemplate
+    if run.template == "general_theory":
+        run.template = detect_subject_template(f"{subject_hint or ''} {outline.subject} {outline.title}")
 
     if run.on_outline_ready:
         run.on_outline_ready(outline)
@@ -100,6 +107,7 @@ def next_chapter(state: ChapterState, runtime: Runtime[ChapterRun]):
 
 def draft(state: ChapterState, runtime: Runtime[ChapterRun]):
     run, idx = runtime.context, state["index"]
+    run.check_cancelled()
     outline_chapters = run.outline.chapters
     ch_item, total_chapters = outline_chapters[idx], len(outline_chapters)
     windows, sources, chapters = run.windows, run.sources, run.chapters
@@ -112,6 +120,7 @@ def draft(state: ChapterState, runtime: Runtime[ChapterRun]):
     slice_text = notes._slice_evidence_for_chapter(
         windows[sources[idx]], ch_item.startTime, ch_item.endTime, shared_end=shared_end
     )
+    run.evidence_slice = slice_text
     covered = notes._covered_topics(chapters)
     context = render_prompt("chapter", "covered", titles=covered) + "\n" if covered else ""
     ch_prompt = build_chapter_notes_prompt(
@@ -123,6 +132,8 @@ def draft(state: ChapterState, runtime: Runtime[ChapterRun]):
         note_style=run.note_style,
     )
 
+    if state.get("retry_stream"):
+        ch_prompt += "\n" + render_prompt("quality", "retry")
     try:
         payload = notes._invoke_structured_json(
             system_prompt=ch_prompt,
@@ -135,6 +146,10 @@ def draft(state: ChapterState, runtime: Runtime[ChapterRun]):
             light=False,
             job_id=job_id,
         )
+    except RepetitiveOutput:
+        if state.get("retry_stream"):
+            raise
+        return {"retry_stream": True}
     except Exception as ch_err:
         notes.logger.error("Chapter %s generation failed (%s); preserving completed chapters.", ch_id, ch_err)
         raise
@@ -142,11 +157,13 @@ def draft(state: ChapterState, runtime: Runtime[ChapterRun]):
         notes.clear_draft(job_id)
 
     run.payload = payload
-    return {}
+    return {"retry_stream": False}
 
 
 def after_draft(state: ChapterState):
-    return "bilingual" if state["bilingual_mode"] else "visuals"
+    if state["retry_stream"]:
+        return "draft"
+    return "bilingual" if state["bilingual_mode"] else "review"
 
 
 def bilingual(state: ChapterState, runtime: Runtime[ChapterRun]):
@@ -156,10 +173,40 @@ def bilingual(state: ChapterState, runtime: Runtime[ChapterRun]):
     return {}
 
 
+def review(state: ChapterState, runtime: Runtime[ChapterRun]):
+    run = runtime.context
+    run.check_cancelled()
+    run.issues = inspect_chapter(run.payload, run.evidence_slice)
+    return {"needs_repair": bool(run.issues)}
+
+
+def repair(state: ChapterState, runtime: Runtime[ChapterRun]):
+    run = runtime.context
+    run.check_cancelled()
+    result = None
+    try:
+        result = notes._invoke_structured_json(
+            system_prompt=render_prompt(
+                "quality", "repair", language="English" if run.language == "bilingual" else run.language,
+                visuals=render_prompt("diagrams", "selection") if any(
+                    issue["type"] == "diagram" for issue in run.issues.values()
+                ) else "",
+            ),
+            user_prompt=json.dumps({"evidence": run.evidence_slice, "flagged": run.issues}, ensure_ascii=False),
+            schema_cls=QualityRepair, light=True, job_id=run.job_id, step_name="Chapter quality repair",
+        )
+    except Exception:
+        notes.logger.warning("Repair unavailable. Keeping validated chapter content.")
+    run.check_cancelled()
+    apply_repairs(run.payload, run.issues, result, run.evidence_slice)
+    return {"needs_repair": False}
+
+
 def visuals(state: ChapterState, runtime: Runtime[ChapterRun]):
     run = runtime.context
     run.check_cancelled()
-    notes._prepare_visuals(run.payload, run.language)
+    repaired_diagram = any(issue["type"] == "diagram" for issue in run.issues.values())
+    notes._prepare_visuals(run.payload, run.language, allow_repair=not repaired_diagram)
     return {}
 
 
@@ -208,13 +255,15 @@ def study(state: ChapterState, runtime: Runtime[ChapterRun]):
 
 def _compile():
     graph = StateGraph(ChapterState, context_schema=ChapterRun)
-    for node in (plan, draft, bilingual, visuals, checkpoint, study):
+    for node in (plan, draft, bilingual, review, repair, visuals, checkpoint, study):
         graph.add_node(node)
     graph.add_edge(START, "plan")
     for node in ("plan", "checkpoint"):
         graph.add_conditional_edges(node, next_chapter, ["draft", "study"])
-    graph.add_conditional_edges("draft", after_draft, ["bilingual", "visuals"])
-    graph.add_edge("bilingual", "visuals")
+    graph.add_conditional_edges("draft", after_draft, ["draft", "bilingual", "review"])
+    graph.add_edge("bilingual", "review")
+    graph.add_conditional_edges("review", lambda s: s["needs_repair"], {True: "repair", False: "visuals"})
+    graph.add_edge("repair", "visuals")
     graph.add_edge("visuals", "checkpoint")
     graph.add_edge("study", END)
     return graph.compile(name="chapter_generation")

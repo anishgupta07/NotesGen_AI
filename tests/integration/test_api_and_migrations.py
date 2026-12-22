@@ -239,8 +239,8 @@ def test_end_to_end_youtube_job_cache_isolation_rag_and_quota(isolated_env):
         "startTime": 2955, "endTime": 3100, "topic": "Unsupported extra chapter"
     }))
     # 2. Mock Gemini video understanding + structured generation and run synchronous job
-    with patch("core.jobs.manager.fetch_video_oembed_metadata", return_value={"title": "Graph BFS Explained", "public": True, "duration_seconds": 600}), \
-         patch("core.jobs.manager.analyze_youtube_video_with_gemini", return_value=evidence), \
+    with patch("core.graphs.sources.fetch_video_oembed_metadata", return_value={"title": "Graph BFS Explained", "public": True, "duration_seconds": 600}), \
+         patch("core.graphs.sources.analyze_youtube_video_with_gemini", return_value=evidence), \
          patch("core.ai.notes_generator._invoke_structured_json", side_effect=[_mock_outline(), _mock_chapter_payload()]):
         gen_res = client.post(
             "/api/generate-notes",
@@ -263,8 +263,8 @@ def test_end_to_end_youtube_job_cache_isolation_rag_and_quota(isolated_env):
     assert client.get(f"/api/chats/{chat_id}/export-pdf", headers=headers_b).status_code == 404
 
     # 4. Cache hit check: Bob generating the same public YouTube video hits cache with zero extra AI calls
-    with patch("core.jobs.manager.fetch_video_oembed_metadata", return_value={"title": "Graph BFS Explained", "public": True, "duration_seconds": 600}), \
-         patch("core.jobs.manager.analyze_youtube_video_with_gemini", side_effect=AssertionError("Should hit cache!")):
+    with patch("core.graphs.sources.fetch_video_oembed_metadata", return_value={"title": "Graph BFS Explained", "public": True, "duration_seconds": 600}), \
+         patch("core.graphs.sources.analyze_youtube_video_with_gemini", side_effect=AssertionError("Should hit cache!")):
         bob_res = client.post(
             "/api/generate-notes",
             headers=headers_b,
@@ -325,10 +325,10 @@ def test_gemini_fallback_to_authorized_transcript(isolated_env):
     r = client.post("/api/auth/register", json={"name": "Cara", "email": "cara@example.com", "password": "Study!Pass1234"})
     headers = {"Authorization": f"Bearer {r.json()['token']}"}
 
-    with patch("core.jobs.manager.fetch_video_oembed_metadata", return_value={"title": "Fallback Lecture", "public": True, "duration_seconds": 600}), \
-         patch("core.jobs.manager.analyze_youtube_video_with_gemini", side_effect=GeminiVideoUnavailableError("Quota")) as analyze, \
-         patch("core.jobs.manager.get_youtube_transcript_with_timestamps", return_value="[00:00] BFS uses a queue for level order traversal in graphs."), \
-         patch("core.jobs.manager.check_video_educational", return_value=(True, "Educational")), \
+    with patch("core.graphs.sources.fetch_video_oembed_metadata", return_value={"title": "Fallback Lecture", "public": True, "duration_seconds": 600}), \
+         patch("core.graphs.sources.analyze_youtube_video_with_gemini", side_effect=GeminiVideoUnavailableError("Quota")) as analyze, \
+         patch("core.graphs.sources.get_youtube_transcript_with_timestamps", return_value="[00:00] BFS uses a queue for level order traversal in graphs."), \
+         patch("core.graphs.sources.check_video_educational", return_value=(True, "Educational")), \
          patch("core.ai.notes_generator._invoke_structured_json", side_effect=[_mock_outline(), _mock_chapter_payload()]):
         res = client.post(
             "/api/generate-notes",
@@ -342,15 +342,16 @@ def test_gemini_fallback_to_authorized_transcript(isolated_env):
 
 
 def test_timeout_without_captions_retries_with_fewer_frames(isolated_env):
+    from core.ai.gemini_video import GeminiVideoUnavailableError
     from core.jobs import manager as jobs
     from core.db import create_user
 
     user = create_user("Test", "retry@example.com", "unused")
-    with patch.object(jobs, "fetch_video_oembed_metadata", return_value={"public": True, "duration_seconds": 600}), \
-         patch.object(jobs, "analyze_youtube_video_with_gemini",
-                      side_effect=[jobs.GeminiVideoUnavailableError("Timed out"), _mock_video_evidence()]) as analyze, \
-         patch.object(jobs, "get_youtube_transcript_with_timestamps", return_value=None) as captions, \
-         patch.object(jobs, "check_video_educational", return_value=(True, "Educational")), \
+    with patch("core.graphs.sources.fetch_video_oembed_metadata", return_value={"public": True, "duration_seconds": 600}), \
+         patch("core.graphs.sources.analyze_youtube_video_with_gemini",
+                      side_effect=[GeminiVideoUnavailableError("Timed out"), _mock_video_evidence()]) as analyze, \
+         patch("core.graphs.sources.get_youtube_transcript_with_timestamps", return_value=None) as captions, \
+         patch("core.graphs.sources.check_video_educational", return_value=(True, "Educational")), \
          patch("core.ai.notes_generator._invoke_structured_json", side_effect=[_mock_outline(), _mock_chapter_payload()]):
         result = jobs.enqueue_youtube_job(user["id"], "https://youtu.be/8hly31xKli0", run_async=False)
     assert result["status"] == "COMPLETED", result.get("error_message")
@@ -375,9 +376,9 @@ def test_file_upload_validation_and_playlist_discovery_and_job_cancel(isolated_e
     assert bad_up.status_code == 400
 
     # Valid upload mocked
-    with patch("core.jobs.manager.process_uploaded_media", return_value=["chunk.mp3"]), \
-         patch("core.jobs.manager.transcribe_all", return_value="[00:00] Dynamic programming memoization tutorial."), \
-         patch("core.jobs.manager.check_video_educational", return_value=(True, "Educational")), \
+    with patch("core.graphs.sources.process_uploaded_media", return_value=["chunk.mp3"]), \
+         patch("core.graphs.sources.transcribe_all", return_value="[00:00] Dynamic programming memoization tutorial."), \
+         patch("core.graphs.sources.check_video_educational", return_value=(True, "Educational")), \
          patch("core.ai.notes_generator._invoke_structured_json", side_effect=[_mock_outline(), _mock_chapter_payload()]):
         good_up = client.post(
             "/api/generate-from-file",
@@ -439,8 +440,8 @@ def test_interrupted_chapter_resumes_once_without_caching_partial(isolated_env):
     uid = create_user("A", "a@example.org", "unused")["id"]
     outline = _mock_outline()
     outline.chapters.append(outline.chapters[0].model_copy(update={"id": "chapter-2"}))
-    with patch.object(jobs, "fetch_video_oembed_metadata", return_value={"public": True, "duration_seconds": 600}), \
-         patch.object(jobs, "analyze_youtube_video_with_gemini", return_value=_mock_video_evidence()), \
+    with patch("core.graphs.sources.fetch_video_oembed_metadata", return_value={"public": True, "duration_seconds": 600}), \
+         patch("core.graphs.sources.analyze_youtube_video_with_gemini", return_value=_mock_video_evidence()), \
          patch("core.graphs.chapters.time.sleep"), \
          patch("core.ai.notes_generator._invoke_structured_json",
                side_effect=[outline, _mock_chapter_payload(), RuntimeError("interrupted")]):
@@ -471,10 +472,10 @@ def test_playlist_survives_restart_and_advances_without_browser(isolated_env):
         assert result["accepted_urls"] == urls
         jobs._update_job(result["started_job"]["id"], status="ANALYZING_VIDEO")
     assert jobs.recover_stale_jobs() == 1
-    def finish(job_id):
-        jobs._update_job(job_id, status="COMPLETED")
+    def finish(job):
+        jobs._update_job(job["id"], status="COMPLETED")
     with patch.object(jobs._EXECUTOR, "submit", side_effect=lambda fn, *args: fn(*args)), \
-         patch.object(jobs, "_execute_youtube_job", side_effect=finish) as worker:
+         patch("core.graphs.lecture.run_lecture", side_effect=finish) as worker:
         jobs.start_pending_jobs()
         assert worker.call_count == 2
     assert [j["status"] for j in jobs.list_user_jobs(uid)] == ["COMPLETED", "COMPLETED"]

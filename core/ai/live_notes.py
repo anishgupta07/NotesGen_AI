@@ -57,6 +57,8 @@ def _readable(raw):
         if not isinstance(concept, dict):
             continue
         add(concept.get("title"))
+        add(concept.get("hinglishExplanation"))
+        add(concept.get("englishExplanation"))
         add(concept.get("summary"))
         for block in items(concept.get("blocks")):
             if not isinstance(block, dict):

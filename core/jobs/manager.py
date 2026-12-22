@@ -557,7 +557,11 @@ def _generate_and_save_lecture(
 
     _update_job(job_id, status="VALIDATING_OUTPUT", current_step="Checking note accuracy and structure")
     eval_report = _validate_document(doc)
-    if on_validated:
+    incomplete_translation = doc.language == "bilingual" and any(
+        b.type == "warning" and b.title == "Translation unavailable"
+        for ch in doc.chapters for c in ch.concepts for b in c.blocks
+    )
+    if on_validated and not incomplete_translation:
         on_validated(doc)
 
     _update_job(job_id, status="BUILDING_RAG_INDEX", current_step=building_step)

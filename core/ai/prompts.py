@@ -11,7 +11,8 @@ def get_language_instruction(language: str = "english") -> str:
     """Return clear, consistent language instructions for English or natural Hinglish."""
     if language == "bilingual":
         return ("Use English for titles, explanations, questions and shared diagrams. "
-                "Give each concept a concise Roman Hindi intuition in hinglishExplanation and an English paragraph block. "
+                "For every concept fill hinglishExplanation with a Roman Hindi intuition and englishExplanation "
+                "with a concise English explanation. Use blocks for additional material only. "
                 "Keep technical terms in English. Do not repeat code, tables or examples.")
     if (language or "").lower() in {"hinglish", "hindi"}:
         return """LANGUAGE REQUIREMENT — NATURAL HINGLISH (ROMAN HINDI + ENGLISH TECH TERMS):

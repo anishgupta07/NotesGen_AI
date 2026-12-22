@@ -257,10 +257,15 @@ class ChapterGenerationPayload(BaseModel):
 
 class BilingualConcept(Concept):
     hinglishExplanation: str = Field(min_length=1, description="Short Roman Hindi intuition using English technical terms")
+    englishExplanation: Optional[str] = Field(default=None, description="One concise English explanation, separate from supporting examples")
 
 
 class BilingualPayload(ChapterGenerationPayload):
     concepts: List[BilingualConcept]
+
+
+class EnglishRepair(BaseModel):
+    explanations: List[str] = Field(description="One English translation per input, in the same order")
 
 
 def format_seconds(seconds: Optional[int]) -> str:

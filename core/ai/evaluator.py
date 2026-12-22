@@ -46,14 +46,15 @@ def evaluate_lecture_document(doc: LectureDocument) -> Dict[str, Any]:
     # 3. Timestamp accuracy (all chapter/concept timestamps monotonic & non-negative)
     ts_checks = 0
     ts_valid = 0
+    limit = doc.source.rangeEnd or doc.source.durationSeconds
     for ch in doc.chapters:
         ts_checks += 1
-        if 0 <= ch.startTime <= ch.endTime:
+        if doc.source.rangeStart <= ch.startTime <= ch.endTime and (not limit or ch.endTime <= limit):
             ts_valid += 1
         for concept in ch.concepts:
             for ref in concept.sourceReferences:
                 ts_checks += 1
-                if 0 <= ref.startTime <= ref.endTime:
+                if ch.startTime <= ref.startTime <= ref.endTime <= ch.endTime:
                     ts_valid += 1
     timestamp_accuracy = round(ts_valid / max(1, ts_checks), 2)
 

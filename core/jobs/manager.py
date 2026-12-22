@@ -600,7 +600,7 @@ def _execute_youtube_job(job_id: str) -> None:
         video_meta = None if force_regenerate else get_cached_payload(meta_key)
         if not video_meta:
             video_meta = fetch_video_oembed_metadata(canonical_url)
-            if video_meta and video_meta.get("public") is not False:
+            if video_meta and video_meta.get("duration_seconds") and video_meta.get("public") is not False:
                 set_cached_payload(meta_key, "metadata", video_id, video_meta, ttl_days=7)
 
         if video_meta and video_meta.get("public") is False:
@@ -608,6 +608,13 @@ def _execute_youtube_job(job_id: str) -> None:
                 "This YouTube video appears private, deleted, or unavailable. Only public YouTube lectures are supported."
             )
 
+        runtime = (video_meta or {}).get("duration_seconds")
+        lower = parse_time_str_to_seconds(start_time) if timeline_mode == "custom" else 0
+        upper = parse_time_str_to_seconds(end_time) if timeline_mode == "custom" and end_time else runtime
+        if runtime and (lower >= runtime or upper > runtime):
+            raise ValueError("The selected range exceeds the video duration.")
+        if upper and upper - lower > settings.max_video_duration_minutes * 60:
+            raise ValueError("Video exceeds the duration limit. Select a shorter timeline.")
         _update_job(job_id, metadata=video_meta or {"title": canonical_url})
 
         # 2. CHECK STRUCTURED NOTES CACHE FIRST (avoids all redundant AI calls)
@@ -622,7 +629,7 @@ def _execute_youtube_job(job_id: str) -> None:
         )
         if not force_regenerate and not job["completed_chapters"]:
             cached_doc_dict = get_cached_payload(notes_key)
-            if cached_doc_dict:
+            if cached_doc_dict and cached_doc_dict.get("source", {}).get("durationSeconds") == runtime:
                 _update_job(job_id, status="BUILDING_RAG_INDEX", current_step="Preparing cached lecture workspace")
                 doc = LectureDocument.model_validate(cached_doc_dict)
                 if subject_hint:
@@ -662,10 +669,13 @@ def _execute_youtube_job(job_id: str) -> None:
         detected_title = (video_meta or {}).get("title")
         detected_channel = (video_meta or {}).get("channel")
         detected_subject = None
-        duration_sec = None
+        duration_sec = runtime
         gemini_is_edu = None
         gemini_edu_reason = None
 
+        if cached_evidence and (cached_evidence.get("timeline_version") != 2 or
+                                cached_evidence.get("duration_seconds") != runtime):
+            cached_evidence = None
         if cached_evidence:
             evidence_text = cached_evidence.get("evidence_text", "")
             ingestion_method = cached_evidence.get("ingestion_method", "gemini_video")
@@ -678,7 +688,7 @@ def _execute_youtube_job(job_id: str) -> None:
             models = settings.get_gemini_model_candidates(light=False) if settings.has_gemini() else []
             # Try captions immediately after the first failure, before sending
             # another expensive video request. Never retry a cancelled job.
-            attempts = [*models[:1], None, *models[1:]]
+            attempts = [*models[:1], None, *models[1:]] if runtime else [None]
             errors = []
             for index, model in enumerate(attempts):
                 if _is_job_cancelled(job_id):
@@ -692,6 +702,10 @@ def _execute_youtube_job(job_id: str) -> None:
                         transcript = filter_transcript_by_timeline(transcript, start_time, end_time)
                         if not transcript.strip():
                             raise ValueError("No captions in the requested timeline. Select a different range.")
+                    if not runtime:
+                        last = transcript.strip().splitlines()[-1].split("]", 1)[0]
+                        if parse_time_str_to_seconds(last) - lower >= settings.max_video_duration_minutes * 60:
+                            raise ValueError("Captions exceed the duration limit. Select a shorter timeline.")
                     evidence_text = transcript
                     ingestion_method = "youtube_transcript"
                     break
@@ -702,7 +716,7 @@ def _execute_youtube_job(job_id: str) -> None:
                     extracted = analyze_youtube_video_with_gemini(
                         canonical_url=canonical_url,
                         start_time=start_time if timeline_mode == "custom" else None,
-                        end_time=end_time if timeline_mode == "custom" else None,
+                        end_time=end_time if timeline_mode == "custom" and end_time else f"{runtime // 60}:{runtime % 60:02d}",
                         job_id=job_id,
                         model_name=model,
                         reduced_sampling=index > 0,
@@ -712,18 +726,16 @@ def _execute_youtube_job(job_id: str) -> None:
                     logger.info("Video analysis failed on %s: %s", model, exc)
                     continue
 
+                extracted.segments = [
+                    seg.model_copy(update={"startTime": max(lower, seg.startTime),
+                                           "endTime": min(upper, seg.endTime)})
+                    for seg in extracted.segments
+                    if max(lower, seg.startTime) < min(upper, seg.endTime)
+                ]
                 evidence_text = format_video_evidence_as_transcript(extracted)
                 if not evidence_text:
                     errors.append("Gemini returned no lecture content.")
                     continue
-                duration_sec = extracted.estimatedDurationSeconds
-                if duration_sec and clip_seconds:
-                    duration_sec = min(duration_sec, clip_seconds)
-                if duration_sec and duration_sec > settings.max_video_duration_minutes * 60:
-                    raise ValueError(
-                        f"Video duration (~{duration_sec // 60} min) exceeds the configured "
-                        f"{settings.max_video_duration_minutes}-minute limit. Select a shorter custom timeline range."
-                    )
                 detected_title = extracted.videoTitle or detected_title
                 gemini_is_edu = extracted.isEducational
                 gemini_edu_reason = extracted.educationalReason
@@ -731,6 +743,9 @@ def _execute_youtube_job(job_id: str) -> None:
                 subject_hint = subject_hint or detected_subject
                 break
             else:
+                if not runtime:
+                    raise ValueError("Cannot verify YouTube runtime or retrieve captions. "
+                                     "Configure YOUTUBE_DATA_API_KEY or upload the lecture.")
                 reason = errors[0] if errors else "Direct video analysis is not configured."
                 raise ValueError(f"{reason} YouTube captions could not be retrieved. "
                                  "You can also upload an authorized audio or video file.")
@@ -743,7 +758,7 @@ def _execute_youtube_job(job_id: str) -> None:
                     "evidence_text": evidence_text,
                     "ingestion_method": ingestion_method,
                     "title": detected_title,
-                    "duration_seconds": duration_sec,
+                    "duration_seconds": duration_sec, "timeline_version": 2,
                     "is_educational": gemini_is_edu,
                     "educational_reason": gemini_edu_reason,
                     "subject": detected_subject,
@@ -771,7 +786,7 @@ def _execute_youtube_job(job_id: str) -> None:
                 "evidence_text": evidence_text,
                 "ingestion_method": ingestion_method,
                 "title": detected_title,
-                "duration_seconds": duration_sec,
+                "duration_seconds": duration_sec, "timeline_version": 2,
                 "is_educational": gemini_is_edu,
                 "educational_reason": gemini_edu_reason,
                 "subject": subject_hint,
@@ -786,7 +801,7 @@ def _execute_youtube_job(job_id: str) -> None:
             url=canonical_url,
             title=detected_title,
             channel=detected_channel,
-            durationSeconds=duration_sec,
+            durationSeconds=duration_sec, rangeStart=lower, rangeEnd=upper,
             ingestionMethod=ingestion_method,  # type: ignore[arg-type]
         )
         job["subject_hint"] = subject_hint

@@ -177,6 +177,8 @@ class SourceMetadata(BaseModel):
     channel: Optional[str] = None
     durationSeconds: Optional[int] = Field(default=None, ge=0)
     ingestionMethod: Literal["gemini_video", "youtube_transcript", "groq_whisper"] = "gemini_video"
+    rangeStart: int = 0
+    rangeEnd: Optional[int] = None
     timelineLimited: bool = False
     timelineNote: Optional[str] = None
 

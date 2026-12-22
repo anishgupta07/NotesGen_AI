@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -133,8 +134,37 @@ def normalize_youtube_url(url: str) -> NormalizedYouTubeURL:
     raise ValueError("Could not find a valid YouTube video or playlist ID in the provided URL.")
 
 
+def video_duration(video_id: str) -> Optional[int]:
+    """Use matching video metadata only, never an LLM estimate."""
+    key = get_settings().youtube_data_api_key
+    if key:
+        try:
+            data = requests.get("https://www.googleapis.com/youtube/v3/videos", timeout=6,
+                                params={"part": "contentDetails", "id": video_id, "key": key}).json()
+            for item in data.get("items", []):
+                if item["id"] == video_id:
+                    seconds = _parse_iso8601_duration(item["contentDetails"]["duration"])
+                    if seconds:
+                        return seconds
+        except (requests.RequestException, ValueError, KeyError, TypeError):
+            pass
+    try:
+        page = requests.get("https://www.youtube.com/watch", params={"v": video_id}, timeout=7)
+        for match in re.finditer(r'"videoDetails"\s*:\s*', page.text):
+            details, _ = json.JSONDecoder().raw_decode(page.text, match.end())
+            if details.get("videoId") == video_id and not details.get("isLive"):
+                seconds = int(details.get("lengthSeconds") or 0)
+                if seconds > 0:
+                    return seconds
+    except (requests.RequestException, ValueError, TypeError, AttributeError):
+        pass
+    return None
+
+
 def fetch_video_oembed_metadata(canonical_url: str) -> Dict[str, Any]:
     """Fetch public single-video metadata via YouTube's official unauthenticated oEmbed endpoint."""
+    video_id = extract_youtube_video_id(canonical_url)
+    duration = video_duration(video_id) if video_id else None
     try:
         resp = requests.get(
             "https://www.youtube.com/oembed",
@@ -146,6 +176,7 @@ def fetch_video_oembed_metadata(canonical_url: str) -> Dict[str, Any]:
             return {
                 "title": data.get("title"),
                 "channel": data.get("author_name"),
+                "duration_seconds": duration,
                 "thumbnail_url": data.get("thumbnail_url"),
                 "public": True,
             }
@@ -153,7 +184,7 @@ def fetch_video_oembed_metadata(canonical_url: str) -> Dict[str, Any]:
             return {"public": False, "status_code": resp.status_code}
     except Exception:
         pass
-    return {}
+    return {"duration_seconds": duration} if duration else {}
 
 
 def _parse_iso8601_duration(duration_str: str) -> Optional[int]:

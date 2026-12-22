@@ -330,7 +330,8 @@ def _build_or_restore_outline(
     job_id: Optional[str],
     is_cancelled: Optional[Callable[[], bool]],
 ) -> tuple[LectureOutlineResponse, List[int], List[Chapter]]:
-    fingerprint = hashlib.sha256(evidence_text.encode()).hexdigest()
+    bounds = (source.rangeStart, source.rangeEnd, source.durationSeconds)
+    fingerprint = hashlib.sha256(f"v5{bounds}{outline_prompt}{evidence_text}".encode()).hexdigest()
     if checkpoint.get("fingerprint") == fingerprint:
         outline = LectureOutlineResponse.model_validate(checkpoint["outline"])
         sources = checkpoint["sources"]
@@ -346,7 +347,7 @@ def _build_or_restore_outline(
             system_prompt=outline_prompt,
             user_prompt=(
                 f"Video title hint: {source.title or 'Unknown'}\n"
-                "Cover this entire excerpt. Keep original absolute timestamps.\n"
+                "Use only topics supported here. Keep original absolute timestamps in seconds.\n"
                 f"Lecture Evidence:\n{window}"
             ),
             schema_cls=LectureOutlineResponse,
@@ -358,16 +359,49 @@ def _build_or_restore_outline(
             raise ValueError(f"No chapters identified for excerpt {index + 1}.")
         if outline is None:
             outline = part.model_copy(update={"chapters": []})
-        for item in part.chapters:
+        limit = source.rangeEnd or source.durationSeconds
+        if source.ingestionMethod == "youtube_transcript":
+            stamps = list(_STAMP.finditer(window))
+            if stamps:
+                caption_limit = parse_time_str_to_seconds(stamps[-1][1]) + 1
+                limit = min(limit, caption_limit) if limit else caption_limit
+        for item in sorted(part.chapters, key=lambda entry: entry.startTime):
+            item.startTime = max(source.rangeStart, item.startTime)
+            if limit:
+                item.endTime = min(limit, item.endTime)
+            if item.startTime >= item.endTime:
+                continue
             if len(windows) > 1:
                 item = item.model_copy(update={"id": f"chapter-{len(sources) + 1}"})
             outline.chapters.append(item)
             sources.append(index)
 
-    assert outline is not None
+    if not outline or not outline.chapters:
+        raise ValueError("No chapters match the verified lecture timeline. Try captions or upload the lecture.")
     if save_plan:
         save_plan({"fingerprint": fingerprint, "outline": outline.model_dump(), "sources": sources})
     return outline, sources, []
+
+
+def _bound_chapter(chapter: Chapter) -> Chapter:
+    lo, hi = chapter.startTime, chapter.endTime
+    questions = list(chapter.practiceQuestions)
+    for concept in chapter.concepts:
+        questions.extend(concept.activeRecall)
+        for ref in concept.sourceReferences:
+            if not lo <= ref.startTime < hi:
+                ref.startTime, ref.endTime = lo, hi
+            else:
+                ref.endTime = max(ref.startTime, min(hi, ref.endTime))
+        for block in concept.blocks:
+            if block.startTime is not None and not lo <= block.startTime < hi:
+                block.startTime = block.endTime = None
+            elif block.endTime is not None:
+                block.endTime = max(block.startTime or lo, min(block.endTime, hi))
+    for question in questions:
+        if question.timestamp is None or not lo <= question.timestamp < hi:
+            question.timestamp = lo
+    return chapter
 
 
 def _normalize_chapter(
@@ -460,6 +494,8 @@ def generate_structured_lecture(
     source = source_meta or SourceMetadata()
     outline_prompt = build_outline_prompt(language=language, subject_hint=subject_hint)
 
+    if source.rangeEnd or source.durationSeconds:
+        outline_prompt += f"\nAbsolute time bounds in seconds: {source.rangeStart} to {source.rangeEnd or source.durationSeconds}. Never exceed them."
     windows = _evidence_windows(evidence_text)
     if not windows:
         raise ValueError("No lecture evidence available.")
@@ -541,7 +577,7 @@ def generate_structured_lecture(
             raise ValueError(f"Missing concept content in chapter {idx + 1}.")
 
         chapter_obj = _normalize_chapter(ch_item, ch_id, payload, chapters, multi_window)
-        chapters.append(chapter_obj)
+        chapters.append(_bound_chapter(chapter_obj))
 
         if on_chapter_ready:
             on_chapter_ready(chapter_obj, idx + 1, total_chapters)

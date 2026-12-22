@@ -32,8 +32,8 @@ def build_cache_key(
         "layer": cache_layer,
         "subject_hint": (subject_hint or "").strip(),
         "video_id": video_id,
-        # Refresh chapter prose without paying to reanalyze the same video.
-        "source_version": source_version or ("v3" if cache_layer == "notes" else "v2"),
+        # Older metadata, evidence and documents lack verified timeline bounds.
+        "source_version": source_version or ("v5" if cache_layer == "notes" else "v3"),
         "timeline_start": (timeline_start or "start").strip(),
         "timeline_end": (timeline_end or "end").strip(),
         "language": language.lower(),

@@ -42,7 +42,7 @@ def test_context_includes_only_recent_titles():
     assert _covered_topics([]) == ""
 
 
-def test_only_notes_cache_is_refreshed(isolated_env):
+def test_unverified_timeline_caches_are_refreshed(isolated_env):
     for layer in ("metadata", "evidence", "notes"):
         same = build_cache_key(layer, "abc") == build_cache_key(layer, "abc", source_version="v2")
-        assert same == (layer != "notes")
+        assert not same

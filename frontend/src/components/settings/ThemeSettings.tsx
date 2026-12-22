@@ -1,8 +1,8 @@
 import React from 'react';
 import { OwnerUsage } from './OwnerUsage';
-import type { User } from '../types';
+import type { User } from '../../types';
 import { Moon, PenTool, Sun, Type, X } from 'lucide-react';
-import { NotesFontMode, ThemeMode, UserQuota } from '../types';
+import { NotesFontMode, ThemeMode, UserQuota } from '../../types';
 
 interface ThemeSettingsProps {
   user: User;

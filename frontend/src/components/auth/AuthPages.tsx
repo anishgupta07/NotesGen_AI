@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, BookOpen, Check, Circle, Eye, EyeOff, Loader2, MailCheck } from 'lucide-react';
-import { loginUser, registerUser, removeToken, requestReset, resetPassword } from '../api';
-import type { User } from '../types';
+import { loginUser, registerUser, removeToken, requestReset, resetPassword } from '../../api';
+import type { User } from '../../types';
 import StudyBuddy from './StudyBuddy';
 import './auth.css';
 

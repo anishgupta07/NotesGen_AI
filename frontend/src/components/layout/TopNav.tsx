@@ -11,8 +11,8 @@ import {
   Settings,
   Sun,
 } from 'lucide-react';
-import { ChatDetail, NotesFontMode, ThemeMode, User } from '../types';
-import { getChatTitle } from '../utils/chatTitle';
+import { ChatDetail, NotesFontMode, ThemeMode, User } from '../../types';
+import { getChatTitle } from '../../utils/chatTitle';
 
 interface TopNavProps {
   isSidebarOpen: boolean;

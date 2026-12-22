@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { DiagramBlock } from './DiagramBlock';
+import { DiagramBlock } from '../diagrams/DiagramBlock';
 import ReactMarkdown, { Components } from 'react-markdown';
 import { Loader2, Send } from 'lucide-react';
-import { ChatMessage } from '../types';
+import { ChatMessage } from '../../types';
 
 function makeMarkdownComponents(isDraft: boolean, theme?: 'light' | 'dark'): Components {
   return {

@@ -8,8 +8,8 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { Bookmark as BookmarkType, Chapter, ChatDetail } from '../types';
-import { formatSeconds } from '../utils/formatTime';
+import { Bookmark as BookmarkType, Chapter, ChatDetail } from '../../types';
+import { formatSeconds } from '../../utils/formatTime';
 import { ChatBox } from './ChatBox';
 
 interface StudyCompanionProps {

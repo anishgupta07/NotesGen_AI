@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, Clock, Flag, HelpCircle } from 'lucide-react';
-import { PracticeAttempt, PracticeQuestion } from '../types';
-import { formatSeconds } from '../utils/formatTime';
+import { PracticeAttempt, PracticeQuestion } from '../../types';
+import { formatSeconds } from '../../utils/formatTime';
 
 interface PracticeViewProps {
   questions: PracticeQuestion[];

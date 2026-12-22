@@ -1,8 +1,8 @@
 import React, { useEffect, useId, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { ArrowDown, Minus, Plus } from 'lucide-react';
-import type { ThemeMode } from '../types';
-import { cleanDiagram, type Outline } from '../utils/diagram';
+import type { ThemeMode } from '../../types';
+import { cleanDiagram, type Outline } from '../../utils/diagram';
 
 export function VisualOutline({ outline }: { outline: Outline }) {
   const steps = outline.kind === 'steps';

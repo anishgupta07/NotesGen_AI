@@ -1,4 +1,4 @@
-import { languageLabels } from '../types';
+import { languageLabels } from '../../types';
 import React, { useState } from 'react';
 import {
   Bookmark,
@@ -10,10 +10,10 @@ import {
   Layers,
   Trash2,
 } from 'lucide-react';
-import { Bookmark as BookmarkType, ChatSummary, Folder, PracticeAttempt } from '../types';
-import { getChatTitle } from '../utils/chatTitle';
-import { formatSeconds } from '../utils/formatTime';
-import { SidebarNavKey } from './Sidebar';
+import { Bookmark as BookmarkType, ChatSummary, Folder, PracticeAttempt } from '../../types';
+import { getChatTitle } from '../../utils/chatTitle';
+import { formatSeconds } from '../../utils/formatTime';
+import { SidebarNavKey } from '../layout/Sidebar';
 
 interface LibraryViewProps {
   mode: Exclude<SidebarNavKey, 'home'>;

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, Clock } from 'lucide-react';
-import { Chapter } from '../types';
-import { formatSeconds } from '../utils/formatTime';
+import { Chapter } from '../../types';
+import { formatSeconds } from '../../utils/formatTime';
 
 interface ChapterNavigationProps {
   chapters: Chapter[];

@@ -12,7 +12,7 @@ import {
   sendChatMessage,
   updateChatSession,
 } from '../api';
-import { CenterTab } from '../components/NotesViewer';
+import { CenterTab } from '../components/notes/NotesViewer';
 import { Bookmark, ChatDetail, ChatMessage, PracticeAttempt, User, UserQuota } from '../types';
 import { WebDiagram } from '../utils/webDiagrams';
 

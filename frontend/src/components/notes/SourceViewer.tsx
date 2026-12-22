@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Clock, Eye, FileText } from 'lucide-react';
-import { SourceMetadata } from '../types';
+import { SourceMetadata } from '../../types';
 
 interface SourceViewerProps {
   transcript: string;

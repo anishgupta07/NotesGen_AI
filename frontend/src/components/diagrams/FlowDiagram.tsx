@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Maximize, Minus, Plus, RefreshCw, Workflow, X } from 'lucide-react';
-import type { ContentBlock, ThemeMode } from '../types';
-import { layoutFlow } from '../utils/flow';
+import type { ContentBlock, ThemeMode } from '../../types';
+import { layoutFlow } from '../../utils/flow';
 
 export function FlowAction({ generate, redraw = false }: { generate: () => Promise<void>; redraw?: boolean }) {
   const [busy, setBusy] = useState(false);

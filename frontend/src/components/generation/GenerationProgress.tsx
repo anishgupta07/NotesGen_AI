@@ -1,8 +1,8 @@
 import React from 'react';
 import { AlertCircle, CheckCircle2, Circle, Loader2, XCircle } from 'lucide-react';
-import { WebDiagrams } from './WebDiagrams';
-import { ContentBlock } from './ContentBlock';
-import { GenerationJob, ThemeMode } from '../types';
+import { WebDiagrams } from '../diagrams/WebDiagrams';
+import { ContentBlock } from '../notes/ContentBlock';
+import { GenerationJob, ThemeMode } from '../../types';
 
 interface GenerationProgressProps {
   job: GenerationJob;

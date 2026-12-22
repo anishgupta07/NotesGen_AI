@@ -13,8 +13,8 @@ import {
   Settings,
   User as UserIcon,
 } from 'lucide-react';
-import { ChatSummary, Folder, User } from '../types';
-import { getChatTitle } from '../utils/chatTitle';
+import { ChatSummary, Folder, User } from '../../types';
+import { getChatTitle } from '../../utils/chatTitle';
 
 export type SidebarNavKey = 'home' | 'library' | 'bookmarks' | 'revision' | 'practice';
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { inlineDiagram, type WebDiagram } from '../utils/webDiagrams';
+import { inlineDiagram, type WebDiagram } from '../../utils/webDiagrams';
 
 interface Props {
   title: string;

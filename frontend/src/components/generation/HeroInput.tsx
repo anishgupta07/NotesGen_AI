@@ -1,4 +1,4 @@
-import { languageLabels } from '../types';
+import { languageLabels } from '../../types';
 import React, { useRef, useState } from 'react';
 import {
   ChevronDown,
@@ -19,9 +19,9 @@ import {
   LanguageMode,
   PlaylistDiscovery,
   StudyStyleMode,
-} from '../types';
-import { getChatTitle } from '../utils/chatTitle';
-import { formatSeconds } from '../utils/formatTime';
+} from '../../types';
+import { getChatTitle } from '../../utils/chatTitle';
+import { formatSeconds } from '../../utils/formatTime';
 
 interface HeroInputProps {
   onStartYouTube: (payload: {

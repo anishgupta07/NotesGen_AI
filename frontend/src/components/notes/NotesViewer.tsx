@@ -1,4 +1,4 @@
-import { languageLabels } from '../types';
+import { languageLabels } from '../../types';
 import React, { useMemo, useState } from 'react';
 import ReactMarkdown, { Components } from 'react-markdown';
 import {
@@ -18,15 +18,15 @@ import {
   NotesFontMode,
   PracticeAttempt,
   ThemeMode,
-} from '../types';
-import { getChatTitle } from '../utils/chatTitle';
-import { formatSeconds } from '../utils/formatTime';
-import { DiagramBlock, VisualOutline } from './DiagramBlock';
-import { conceptOutline, isDiagram } from '../utils/diagram';
-import { WebDiagrams } from './WebDiagrams';
+} from '../../types';
+import { getChatTitle } from '../../utils/chatTitle';
+import { formatSeconds } from '../../utils/formatTime';
+import { DiagramBlock, VisualOutline } from '../diagrams/DiagramBlock';
+import { conceptOutline, isDiagram } from '../../utils/diagram';
+import { WebDiagrams } from '../diagrams/WebDiagrams';
 import { ContentBlock } from './ContentBlock';
-import { PracticeView } from './PracticeView';
-import { RevisionView } from './RevisionView';
+import { PracticeView } from '../study/PracticeView';
+import { RevisionView } from '../study/RevisionView';
 import { SourceViewer } from './SourceViewer';
 
 export type CenterTab = 'understand' | 'revise' | 'practice' | 'source';
@@ -36,7 +36,7 @@ interface NotesViewerProps {
   onRebuild: (chat: ChatDetail) => void;
   rebuilding: boolean;
   onFlow: (conceptId: string, index?: number) => Promise<void>;
-  onDiagramChange: (conceptId: string, diagram: import('../utils/webDiagrams').WebDiagram | null) => Promise<void>;
+  onDiagramChange: (conceptId: string, diagram: import('../../utils/webDiagrams').WebDiagram | null) => Promise<void>;
   theme: ThemeMode;
   notesFont: NotesFontMode;
   activeTab: CenterTab;

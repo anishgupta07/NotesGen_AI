@@ -11,16 +11,16 @@ import {
   renameFolderApi,
   updateChatSession,
 } from './api';
-import { LoginPage, SignupPage } from './components/AuthPages';
-import { ChapterNavigation } from './components/ChapterNavigation';
-import { GenerationProgress } from './components/GenerationProgress';
-import { HeroInput } from './components/HeroInput';
-import { LibraryView } from './components/LibraryView';
-import { NotesViewer } from './components/NotesViewer';
-import { Sidebar, SidebarNavKey } from './components/Sidebar';
-import { StudyCompanion } from './components/StudyCompanion';
-import { ThemeSettings } from './components/ThemeSettings';
-import { TopNav } from './components/TopNav';
+import { LoginPage, SignupPage } from './components/auth/AuthPages';
+import { ChapterNavigation } from './components/notes/ChapterNavigation';
+import { GenerationProgress } from './components/generation/GenerationProgress';
+import { HeroInput } from './components/generation/HeroInput';
+import { LibraryView } from './components/library/LibraryView';
+import { NotesViewer } from './components/notes/NotesViewer';
+import { Sidebar, SidebarNavKey } from './components/layout/Sidebar';
+import { StudyCompanion } from './components/study/StudyCompanion';
+import { ThemeSettings } from './components/settings/ThemeSettings';
+import { TopNav } from './components/layout/TopNav';
 import { useActiveLecture } from './hooks/useActiveLecture';
 import { useJobStream } from './hooks/useJobStream';
 import { useThemePreferences } from './hooks/useThemePreferences';

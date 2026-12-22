@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CheckSquare, Layers, RotateCw } from 'lucide-react';
-import { Chapter, RevisionItem } from '../types';
-import { FormulaBlock } from './FormulaBlock';
+import { Chapter, RevisionItem } from '../../types';
+import { FormulaBlock } from '../notes/FormulaBlock';
 
 interface RevisionViewProps {
   chapters: Chapter[];

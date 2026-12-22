@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiRequest } from '../api';
+import { apiRequest } from '../../api';
 
 type Report = {
   month: string;

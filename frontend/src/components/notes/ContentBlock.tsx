@@ -8,13 +8,13 @@ import {
   Lightbulb,
   Sparkles,
 } from 'lucide-react';
-import { conceptOutline, diagramSource, isDiagram } from '../utils/diagram';
-import { ContentBlock as ContentBlockType, ThemeMode, Concept } from '../types';
+import { conceptOutline, diagramSource, isDiagram } from '../../utils/diagram';
+import { ContentBlock as ContentBlockType, ThemeMode, Concept } from '../../types';
 import { CodeBlock } from './CodeBlock';
-import { FlowDiagram } from './FlowDiagram';
-import { DiagramBlock } from './DiagramBlock';
+import { FlowDiagram } from '../diagrams/FlowDiagram';
+import { DiagramBlock } from '../diagrams/DiagramBlock';
 import { FormulaBlock } from './FormulaBlock';
-import { formatSeconds } from '../utils/formatTime';
+import { formatSeconds } from '../../utils/formatTime';
 
 interface ContentBlockProps {
   onFlow?: () => Promise<void>;

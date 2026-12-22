@@ -41,7 +41,7 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
   onCancel,
   onBackHome,
 }) => {
-  const activeIndex = STATUS_INDEX[job.status] ?? 0;
+  const activeIndex = STATUS_INDEX[job.status] ?? (job.total_chapters ? STATUS_INDEX.GENERATING_NOTES : 0);
   const isTerminal = (job.status === 'FAILED' || job.status === 'PARTIALLY_COMPLETED') || job.status === 'CANCELLED' || job.status === 'COMPLETED';
   const partialChapters = job.partial_result?.chapters || [];
 
@@ -91,7 +91,9 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
             const isActive = activeIndex === idx && !isTerminal;
             const label =
               stage.key === 'GENERATING_NOTES' && job.total_chapters
-                ? `Generating chapter ${Math.min((job.completed_chapters || 0) + 1, job.total_chapters)} of ${job.total_chapters}...`
+                ? isTerminal || isDone
+                  ? `${job.completed_chapters || 0} of ${job.total_chapters} chapters generated`
+                  : `Generating chapter ${Math.min((job.completed_chapters || 0) + 1, job.total_chapters)} of ${job.total_chapters}...`
                 : stage.key === 'IDENTIFYING_CHAPTERS' && isDone && job.total_chapters
                 ? `${job.total_chapters} chapters identified`
                 : stage.label;

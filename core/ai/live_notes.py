@@ -73,6 +73,21 @@ def _readable(raw):
     return "\n\n".join(lines)
 
 
+class RepetitiveOutput(ValueError):
+    """Stop a looping chapter before publishing more text or attempting JSON repair."""
+
+
+# Stay inside a single prose string. Avoid repeated numbers in dry runs and formulas.
+_LOOP = re.compile(
+    r"\b(?:([^\W\d_]{3,}\s+)\1{5,}|((?:[^\W\d_]+[ ,.?!;:\s-]+){4,32})\2{2,}"
+    r"|((?:[^\W\d_]+[ ,.?!;:\s-]+){2,3})\3{4,})", re.I,
+)
+
+
+def is_looping(text: str) -> bool:
+    return bool(_LOOP.search(text + " "))
+
+
 def collect_chapter(chunks, job_id, title, provider):
     """Publish readable snapshots without writing partial model JSON to the database."""
     clear_draft(job_id)
@@ -80,6 +95,7 @@ def collect_chapter(chunks, job_id, title, provider):
     last = None
     next_update = 0
     usage_chunk = None
+    checked = 0
     for last in chunks:
         if getattr(last, "usage_metadata", None) or (getattr(last, "response_metadata", None) or {}).get("token_usage"):
             usage_chunk = last
@@ -87,12 +103,24 @@ def collect_chapter(chunks, job_id, title, provider):
         if not delta:
             continue
         raw += delta
+        # Include overlap for phrases split across response chunks.
+        if len(raw) - checked >= 96 or monotonic() >= next_update:
+            if is_looping(raw[max(0, checked - 1500):]):
+                clear_draft(job_id)
+                close = getattr(chunks, "close", None)
+                if close:
+                    close()
+                raise RepetitiveOutput("Repeated lecture text detected. Please retry this chapter.")
+            checked = len(raw)
         if monotonic() >= next_update:
             text = _readable(raw)
             if text:
                 with _lock:
                     _drafts[job_id] = {"title": title, "text": text}
             next_update = monotonic() + 0.08
+    if is_looping(raw[max(0, checked - 1500):]):
+        clear_draft(job_id)
+        raise RepetitiveOutput("Repeated lecture text detected. Please retry this chapter.")
     if not raw.strip():
         raise ValueError("The provider returned an empty chapter.")
     return usage_chunk if usage_chunk is not None else last, raw

@@ -207,6 +207,39 @@ cd frontend && npm run build
 
 ---
 
+## Lecture timing and language
+
+For YouTube, set YOUTUBE_DATA_API_KEY on the server for reliable duration metadata.
+The app can also read a matching public YouTube player duration. If neither is
+available it uses timestamped captions only. Without either timing source, upload
+the lecture. Existing YouTube notes offer a new full-video copy and retain the
+original notes, bookmarks and progress.
+
+Choose English, Hinglish or Hinglish + English when starting a lecture. My Library
+groups the results by language within the current subject and search filter.
+Bilingual chapters pair a Hinglish intuition with English explanations and share
+code, diagrams and quizzes. Automatic diagrams use the chapter response first
+and allow one extra flow request per chapter when a process needs one.
+
+## Owner usage dashboard
+
+1. After deploying, sign in and open Settings → Account ID. Copy the ID from
+   your own account to NOTES_OWNER_USER_ID in the web service environment.
+   Leaving this unset disables access. Never use an email address for this value.
+2. Optionally set GEMINI_MONTHLY_TOKEN_BUDGET and GROQ_MONTHLY_TOKEN_BUDGET
+   to nonnegative integer token counts for reporting. Redeploy and log in again.
+3. Open Settings → Owner dashboard. Expand a provider for per-model and per-task
+   totals. Usage covers all users for the current UTC month from deployment.
+   These are planning budgets, not hard caps or provider balances. Calls without
+   usage metadata and audio billed in minutes are excluded. Provider totals
+   can include additional tokens beyond visible input and output.
+
+Gemini extracts video evidence. With both keys configured, Groq handles the
+first attempt at structured text generation, including explanations and flows.
+Set NOTES_TEXT_PROVIDER=gemini to reverse the structured text preference.
+Fallback and repair requests can consume tokens. Reuse cached evidence across
+languages and avoid forcing regeneration when changing the output format.
+
 ## Login and signup
 
 Use /login for existing accounts and /signup for new accounts. The app checks

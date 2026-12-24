@@ -1,3 +1,4 @@
+import { recallPoints } from '../../utils/study';
 import { languageLabels } from '../../types';
 import React, { useMemo, useState } from 'react';
 import ReactMarkdown, { Components } from 'react-markdown';
@@ -83,6 +84,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
   understoodChapters,
   bookmarkedConceptIds,
 }) => {
+  const quick = chat.note_style === 'cheatsheet';
   const [chapterViewScope, setChapterViewScope] = useState<'active' | 'all'>('all');
   const legacyMarkdownComponents = useMemo<Components>(
     () => ({
@@ -229,7 +231,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
             {structured?.source?.rangeStart != null && structured.source.durationSeconds && (
               <p className="text-xs text-[var(--ng-muted)]">Video length · {formatSeconds(structured.source.durationSeconds)}</p>
             )}
-            {chat.coverage_report?.notes && (
+            {!quick && chat.coverage_report?.notes && (
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ng-muted)] pt-1">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--ng-surface-alt)] border border-[var(--ng-border)]">
                   <Eye className="w-3 h-3 text-[var(--ng-learning)]" />
@@ -289,14 +291,14 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                           </button>
                         </div>
 
-                        {ch.concepts.length > 0 && !ch.concepts.some(c => c.blocks.some(isDiagram)) && (
+                        {!quick && ch.concepts.length > 0 && !ch.concepts.some(c => c.blocks.some(isDiagram)) && (
                           <VisualOutline outline={ch.concepts.length === 1 ? conceptOutline(ch.concepts[0]) : {
                             kind: 'map', title: ch.title,
                             nodes: ch.concepts.map(c => ({ label: c.title, detail: c.summary || '' })),
                           }} />
                         )}
 
-                        {(ch.objectives.length > 0 || ch.prerequisites.length > 0) && (
+                        {!quick && (ch.objectives.length > 0 || ch.prerequisites.length > 0) && (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                             {ch.objectives.length > 0 && (
                               <div className="rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-3.5">
@@ -340,7 +342,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                     <h3 className="text-lg font-serif font-semibold text-[var(--ng-text)]">
                                       {concept.title}
                                     </h3>
-                                    {concept.summary && (hasProseLoop(concept.summary) ? <RepeatedText text={concept.summary} /> :
+                                    {!quick && concept.summary && (hasProseLoop(concept.summary) ? <RepeatedText text={concept.summary} /> :
                                       <p className="text-sm text-[var(--ng-muted)] mt-0.5 leading-relaxed">
                                         {concept.summary}
                                       </p>
@@ -379,10 +381,13 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                   </div>
                                 </div>
 
-                                {chat.diagrams?.[concept.id] && <WebDiagrams key={chat.id + ':' + concept.id} title={concept.title}
+                                {!quick && chat.diagrams?.[concept.id] && <WebDiagrams key={chat.id + ':' + concept.id} title={concept.title}
                                   saved={chat.diagrams[concept.id]} onSave={diagram => onDiagramChange(concept.id, diagram)} />}
                                 <div className="space-y-1">
-                                  {concept.blocks.map((block, bIdx) => (
+                                  {quick && <ul className="ml-5 list-disc space-y-1.5 text-[15px] leading-6 marker:text-[var(--ng-accent)]">
+                                    {recallPoints(concept).map(point => <li key={point}>{point}</li>)}
+                                  </ul>}
+                                  {concept.blocks.map((block, bIdx) => (!quick || block.type === 'formula') && (
                                     <ContentBlock
                                       key={bIdx}
                                       onFlow={() => onFlow(concept.id, bIdx)}
@@ -398,7 +403,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                           })}
                         </div>
 
-                        {ch.takeaways.length > 0 && (
+                        {(!quick || !ch.concepts.length) && ch.takeaways.length > 0 && (
                           <div className="rounded-xl border border-emerald-600/30 bg-emerald-500/8 p-4">
                             <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 mb-2">
                               Chapter Key Takeaways

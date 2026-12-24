@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
-import { CheckSquare, Layers, RotateCw } from 'lucide-react';
-import { Chapter, RevisionItem } from '../../types';
+import { useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import type { Chapter, RevisionItem } from '../../types';
+import { revisionGroups } from '../../utils/study';
 import { FormulaBlock } from '../notes/FormulaBlock';
 
 interface RevisionViewProps {
@@ -9,185 +10,99 @@ interface RevisionViewProps {
   activeChapterId: string;
 }
 
-export const RevisionView: React.FC<RevisionViewProps> = ({
-  chapters,
-  revisionSummary,
-  activeChapterId,
-}) => {
-  const [scope, setScope] = useState<'all' | 'chapter'>('all');
-  const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
-  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+function RevisionDetail({ item }: { item: RevisionItem }) {
+  if (item.type === 'flashcard' || (item.front && item.back)) {
+    return (
+      <details className="group rounded-xl bg-[var(--ng-surface-alt)] px-4 py-3">
+        <summary className="flex cursor-pointer items-center justify-between gap-3 font-medium">
+          {item.front || item.title}
+          <ChevronDown size={16} className="shrink-0 text-[var(--ng-accent)] group-open:rotate-180" />
+        </summary>
+        <p className="mt-2 border-t border-[var(--ng-border)] pt-2">{item.back || item.content}</p>
+      </details>
+    );
+  }
+  if (item.type === 'formula' || item.formula) {
+    return <div>
+      <FormulaBlock formula={item.formula || item.content} title={item.title} />
+      {item.formula && item.content !== item.formula && <p>{item.content}</p>}
+    </div>;
+  }
+  return <div className="border-l-2 border-[var(--ng-accent)] pl-3">
+    <h4 className="font-semibold">{item.title}</h4>
+    <p className="whitespace-pre-line">{item.content}</p>
+    {!!item.rows?.length && item.headers && <div className="mt-2 overflow-x-auto">
+      <table className="w-full text-left">
+        <thead><tr>{item.headers.map((cell, i) => <th key={i} className="p-2">{cell}</th>)}</tr></thead>
+        <tbody>{item.rows.map((row, i) => <tr key={i} className="border-t border-[var(--ng-border)]">
+          {row.map((cell, j) => <td key={j} className="p-2">{cell}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>}
+  </div>;
+}
 
-  const items = useMemo(() => {
-    const base =
-      revisionSummary.length > 0
-        ? revisionSummary
-        : chapters.flatMap((ch) =>
-            ch.revision.map((r) => ({ ...r, chapterId: r.chapterId || ch.id }))
-          );
-    if (scope === 'chapter') {
-      return base.filter((item) => item.chapterId === activeChapterId);
-    }
-    return base;
-  }, [revisionSummary, chapters, scope, activeChapterId]);
+export function RevisionView({ chapters, revisionSummary, activeChapterId }: RevisionViewProps) {
+  const [current, setCurrent] = useState(false);
+  const [mode, setMode] = useState('Key points');
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const groups = useMemo(() => revisionGroups(chapters, revisionSummary), [chapters, revisionSummary]);
+  const sections = [
+    { label: 'Key points', match: (r: RevisionItem) =>
+      r.type !== 'flashcard' && !r.formula && r.type !== 'formula' && !(r.front && r.back) },
+    { label: 'Formulas', match: (r: RevisionItem) => r.type === 'formula' || !!r.formula },
+    { label: 'Flashcards', match: (r: RevisionItem) => r.type === 'flashcard' || !!(r.front && r.back) },
+  ].map(({ label, match }) => {
+    const content = groups.filter(g => !current || g.id === activeChapterId).map(g => ({
+      ...g, points: label === 'Key points' ? g.points : [], details: g.details.filter(match),
+    })).filter(g => g.points.length || g.details.length);
+    return { label, content };
+  }).filter(section => section.content.length);
+  const selected = sections.find(s => s.label === mode) ?? sections[0];
+  const ids = selected?.content.flatMap(g => g.points.map((_, i) => g.id + ':' + i)) ?? [];
+  const done = ids.filter(id => checked.has(id)).length;
 
-  const { flashcards, formulas, summariesAndMistakes } = useMemo(() => {
-    const fc: RevisionItem[] = [];
-    const fm: RevisionItem[] = [];
-    const other: RevisionItem[] = [];
-    for (const item of items) {
-      if (item.type === 'flashcard' || (item.front && item.back)) fc.push(item);
-      else if (item.type === 'formula' || item.formula) fm.push(item);
-      else other.push(item);
-    }
-    return { flashcards: fc, formulas: fm, summariesAndMistakes: other };
-  }, [items]);
-
-  const checklist = useMemo(() => {
-    const targetChapters = scope === 'chapter' ? chapters.filter((c) => c.id === activeChapterId) : chapters;
-    return targetChapters.flatMap((ch) => ch.takeaways.map((t, idx) => ({ id: `${ch.id}-${idx}`, text: t, chTitle: ch.title })));
-  }, [chapters, scope, activeChapterId]);
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-serif font-bold text-[var(--ng-text)]">Rapid Revision Sheet</h2>
-          <p className="text-xs text-[var(--ng-muted)]">
-            Concise intuitions, formulas, common mistakes, and active-recall flashcards
-          </p>
-        </div>
-        <div className="flex p-1 rounded-xl bg-[var(--ng-surface-alt)] border border-[var(--ng-border)] text-xs">
-          <button
-            type="button"
-            onClick={() => setScope('all')}
-            className={`px-3 py-1 rounded-lg font-medium transition cursor-pointer ${
-              scope === 'all' ? 'bg-[var(--ng-surface)] text-[var(--ng-text)] shadow-2xs' : 'text-[var(--ng-muted)]'
-            }`}
-          >
-            Full Lecture
-          </button>
-          <button
-            type="button"
-            onClick={() => setScope('chapter')}
-            className={`px-3 py-1 rounded-lg font-medium transition cursor-pointer ${
-              scope === 'chapter' ? 'bg-[var(--ng-surface)] text-[var(--ng-text)] shadow-2xs' : 'text-[var(--ng-muted)]'
-            }`}
-          >
-            Current Chapter
-          </button>
-        </div>
-      </div>
-
-      {/* Flashcards */}
-      {flashcards.length > 0 && (
-        <section className="ng-enter space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
-            <Layers className="w-3.5 h-3.5" />
-            <span>Flashcards (Click to flip)</span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {flashcards.map((card, idx) => {
-              const key = card.id || `fc-${idx}`;
-              const isFlipped = !!flippedCards[key];
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setFlippedCards((prev) => ({ ...prev, [key]: !prev[key] }))}
-                  className="text-left p-4 rounded-2xl border border-purple-500/30 bg-purple-500/5 hover:border-purple-500/60 transition cursor-pointer min-h-[120px] flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
-                    <span>{isFlipped ? 'Answer' : 'Prompt'}</span>
-                    <RotateCw className="w-3 h-3" />
-                  </div>
-                  <div className="text-sm font-medium text-[var(--ng-text)] my-2 leading-relaxed">
-                    {isFlipped ? card.back || card.content : card.front || card.title}
-                  </div>
-                  <div className="text-[10px] text-[var(--ng-muted)]">
-                    {isFlipped ? 'Click to see prompt' : 'Click to reveal answer'}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Key Formulas */}
-      {formulas.length > 0 && (
-        <section className="ng-enter space-y-2">
-          <div className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-            Important Formulas
-          </div>
-          {formulas.map((f, idx) => (
-            <div key={f.id || `fm-${idx}`}>
-              <FormulaBlock formula={f.formula || f.content} title={f.title} />
-              {f.formula && f.content && (
-                <p className="text-xs text-[var(--ng-muted)] -mt-1 mb-2">{f.content}</p>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
-
-      {/* Summaries, Definitions, Intuitions, Mistakes */}
-      {summariesAndMistakes.length > 0 && (
-        <section className="ng-enter space-y-2.5">
-          <div className="text-xs font-bold uppercase tracking-wider text-[var(--ng-muted)]">
-            High-Yield Notes & Common Pitfalls
-          </div>
-          {summariesAndMistakes.map((item, idx) => (
-            <div
-              key={item.id || `rev-${idx}`}
-              className={`rounded-xl border p-4 ${
-                item.type === 'mistake'
-                  ? 'border-red-500/30 bg-red-500/5'
-                  : 'border-[var(--ng-border)] bg-[var(--ng-surface)]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-sm font-semibold text-[var(--ng-text)]">{item.title}</span>
-                <span className="text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[var(--ng-surface-alt)] text-[var(--ng-muted)]">
-                  {item.type}
-                </span>
-              </div>
-              <p className="text-sm text-[var(--ng-text)] leading-relaxed whitespace-pre-line">{item.content}</p>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {/* Final Revision Checklist */}
-      {checklist.length > 0 && (
-        <section className="ng-enter rounded-2xl border border-emerald-600/30 bg-emerald-500/5 p-4 space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-            <CheckSquare className="w-3.5 h-3.5" />
-            <span>Final Revision Checklist</span>
-          </div>
-          <div className="space-y-2">
-            {checklist.map((c) => (
-              <label key={c.id} className="flex items-start gap-2.5 text-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!!checkedItems[c.id]}
-                  onChange={() => setCheckedItems((prev) => ({ ...prev, [c.id]: !prev[c.id] }))}
-                  className="mt-1 accent-[var(--ng-learning)]"
-                />
-                <span className={checkedItems[c.id] ? 'line-through text-[var(--ng-muted)]' : 'text-[var(--ng-text)]'}>
-                  {c.text}
-                </span>
-              </label>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {items.length === 0 && checklist.length === 0 && (
-        <div className="rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-8 text-center text-sm text-[var(--ng-muted)]">
-          No revision items available for this selection yet.
-        </div>
-      )}
-    </div>
-  );
-};
+  return <div className="space-y-5 text-[var(--ng-text)]">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="font-serif text-2xl font-bold">Revision</h2>
+      {activeChapterId && <select aria-label="Revision scope" value={current ? 'chapter' : 'all'}
+        onChange={e => setCurrent(e.target.value === 'chapter')}
+        className="rounded-lg border border-[var(--ng-border)] bg-[var(--ng-surface)] p-2 text-sm">
+        <option value="all">Full lecture</option>
+        <option value="chapter">Current chapter</option>
+      </select>}
+    </header>
+    {sections.length > 1 && <div className="flex flex-wrap gap-2">
+      {sections.map(s => <button key={s.label} type="button" aria-pressed={s === selected}
+        onClick={() => setMode(s.label)}
+        className="cursor-pointer rounded-full bg-[var(--ng-surface-alt)] px-4 py-2 text-sm aria-pressed:bg-[var(--ng-button)] aria-pressed:text-white">
+        {s.label}
+      </button>)}
+    </div>}
+    {!selected && <p className="text-sm text-[var(--ng-muted)]">No revision items in this selection.</p>}
+    {ids.length > 0 && <div className="flex items-center gap-3 text-xs text-[var(--ng-muted)]">
+      <progress aria-label="Points reviewed" className="h-1.5 min-w-0 flex-1 accent-[var(--ng-learning)]" max={ids.length} value={done} />
+      {done} of {ids.length} reviewed
+      {done > 0 && <button className="cursor-pointer text-[var(--ng-accent)]" onClick={() =>
+        setChecked(prev => new Set([...prev].filter(id => !ids.includes(id))))}>Reset</button>}
+    </div>}
+    {selected?.content.map(group => <section key={group.id}
+      className="space-y-3 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-5 text-[15px] leading-6">
+      <h3 className="font-serif text-lg font-bold">{group.title}</h3>
+      {group.points.map((point, i) => {
+        const id = group.id + ':' + i;
+        return <label key={id} className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--ng-learning)]"
+            checked={checked.has(id)} onChange={() => setChecked(prev => {
+              const next = new Set(prev);
+              if (next.has(id)) next.delete(id);
+              else next.add(id);
+              return next;
+            })} />
+          <span className={checked.has(id) ? 'text-[var(--ng-muted)]' : ''}>{point}</span>
+        </label>;
+      })}
+      {group.details.map((item, i) => <RevisionDetail key={item.id || i} item={item} />)}
+    </section>)}
+  </div>;
+}

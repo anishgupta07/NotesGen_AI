@@ -7,12 +7,15 @@ import {
   NotebookPen,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Bookmark as BookmarkType, Chapter, ChatDetail } from '../../types';
 import { formatSeconds } from '../../utils/formatTime';
 import { ChatBox } from './ChatBox';
 
 interface StudyCompanionProps {
+  visible: boolean;
+  onClose: () => void;
   theme: 'light' | 'dark';
   chat: ChatDetail;
   activeChapter?: Chapter;
@@ -29,6 +32,8 @@ type CompanionTab = 'tutor' | 'notes' | 'bookmarks' | 'takeaways';
 
 export const StudyCompanion: React.FC<StudyCompanionProps> = ({
   chat,
+  visible,
+  onClose,
   theme,
   activeChapter,
   seekToSeconds,
@@ -40,6 +45,10 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
   onSeekTimestamp,
 }) => {
   const [tab, setTab] = useState<CompanionTab>('tutor');
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (visible) closeRef.current?.focus({ preventScroll: true });
+  }, [visible]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const chapterKey = activeChapter?.id || 'general';
@@ -55,7 +64,6 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
   }, [existingNote, chapterKey]);
 
   const videoId = getVideoId(chat);
-
   // Seek embedded YouTube iframe via official postMessage command without reloading
   useEffect(() => {
     if (seekToSeconds === null || !iframeRef.current?.contentWindow) return;
@@ -88,18 +96,15 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
 
   return (
     <aside className="h-full flex flex-col bg-[var(--ng-surface)] border-l border-[var(--ng-border)] text-[var(--ng-text)] overflow-hidden">
-      {/* Embedded YouTube Player where supported */}
-      {videoId && (
+      <div className="flex items-center justify-between border-b border-[var(--ng-border)] px-4 py-2">
+        <h2 className="text-sm font-semibold">Study companion</h2>
+        <button type="button" ref={closeRef} onClick={onClose} aria-label="Close study companion"
+          className="cursor-pointer rounded-lg p-2 hover:bg-[var(--ng-surface-alt)]"><X size={16} /></button>
+      </div>
+      {visible && videoId && (
         <div className="p-3 border-b border-[var(--ng-border)] bg-[var(--ng-bg)] shrink-0">
           <div className="aspect-video w-full rounded-xl overflow-hidden bg-black border border-[var(--ng-border)]">
-            <iframe
-              ref={iframeRef}
-              className="w-full h-full"
-              src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&rel=0`}
-              title={chat.title}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
+            <LecturePlayer iframeRef={iframeRef} videoId={videoId} title={chat.title} seconds={seekToSeconds} />
           </div>
         </div>
       )}
@@ -233,4 +238,24 @@ function getVideoId(chat: ChatDetail): string | null {
   const raw = chat.video_url || '';
   const match = raw.match(/(?:v=|youtu\.be\/|shorts\/|live\/)([0-9A-Za-z_-]{11})/);
   return match ? match[1] : null;
+}
+
+// Capture the first seek in the URL while the iframe API loads. Later seeks use postMessage.
+function LecturePlayer({ iframeRef, videoId, title, seconds }: {
+  iframeRef: React.RefObject<HTMLIFrameElement | null>;
+  videoId: string;
+  title: string;
+  seconds: number | null;
+}) {
+  const [start] = useState(() => Math.max(0, Math.floor(seconds ?? 0)));
+  return (
+    <iframe
+      ref={iframeRef}
+      className="w-full h-full"
+      src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&rel=0&start=${start}`}
+      title={title}
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowFullScreen
+    />
+  );
 }

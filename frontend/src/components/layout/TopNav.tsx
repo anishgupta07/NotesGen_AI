@@ -7,7 +7,7 @@ import {
   Minimize2,
   Moon,
   PanelLeft,
-  PanelRight,
+  MessageCircleQuestion,
   Settings,
   Sun,
 } from 'lucide-react';
@@ -138,9 +138,13 @@ export const TopNav: React.FC<TopNavProps> = ({
                   ? 'border-[var(--ng-accent)]/40 bg-[var(--ng-surface)] text-[var(--ng-text)]'
                   : 'border-[var(--ng-border)] text-[var(--ng-muted)]'
               }`}
-              title="Toggle study companion"
+              id="toggle-tutor"
+              aria-controls="study-companion"
+              aria-expanded={showRightPanel && !focusMode}
+              aria-label="Ask AI about this lecture"
+              title="Ask AI, watch lecture or view saved notes"
             >
-              <PanelRight className="w-3.5 h-3.5" />
+              <MessageCircleQuestion className="w-5 h-5 text-[var(--ng-accent)]" />
             </button>
 
             <button

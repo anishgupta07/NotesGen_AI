@@ -43,7 +43,7 @@ export const App: React.FC = () => {
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
   const [showLeftPanel, setShowLeftPanel] = useState(true);
-  const [showRightPanel, setShowRightPanel] = useState(true);
+  const [showRightPanel, setShowRightPanel] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
 
   const prefsRef = useRef<(user: User) => void>(() => {});
@@ -69,9 +69,24 @@ export const App: React.FC = () => {
     onChatProgressUpdated: (chatId, progress) =>
       session.setChats((prev) => prev.map((c) => (c.id === chatId ? { ...c, progress } : c))),
     onEnsureRightPanelVisible: () => {
-      if (!showRightPanel && !focusMode) setShowRightPanel(true);
+      setFocusMode(false);
+      setShowRightPanel(true);
     },
   });
+
+  useEffect(() => setShowRightPanel(false), [lecture.activeChat?.id]);
+
+  useEffect(() => {
+    if (!showRightPanel) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowRightPanel(false);
+        document.getElementById('toggle-tutor')?.focus();
+      }
+    };
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, [showRightPanel]);
 
   const jobs = useJobStream({
     currentUser: session.currentUser,
@@ -202,7 +217,7 @@ export const App: React.FC = () => {
           }}
           onToggleRightPanel={() => {
             setFocusMode(false);
-            setShowRightPanel(!showRightPanel);
+            setShowRightPanel(focusMode || !showRightPanel);
           }}
           focusMode={focusMode}
           onToggleFocusMode={() => setFocusMode(!focusMode)}
@@ -330,25 +345,29 @@ export const App: React.FC = () => {
               </div>
 
               {!focusMode && showRightPanel && (
-                <>
-                  <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setShowRightPanel(false)} />
-                  <div className="fixed inset-y-14 right-0 z-40 w-full max-w-sm md:static md:z-auto md:w-80 xl:w-96 shrink-0 h-[calc(100vh-3.5rem)] md:h-full overflow-hidden shadow-xl md:shadow-none">
-                    <StudyCompanion
-                      key={lecture.activeChat.id}
-                      theme={theme}
-                      chat={lecture.activeChat}
-                      activeChapter={lecture.activeChapter}
-                      seekToSeconds={lecture.seekSeconds}
-                      seekTrigger={lecture.seekTrigger}
-                      onSendMessage={lecture.handleSendChatMessage}
-                      isSendingChat={lecture.sendingChatId === lecture.activeChat.id}
-                      onSavePersonalNote={lecture.handleSavePersonalNote}
-                      onDeleteBookmark={lecture.handleDeleteBookmarkFromChat}
-                      onSeekTimestamp={lecture.handleSeekTimestamp}
-                    />
-                  </div>
-                </>
+                <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setShowRightPanel(false)} />
               )}
+              <div id="study-companion" hidden={focusMode || !showRightPanel}
+                className="fixed top-14 bottom-0 right-0 z-40 w-full max-w-sm md:static md:z-auto md:w-80 xl:w-96 shrink-0 md:h-full overflow-hidden shadow-xl md:shadow-none">
+                <StudyCompanion
+                  visible={!focusMode && showRightPanel}
+                  onClose={() => {
+                    setShowRightPanel(false);
+                    document.getElementById('toggle-tutor')?.focus();
+                  }}
+                  key={lecture.activeChat.id}
+                  theme={theme}
+                  chat={lecture.activeChat}
+                  activeChapter={lecture.activeChapter}
+                  seekToSeconds={lecture.seekSeconds}
+                  seekTrigger={lecture.seekTrigger}
+                  onSendMessage={lecture.handleSendChatMessage}
+                  isSendingChat={lecture.sendingChatId === lecture.activeChat.id}
+                  onSavePersonalNote={lecture.handleSavePersonalNote}
+                  onDeleteBookmark={lecture.handleDeleteBookmarkFromChat}
+                  onSeekTimestamp={lecture.handleSeekTimestamp}
+                />
+              </div>
             </div>
           ) : activeNav !== 'home' ? (
             <div className="h-full overflow-y-auto">

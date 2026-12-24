@@ -75,18 +75,20 @@ def evaluate_lecture_document(doc: LectureDocument) -> Dict[str, Any]:
     for ch in doc.chapters:
         for concept in ch.concepts:
             for blk in concept.blocks:
-                if blk.content and len(blk.content.strip()) > 30:
-                    block_texts.append(re.sub(r"\s+", " ", blk.content.strip().lower()))
+                lines = blk.items if blk.type in {"bullet_list", "step_list"} else [blk.content]
+                for line in lines or []:
+                    if line and len(line.strip()) > 30:
+                        block_texts.append(re.sub(r"\s+", " ", line.strip().lower()))
     unique_count = len(set(block_texts))
-    repetition_free_score = round(unique_count / max(1, len(block_texts)), 2)
+    repetition_free_score = round(unique_count / len(block_texts), 2) if block_texts else 1.0
 
     # 6. Language consistency (English vs Hinglish marker check)
     sample_text = " ".join(
-        (blk.content or "")
+        (blk.content or " ".join(blk.items or []))
         for ch in doc.chapters
         for concept in ch.concepts
         for blk in concept.blocks
-        if blk.type in {"paragraph", "intuition", "analogy", "definition"}
+        if blk.type in {"paragraph", "intuition", "analogy", "definition", "bullet_list", "step_list"}
     ).lower()
     hinglish_hits = sum(1 for w in re.findall(r"[a-z]+", sample_text) if w in _HINGLISH_MARKERS)
     if doc.language == "bilingual":

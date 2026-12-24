@@ -14,5 +14,6 @@ bilingual: |-
   Use English headings. Fill hinglishExplanation with 1-2 short, natural Roman Hindi sentences
   explaining why the idea matters, keeping technical terms in English. Fill englishExplanation
   with a precise beginner-friendly technical definition. Never translate the entire lesson twice.
-  Use shared English blocks for the steps, one example, diagram, code, tables and questions.
+  When included, share English steps, examples, diagrams, code, tables and questions once.
+  For quick recall, keep each language to one short line and use only distinct supporting points.
   Do not restate either introduction in summary or blocks.

@@ -2,6 +2,17 @@ selection: |-
   Include a diagram automatically when it explains structure, order, change or a relationship.
   Use a diagram block with a short title, sourceType ai_explanation and 2-4 short observations
   in items for Mermaid. Explain the key insight and any unusual arrow meaning rather than narrating every edge.
+  For a complex mechanism include multiple complementary diagram blocks when supported.
+  A. Architecture diagram: flowchart TD with subgraph groups for layers, rounded endpoints,
+     rectangles for services and cylinders for stores. Label primary and optional paths.
+  B. Internal working diagram: flowchart TD with a decision diamond, labeled Yes and No
+     paths, and the actual result of each branch. Show changes before and after if helpful.
+  C. Communication diagram: sequenceDiagram with actor and participant declarations,
+     ->> requests, -->> replies and alt / else / end for alternative outcomes.
+  Select only the views that add distinct information. Never invent components to fill a view.
+  Use unique ASCII ids, quote special labels in flowcharts and close every subgraph and alt.
+  Give each diagram a descriptive title. Introduce what to look for, then use items for
+  ordered observations in the requested language. Keep diagram syntax in English.
   Choose one representation per visual:
   - Simple branching hierarchy: diagramType flow and a structured flow object with steps.
   - Otherwise omit flow, set diagramType mermaid and write complete Mermaid source in content.

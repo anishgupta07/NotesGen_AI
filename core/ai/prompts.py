@@ -67,6 +67,10 @@ def build_outline_prompt(language: str, subject_hint: str | None = None) -> str:
                          language="English" if language == "bilingual" else language)
 
 
+def is_cheatsheet(style: str) -> bool:
+    return style in {"cheatsheet", "cheat_sheet"}
+
+
 def build_chapter_notes_prompt(
     chapter_title: str,
     start_time: int,
@@ -76,10 +80,14 @@ def build_chapter_notes_prompt(
     note_style: str = "detailed",
 ) -> str:
     subject = template if template in catalog()["subjects"] else "general_theory"
-    style = "quick" if note_style in {"cheatsheet", "cheat_sheet"} else "detailed"
+    if is_cheatsheet(note_style):
+        return render_prompt(
+            "chapter", "quick", chapter_title=chapter_title, start_time=start_time, end_time=end_time,
+            grounding=render_prompt("grounding", "rules"), language=get_language_instruction(language),
+        )
     return render_prompt(
         "chapter", "system", chapter_title=chapter_title, start_time=start_time, end_time=end_time,
         grounding=render_prompt("grounding", "rules"), visuals=render_prompt("diagrams", "selection"),
-        lang_inst=get_language_instruction(language), style_rule=render_prompt("chapter", style),
+        lang_inst=get_language_instruction(language), style_rule=render_prompt("chapter", "detailed"),
         template_inst=render_prompt("subjects", subject), FLOW_RULES=render_prompt("diagrams", "rules"),
     )

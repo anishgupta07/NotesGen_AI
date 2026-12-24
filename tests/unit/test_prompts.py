@@ -23,6 +23,12 @@ def test_catalog_is_independent_of_working_directory(tmp_path, monkeypatch):
 def test_chapter_assembles_language_style_and_subject(mode, style, rule):
     for subject in get_args(SubjectTemplate):
         prompt = build_chapter_notes_prompt("Example", 12, 34, mode, subject, style)
+        if rule == "quick":
+            assert render_prompt("languages", mode) in prompt
+            assert "essential concepts" in prompt and "sequenceDiagram" not in prompt
+            assert "Example" in prompt and "12s" in prompt and "34s" in prompt
+            continue
+        assert "Communication diagram" in prompt and "Internal working diagram" in prompt
         for group, key in [
             ("languages", mode), ("subjects", subject), ("chapter", rule), ("diagrams", "rules")
         ]:

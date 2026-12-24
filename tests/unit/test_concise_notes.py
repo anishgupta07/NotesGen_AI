@@ -46,3 +46,23 @@ def test_unverified_timeline_caches_are_refreshed(isolated_env):
     for layer in ("metadata", "evidence", "notes"):
         same = build_cache_key(layer, "abc") == build_cache_key(layer, "abc", source_version="v2")
         assert not same
+
+
+def test_quick_points_preserve_both_languages_without_diagram_repair():
+    from core.ai.quality import compact_points, inspect_chapter
+    from core.ai.schemas import ChapterGenerationPayload
+
+    payload = ChapterGenerationPayload(objectives=["extra"], concepts=[Concept(
+        id="a", title="Binary tree", blocks=[
+            {"type": "intuition", "title": "Hinglish intuition", "content": "Har node ke do ya kam children hote hain."},
+            {"type": "paragraph", "title": "English explanation", "content": "Each node has at most two children."},
+            {"type": "bullet_list", "items": ["Left child", "Right child", "extra"]},
+            {"type": "diagram", "content": "flowchart TD\n A --> B"},
+        ])])
+    compact_points(payload)
+    assert not inspect_chapter(payload, "", quick=True)
+    compact_points(payload)
+    assert not payload.objectives
+    blocks = payload.concepts[0].blocks
+    assert [b.type for b in blocks] == ["intuition", "paragraph", "bullet_list"]
+    assert blocks[-1].items == ["Left child", "Right child"]

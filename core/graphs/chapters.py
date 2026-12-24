@@ -10,9 +10,9 @@ from langgraph.runtime import Runtime
 
 from core.ai import notes_generator as notes
 from core.ai.live_notes import RepetitiveOutput
-from core.ai.quality import QualityRepair, apply_repairs, inspect_chapter
+from core.ai.quality import compact_points, QualityRepair, apply_repairs, inspect_chapter
 from core.ai.prompts import (
-    build_chapter_notes_prompt, build_outline_prompt, detect_subject_template, render_prompt,
+    build_chapter_notes_prompt, build_outline_prompt, detect_subject_template, is_cheatsheet, render_prompt,
 )
 from core.ai.schemas import (
     BilingualPayload, Chapter, ChapterGenerationPayload, LectureDocument,
@@ -176,7 +176,11 @@ def bilingual(state: ChapterState, runtime: Runtime[ChapterRun]):
 def review(state: ChapterState, runtime: Runtime[ChapterRun]):
     run = runtime.context
     run.check_cancelled()
-    run.issues = inspect_chapter(run.payload, run.evidence_slice)
+    quick = is_cheatsheet(run.note_style)
+    if quick:
+        for concept in run.payload.concepts:
+            concept.blocks = [b for b in concept.blocks if b.type not in {"diagram", "code"}]
+    run.issues = inspect_chapter(run.payload, run.evidence_slice, quick=quick)
     return {"needs_repair": bool(run.issues)}
 
 
@@ -205,6 +209,9 @@ def repair(state: ChapterState, runtime: Runtime[ChapterRun]):
 def visuals(state: ChapterState, runtime: Runtime[ChapterRun]):
     run = runtime.context
     run.check_cancelled()
+    if is_cheatsheet(run.note_style):
+        compact_points(run.payload)
+        return {}
     repaired_diagram = any(issue["type"] == "diagram" for issue in run.issues.values())
     notes._prepare_visuals(run.payload, run.language, allow_repair=not repaired_diagram)
     return {}

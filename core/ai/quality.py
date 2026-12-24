@@ -61,7 +61,52 @@ def _issue(text, evidence):
     return None
 
 
-def inspect_chapter(payload: ChapterGenerationPayload, evidence: str) -> dict:
+def compact_points(payload: ChapterGenerationPayload) -> None:
+    """Retain concise recall points and language pairs even if a draft overproduces."""
+    payload.objectives = []
+    payload.prerequisites = []
+    for concept in payload.concepts:
+        kept = []
+        seen = set()
+        paired = {"Hinglish intuition", "English explanation", "Translation unavailable"}
+        for block in concept.blocks:
+            if block.title in paired and (block.content or block.items):
+                kept.append(block)
+                seen.update(_key(line) for line in block.items or [block.content])
+        remaining = 2
+        for block in concept.blocks:
+            if block in kept or block.type not in {
+                "bullet_list", "definition", "key_takeaway", "formula", "step_list",
+                "paragraph", "intuition", "observation", "solution", "warning",
+            }:
+                continue
+            if not remaining:
+                break
+            values = block.items or [block.content]
+            points = []
+            for line in values:
+                if line and _key(line) not in seen and len(line.split()) <= 25:
+                    points.append(line)
+                    seen.add(_key(line))
+                    remaining -= 1
+                    if not remaining:
+                        break
+            if points:
+                kept.append(block if block.type == "formula" else block.model_copy(
+                    update={"type": "bullet_list", "items": points, "content": None, "title": None}
+                ))
+        if not kept:
+            fallback = concept.summary or next(
+                (b.content for b in concept.blocks if b.content and b.type in _PROSE), None
+            )
+            if fallback:
+                kept.append(ContentBlock(type="bullet_list", items=[fallback], sourceType="ai_explanation"))
+        concept.summary = None
+        concept.blocks = kept
+    payload.concepts = [c for c in payload.concepts if c.blocks][:3]
+
+
+def inspect_chapter(payload: ChapterGenerationPayload, evidence: str, *, quick: bool = False) -> dict:
     """Keep usable blocks in place. Return only the locations needing model help."""
     issues = {}
     compact = "".join(evidence.lower().split())
@@ -149,7 +194,7 @@ def inspect_chapter(payload: ChapterGenerationPayload, evidence: str) -> dict:
         if not kept and concept.summary:
             kept.append(ContentBlock(type="definition", content=concept.summary, sourceType="ai_explanation"))
             concept.summary = None
-        if kept and not any(b.type == "diagram" for b in kept) and re.search(
+        if not quick and kept and not any(b.type == "diagram" for b in kept) and re.search(
             r"\b(class diagram|uml|inheritance|polymorphism|state transitions?|entity relationships?|"
             r"sequence diagram|weighted graph|binary tree|neural network architecture)\b", concept.title, re.I
         ):

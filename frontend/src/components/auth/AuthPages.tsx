@@ -37,7 +37,7 @@ function AccountPage({ initial, onSuccess, notice }: Props & { initial: Mode }) 
   const creating = mode === 'signup' || mode === 'reset';
   const [title, description, action] = copy[mode];
   const checks: [string, boolean][] = [
-    ['12–256 characters', [...password].length >= 12 && [...password].length <= 256],
+    ['8–256 characters', [...password].length >= 8 && [...password].length <= 256],
     ['Uppercase', /\p{Uppercase}/u.test(password)],
     ['Lowercase', /\p{Lowercase}/u.test(password)],
     ['Digit', /\p{Nd}/u.test(password)],

@@ -26,7 +26,7 @@ def test_render_recovery_settings(isolated_env, monkeypatch):
 
 
 @pytest.mark.parametrize("password", [
-    "Abc1!", "abcdefghijk1!", "ABCDEFGHIJK1!", "Abcdefghijkl!", "Abcdefghijk1 ", "Ab1!" * 65
+    "Abcde1!", "abcdefghijk1!", "ABCDEFGHIJK1!", "Abcdefghijkl!", "Abcdefghijk1 ", "Ab1!" * 65
 ])
 def test_register_rejects_weak_password(isolated_env, password):
     import server
@@ -41,8 +41,8 @@ def test_recovery(isolated_env, monkeypatch):
     client = TestClient(server.app)
     post = lambda action, **data: client.post("/api/auth/" + action, json=data)
     email = "reader@example.org"
-    old = "My!OldPassword1"
-    new = "My!NewPassword2"
+    old = "Study!1a"
+    new = "Study!2b"
     account = post("register", name="Reader", email=email, password=old).json()
     headers = {"Authorization": "Bearer " + account["token"]}
     send = Mock(return_value=Mock(status_code=200))

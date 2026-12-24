@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 def strong_password(password: str) -> bool:
     return (
-        12 <= len(password) <= 256
+        8 <= len(password) <= 256
         and any(c.isupper() for c in password)
         and any(c.islower() for c in password)
         and any(c.isdecimal() for c in password)

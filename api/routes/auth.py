@@ -22,7 +22,7 @@ router = APIRouter(tags=["auth"])
 
 def require_strong_password(password: str):
     if not recovery.strong_password(password):
-        raise HTTPException(400, "Use 12–256 characters with uppercase and lowercase letters, a digit and a symbol.")
+        raise HTTPException(400, "Use 8–256 characters with uppercase and lowercase letters, a digit and a symbol.")
 
 
 @router.post("/api/auth/forgot-password")

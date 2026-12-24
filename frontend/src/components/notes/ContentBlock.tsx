@@ -175,9 +175,9 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
         {!!block.items?.length && (
           <aside className="mb-4 border-l-2 border-[var(--ng-accent)] pl-4">
             <h5 className="mb-1 text-xs font-semibold text-[var(--ng-accent)]">What to notice</h5>
-            <ul className="list-disc pl-4 space-y-1 text-[15px] leading-6">
+            <ol className="list-decimal pl-4 space-y-1 text-[15px] leading-6">
               {block.items.map((item, index) => <li key={index}>{item}</li>)}
-            </ul>
+            </ol>
           </aside>
         )}
         {renderAttribution()}

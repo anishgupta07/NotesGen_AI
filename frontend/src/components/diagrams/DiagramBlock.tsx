@@ -65,7 +65,22 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
         maxEdges: 60, maxTextSize: 6000,
         flowchart: { curve: 'linear', nodeSpacing: 36, rankSpacing: 52, htmlLabels: false },
         sequence: { wrap: true, actorMargin: 36 },
-        htmlLabels: false, theme: theme === 'dark' ? 'dark' : 'neutral',
+        htmlLabels: false, theme: 'base',
+        themeVariables: theme === 'dark' ? {
+          darkMode: true, background: '#111c2e', primaryColor: '#12385e',
+          primaryTextColor: '#e2efff', primaryBorderColor: '#599bda',
+          secondaryColor: '#12463f', tertiaryColor: '#202e47',
+          lineColor: '#99b3ce', textColor: '#e2efff', edgeLabelBackground: '#182941',
+          clusterBkg: '#1c2b41', clusterBorder: '#426084',
+          actorBkg: '#102945', actorTextColor: '#e2efff', actorBorder: '#599bda',
+          actorLineColor: '#748eab', signalColor: '#c9dcf5', signalTextColor: '#e2efff',
+          labelBoxBkgColor: '#18344f', labelTextColor: '#e2efff', loopTextColor: '#e2efff',
+        } : {
+          background: '#ffffff', primaryColor: '#e4efff', primaryTextColor: '#122643',
+          primaryBorderColor: '#4673b8', secondaryColor: '#dff7f2', tertiaryColor: '#f1f5fc',
+          lineColor: '#526889', edgeLabelBackground: '#f1f5fc', textColor: '#122643',
+          actorBkg: '#e4efff', actorTextColor: '#122643', actorBorder: '#4673b8',
+        },
       });
       const { svg } = await mermaid.render('ng-diagram-' + id, source);
       if (cancelled) return;
@@ -77,6 +92,13 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
       if (!root || !root.querySelector('path, rect, circle, polygon, line')) throw new Error('Empty diagram');
       const width = root.viewBox.baseVal.width || 600;
       if (!root.querySelector('text, tspan')) throw new Error('Missing diagram labels');
+      // Style by geometry locally, without allowing model-supplied CSS directives.
+      if (/^(flowchart|graph)\b/.test(source)) {
+        root.querySelectorAll<SVGElement>('.node polygon, .node path.label-container').forEach(shape => {
+          shape.style.stroke = shape.tagName === 'polygon' ? '#9874ed' : '#14b8a6';
+          shape.style.strokeWidth = '2px';
+        });
+      }
       root.removeAttribute('width');
       root.removeAttribute('height');
       root.style.maxWidth = 'none';

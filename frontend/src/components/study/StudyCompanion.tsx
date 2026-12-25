@@ -88,7 +88,7 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
     <>
       {visible && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] transition-opacity"
+          className="print:hidden fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] transition-opacity"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -98,7 +98,7 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
         id="study-companion"
         aria-label="Study Companion"
         aria-hidden={!visible}
-        className={`drawer-panel fixed inset-y-0 right-0 z-50 w-full max-w-[400px] glass-panel border-l hairline shadow-2xl flex flex-col text-[var(--text-primary)] ${
+        className={`print:hidden drawer-panel fixed inset-y-0 right-0 z-50 w-full max-w-[400px] glass-panel border-l hairline shadow-2xl flex flex-col text-[var(--text-primary)] ${
           visible ? 'is-open' : 'pointer-events-none'
         }`}
       >

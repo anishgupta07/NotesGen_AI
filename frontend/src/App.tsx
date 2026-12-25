@@ -6,7 +6,6 @@ import {
   deleteChatSession,
   deleteFolderApi,
   discoverPlaylist,
-  downloadLecturePdf,
   fetchFolders,
   renameFolderApi,
   updateChatSession,
@@ -19,7 +18,7 @@ import { GenerationProgress } from './components/generation/GenerationProgress';
 import { HeroInput } from './components/generation/HeroInput';
 import { LibraryView } from './components/library/LibraryView';
 import { ChapterNavigation } from './components/notes/ChapterNavigation';
-import { NotesViewer } from './components/notes/NotesViewer';
+import { NotesViewer, type CenterTab } from './components/notes/NotesViewer';
 import { ThemeSettings } from './components/settings/ThemeSettings';
 import { BottomActionPill } from './components/study/BottomActionPill';
 import { CompanionTab, StudyCompanion } from './components/study/StudyCompanion';
@@ -30,6 +29,7 @@ import { useThemePreferences } from './hooks/useThemePreferences';
 import { useWorkspaceSession } from './hooks/useWorkspaceSession';
 import { GenerationJob, User } from './types';
 import { getChatTitle } from './utils/chatTitle';
+import { clearPrintPageMeta, setPrintPageMeta, waitForPrintReady, type PrintExportOptions } from './utils/print';
 
 function messageOf(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -54,6 +54,60 @@ export const App: React.FC = () => {
   const [prefillPrompt, setPrefillPrompt] = useState<string | undefined>(undefined);
   const [showMiniPlayer, setShowMiniPlayer] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [printMode, setPrintMode] = useState<PrintExportOptions | null>(null);
+  const printRestoreRef = useRef<{
+    theme: 'light' | 'dark';
+    tab: CenterTab;
+    title: string;
+    scrollTop: number;
+  } | null>(null);
+
+  useEffect(() => () => {
+    clearPrintPageMeta();
+  }, []);
+
+  const restoreAfterPrint = () => {
+    const snap = printRestoreRef.current;
+    printRestoreRef.current = null;
+    clearPrintPageMeta();
+    setPrintMode(null);
+    if (snap) {
+      document.documentElement.setAttribute('data-theme', snap.theme);
+      document.title = snap.title;
+      lecture.setCenterTab(snap.tab);
+      requestAnimationFrame(() => {
+        document.getElementById('ws-main-scroll')?.scrollTo({ top: snap.scrollTop });
+      });
+    }
+  };
+
+  const handleExportPdf = async (opts: PrintExportOptions) => {
+    if (!lecture.activeChat) return;
+    const chatTitle = getChatTitle(lecture.activeChat);
+    const scrollEl = document.getElementById('ws-main-scroll');
+    printRestoreRef.current = {
+      theme,
+      tab: lecture.centerTab,
+      title: document.title,
+      scrollTop: scrollEl?.scrollTop ?? 0,
+    };
+
+    document.documentElement.setAttribute('data-theme', 'light');
+    document.title = `${chatTitle} - NotesGen AI`;
+    setPrintPageMeta(chatTitle);
+    lecture.setCenterTab(opts.mode === 'revision' ? 'revise' : 'understand');
+    setPrintMode(opts);
+
+    window.addEventListener('afterprint', restoreAfterPrint, { once: true });
+    try {
+      await waitForPrintReady('ws-main-scroll');
+      window.print();
+    } catch (err) {
+      window.removeEventListener('afterprint', restoreAfterPrint);
+      restoreAfterPrint();
+      throw err;
+    }
+  };
 
   const prefsRef = useRef<(user: User) => void>(() => {});
   const jobsLoadedRef = useRef<(jobs: GenerationJob[]) => void>(() => {});
@@ -242,11 +296,11 @@ export const App: React.FC = () => {
 
   return (
     <div
-      data-theme={theme}
+      data-theme={printMode ? 'light' : theme}
       className="ng-workspace relative flex h-screen w-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] dot-grid antialiased"
     >
       {/* Drifting Ambient Mesh Glow */}
-      <div className="ambient-bg" aria-hidden="true">
+      <div className="ambient-bg print:hidden" aria-hidden="true">
         <div className="ambient-orb orb-1" />
         <div className="ambient-orb orb-2" />
         <div className="ambient-orb orb-3" />
@@ -348,18 +402,7 @@ export const App: React.FC = () => {
           theme={theme}
           notesFont={notesFont}
           onToggleTheme={() => void toggleTheme()}
-          onExportPdf={(opts) =>
-            runAction(async () => {
-              if (!lecture.activeChat) return;
-              const safeTitle = getChatTitle(lecture.activeChat).replace(/[^a-zA-Z0-9_-]/g, '_');
-              await downloadLecturePdf(lecture.activeChat.id, `${safeTitle}_${opts.mode}.pdf`, {
-                theme: opts.theme,
-                style: opts.style,
-                mode: opts.mode,
-                chapterId: opts.chapterOnly ? lecture.activeChapterId : undefined,
-              });
-            }, 'Failed to export PDF')
-          }
+          onExportPdf={(opts) => runAction(() => handleExportPdf(opts), 'Failed to export PDF')}
           user={session.currentUser}
           onOpenAuth={() => session.showLogin()}
           onOpenSettings={() => setIsSettingsOpen(true)}
@@ -367,7 +410,7 @@ export const App: React.FC = () => {
         />
 
         {!jobs.activeJob && !lecture.activeChat && jobs.interrupted.length > 0 && (
-          <div className="max-h-24 overflow-auto text-xs px-5 py-2 border-b hairline glass-panel">
+          <div className="print:hidden max-h-24 overflow-auto text-xs px-5 py-2 border-b hairline glass-panel">
             {jobs.interrupted.map((job) => (
               <button
                 key={job.id}
@@ -393,7 +436,7 @@ export const App: React.FC = () => {
         {errorMessage && (
           <div
             role="alert"
-            className="mx-4 mt-3 px-4 py-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 text-rose-500 dark:text-rose-300 text-xs flex items-center justify-between gap-2 shrink-0"
+            className="print:hidden mx-4 mt-3 px-4 py-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 text-rose-500 dark:text-rose-300 text-xs flex items-center justify-between gap-2 shrink-0"
           >
             <div className="flex items-center gap-2 min-w-0">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -430,10 +473,10 @@ export const App: React.FC = () => {
               {!focusMode && showLeftPanel && lecture.chapters.length > 0 && (
                 <>
                   <div
-                    className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+                    className="print:hidden fixed inset-0 z-30 bg-black/40 lg:hidden"
                     onClick={() => setShowLeftPanel(false)}
                   />
-                  <div className="fixed inset-y-14 left-0 z-40 w-[280px] lg:static lg:z-auto shrink-0 h-[calc(100vh-3.5rem)] lg:h-full overflow-hidden shadow-xl lg:shadow-none">
+                  <div className="print:hidden fixed inset-y-14 left-0 z-40 w-[280px] lg:static lg:z-auto shrink-0 h-[calc(100vh-3.5rem)] lg:h-full overflow-hidden shadow-xl lg:shadow-none">
                     <ChapterNavigation
                       key={lecture.activeChat.id}
                       chapters={lecture.chapters}
@@ -465,8 +508,13 @@ export const App: React.FC = () => {
                   }
                   key={lecture.activeChat.id}
                   chat={lecture.activeChat}
-                  theme={theme}
-                  notesFont={notesFont}
+                  theme={printMode ? 'light' : theme}
+                  notesFont={printMode ? printMode.style : notesFont}
+                  printMode={
+                    printMode
+                      ? { active: true, chapterOnly: printMode.chapterOnly, chapterPageBreak: printMode.chapterPageBreak }
+                      : null
+                  }
                   activeTab={lecture.centerTab}
                   onChangeTab={lecture.setCenterTab}
                   activeChapterId={lecture.activeChapterId}

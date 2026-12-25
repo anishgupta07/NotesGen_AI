@@ -216,3 +216,150 @@
     opacity: 0.25;
   }
 }
+
+/* =========================================
+   DIRECT VECTOR PRINT / PDF STYLES
+   Preserves Warm Editorial theme, pills,
+   callouts, and full unclipped SVGs.
+   ========================================= */
+@page {
+  size: A4;
+  margin: 14mm 12mm 16mm 12mm;
+}
+
+@media print {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"],
+  .ng-workspace {
+    --bg-canvas: #FFFFFF;
+    --bg-surface: #F3F1EC;
+    --bg-panel: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-card-solid: #FFFFFF;
+    --bg-subtle: rgba(24, 24, 27, 0.03);
+    --bg-hover: rgba(24, 24, 27, 0.05);
+    --border: #E5E2D9;
+    --border-strong: #D4D0C5;
+    --text-primary: #18181B;
+    --text-body: #3F3F46;
+    --text-muted: #71717A;
+    --accent: #4F46E5;
+    --accent-2: #2563EB;
+    --accent-soft: rgba(79, 70, 229, 0.10);
+    --emerald: #059669;
+    --emerald-soft: rgba(5, 150, 105, 0.10);
+    --amber: #D97706;
+    --amber-soft: rgba(217, 119, 6, 0.09);
+    --rose: #E11D48;
+    --rose-soft: rgba(225, 29, 72, 0.09);
+    --shadow-card: none;
+    color-scheme: light !important;
+  }
+
+  html,
+  body,
+  #root,
+  .ng-workspace,
+  .ng-workspace .h-screen,
+  .ng-workspace main,
+  #ws-main-scroll,
+  .overflow-hidden,
+  .overflow-y-auto,
+  .overflow-x-auto,
+  .overflow-auto,
+  .ng-diagram-scroll {
+    background: #FFFFFF !important;
+    background-image: none !important;
+    color: #18181B !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    width: auto !important;
+    overflow: visible !important;
+    position: static !important;
+    transition: none !important;
+  }
+
+  .dot-grid,
+  .ambient-bg {
+    background-image: none !important;
+  }
+
+  .ambient-bg,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  #ws-main-scroll > div {
+    max-width: 100% !important;
+    padding: 0 2mm 6mm 2mm !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+    animation: none !important;
+  }
+
+  .elevated-card,
+  .ng-print-card,
+  .ng-diagram-card,
+  .ng-print-table,
+  code,
+  mark {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .ng-diagram-scroll {
+    padding: 2mm !important;
+    border: 1px solid #E5E2D9 !important;
+    background: #FAF9F6 !important;
+  }
+
+  .ng-diagram-inner {
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+  }
+
+  .ng-diagram-svg,
+  .ng-diagram-scroll img {
+    max-width: 100% !important;
+    max-height: 225mm !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    display: block !important;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .ng-print-card,
+  .ng-diagram-card,
+  .ng-print-step,
+  tr,
+  blockquote,
+  pre {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  .ng-chapter-break {
+    break-before: page;
+    page-break-before: always;
+  }
+}

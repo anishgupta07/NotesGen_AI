@@ -26,7 +26,7 @@ import { hasProseLoop, normalizeTextKey, stripListPrefix } from '../../utils/not
 import { RepeatedText } from './RepeatedText';
 import { formatSeconds } from '../../utils/formatTime';
 import { DiagramBlock, VisualOutline } from '../diagrams/DiagramBlock';
-import { conceptOutline, isDiagram } from '../../utils/diagram';
+import { conceptOutline, diagramSource, isDiagram } from '../../utils/diagram';
 import { WebDiagrams } from '../diagrams/WebDiagrams';
 import { ContentBlock } from './ContentBlock';
 import { RichInlineText } from './RichInlineText';
@@ -43,6 +43,7 @@ export type CenterTab = 'understand' | 'revise' | 'practice' | 'source';
  */
 function mergeConceptBlocks(blocks: ContentBlockType[]): { block: ContentBlockType; index: number }[] {
   const merged: { block: ContentBlockType; index: number }[] = [];
+  let sawEmptyDiagram = false;
   const shellTypes = new Set([
     'definition', 'observation', 'intuition', 'analogy', 'example',
     'warning', 'key_takeaway', 'solution', 'comparison',
@@ -92,6 +93,11 @@ function mergeConceptBlocks(blocks: ContentBlockType[]): { block: ContentBlockTy
       merged.push({ index: i + 1, block: { ...next, startTime: next.startTime ?? curr.startTime } });
       i++;
       continue;
+    }
+
+    if (isDiagram(curr) && !curr.flow && !diagramSource(curr)) {
+      if (sawEmptyDiagram) continue;
+      sawEmptyDiagram = true;
     }
 
     merged.push({ index: i, block: curr });
@@ -151,6 +157,7 @@ interface NotesViewerProps {
   onToggleUnderstood: (chapterId: string) => void;
   understoodChapters: string[];
   bookmarkedConceptIds: Set<string>;
+  printMode?: { active: boolean; chapterOnly: boolean; chapterPageBreak: boolean } | null;
 }
 
 export const NotesViewer: React.FC<NotesViewerProps> = ({
@@ -174,9 +181,11 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
   onToggleUnderstood,
   understoodChapters,
   bookmarkedConceptIds,
+  printMode = null,
 }) => {
   const quick = chat.note_style === 'cheatsheet';
   const [chapterViewScope, setChapterViewScope] = useState<'active' | 'all'>('all');
+  const [fallbackOwners, setFallbackOwners] = useState<Record<string, number>>({});
   const hasVideo = Boolean(getLectureVideoId(chat));
 
   const legacyMarkdownComponents = useMemo<Components>(
@@ -225,12 +234,13 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
   const attempts: PracticeAttempt[] = chat.practice_attempts || [];
 
   const visibleChapters = useMemo(() => {
-    if (chapterViewScope === 'active' && activeChapterId) {
+    const scope = printMode?.active ? (printMode.chapterOnly ? 'active' : 'all') : chapterViewScope;
+    if (scope === 'active' && activeChapterId) {
       const found = chapters.filter((c) => c.id === activeChapterId);
       if (found.length > 0) return found;
     }
     return chapters;
-  }, [chapters, chapterViewScope, activeChapterId]);
+  }, [chapters, chapterViewScope, activeChapterId, printMode]);
 
   const readTimeMinutes = useMemo(() => {
     const words = (chat.notes || '').split(/\s+/).length;
@@ -251,7 +261,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
       <div id="ws-main-scroll" className={`flex-1 overflow-y-auto ${fontClass}`}>
         <div className="max-w-3xl mx-auto px-5 sm:px-8 py-8 pb-32">
           {/* Single-Line Segmented Mode Tabs */}
-          <div className="flex items-center justify-between flex-wrap gap-3 mb-7">
+          <div className="print:hidden flex items-center justify-between flex-wrap gap-3 mb-7">
             <div
               className="inline-flex p-1 rounded-xl border hairline bg-[var(--bg-subtle)] overflow-x-auto max-w-full"
               role="tablist"
@@ -328,7 +338,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
             )}
 
             {structured?.source?.videoId && structured.source.rangeStart == null && (
-              <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 text-xs text-[var(--text-body)]">
+              <div className="print:hidden rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 text-xs text-[var(--text-body)]">
                 <p>These notes predate timeline checks. Some timestamps may be inaccurate.</p>
                 <button
                   type="button"
@@ -372,7 +382,13 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                       <section
                         key={ch.id}
                         id={`chapter-${ch.id}`}
-                        className={`space-y-6 scroll-mt-8 ${chIdx > 0 ? 'pt-8 border-t hairline' : ''}`}
+                        className={`space-y-6 scroll-mt-8 ${
+                          chIdx > 0
+                            ? printMode?.active && printMode.chapterPageBreak
+                              ? 'ng-chapter-break pt-4'
+                              : 'pt-8 border-t hairline'
+                            : ''
+                        }`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
@@ -394,7 +410,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                             </h2>
                           </div>
 
-                          <div className="flex items-center gap-1.5">
+                          <div className="print:hidden flex items-center gap-1.5">
                             {onAskSection && (
                               <button
                                 type="button"
@@ -470,6 +486,10 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                               cIdx === 0 && normalizeTextKey(concept.title) === chTitleKey;
                             const showConceptTs = primaryTs !== ch.startTime;
                             const mergedBlocks = mergeConceptBlocks(concept.blocks);
+                            const hasVisibleStepList = mergedBlocks.some(
+                              ({ block }) => block.type === 'step_list' && Boolean(block.items?.length)
+                            );
+                            const fallbackOwner = fallbackOwners[concept.id];
                             const suppressSec = duplicatesChapterTitle || !showConceptTs ? ch.startTime : primaryTs;
 
                             return (
@@ -502,7 +522,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                           timestamp_sec: primaryTs,
                                         })
                                       }
-                                      className={`p-1.5 rounded-lg border transition cursor-pointer shrink-0 ${
+                                      className={`print:hidden p-1.5 rounded-lg border transition cursor-pointer shrink-0 ${
                                         isBookmarked
                                           ? 'border-emerald-500/40 bg-emerald-500/12 text-[var(--emerald)]'
                                           : 'hairline text-[var(--text-muted)] hover:text-[var(--emerald)] hover:border-emerald-500/35'
@@ -529,7 +549,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                         )
                                       )}
                                     </div>
-                                    <div className="flex items-center gap-1.5 shrink-0">
+                                    <div className="print:hidden flex items-center gap-1.5 shrink-0">
                                       {showConceptTs && onSeekTimestamp && (
                                         <button
                                           type="button"
@@ -602,6 +622,16 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                           theme={theme}
                                           onSeekTimestamp={onSeekTimestamp}
                                           suppressTimestampSec={suppressSec}
+                                          suppressDiagramFallback={
+                                            hasVisibleStepList ||
+                                            (fallbackOwner !== undefined && fallbackOwner !== index)
+                                          }
+                                          onDiagramFallback={() => {
+                                            if (hasVisibleStepList) return;
+                                            setFallbackOwners((prev) =>
+                                              prev[concept.id] !== undefined ? prev : { ...prev, [concept.id]: index }
+                                            );
+                                          }}
                                         />
                                       )
                                   )}
@@ -612,7 +642,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                         </div>
 
                         {uniqueTakeaways.length > 0 && (
-                          <div className="rounded-xl border border-emerald-500/20 border-l-4 border-l-emerald-500 bg-emerald-500/[0.06] px-5 py-4">
+                          <div className="ng-print-card rounded-xl border border-emerald-500/20 border-l-4 border-l-emerald-500 bg-emerald-500/[0.06] px-5 py-4">
                             <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--emerald)] mb-2">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>Chapter Key Takeaways</span>

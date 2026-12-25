@@ -25,7 +25,7 @@ export const VideoStrip: React.FC<VideoStripProps> = ({ chat, currentSeconds, on
   const title = getChatTitle(chat);
 
   return (
-    <div className="elevated-card rounded-2xl p-2.5 sm:p-3 flex items-center gap-3.5">
+    <div className="print:hidden elevated-card rounded-2xl p-2.5 sm:p-3 flex items-center gap-3.5">
       <button
         type="button"
         onClick={onOpenPlayer}
@@ -127,7 +127,7 @@ export const PipMiniPlayer: React.FC<PipMiniPlayerProps> = ({
 
   return (
     <div
-      className="fixed bottom-20 right-5 z-40 w-[min(320px,calc(100vw-2rem))] rounded-2xl overflow-hidden elevated-card animate-enter"
+      className="print:hidden fixed bottom-20 right-5 z-40 w-[min(320px,calc(100vw-2rem))] rounded-2xl overflow-hidden elevated-card animate-enter"
       role="region"
       aria-label="Floating lecture video player"
     >

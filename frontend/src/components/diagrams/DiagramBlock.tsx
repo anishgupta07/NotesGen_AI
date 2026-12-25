@@ -19,7 +19,7 @@ export function VisualOutline({ outline }: { outline: Outline }) {
       </div>
       <ol className={steps ? 'mx-auto max-w-lg' : 'ml-3 border-l-2 border-indigo-500/45 pt-1'}>
         {outline.nodes.map(({ label, detail }, i) => (
-          <li key={i} className="relative">
+          <li key={i} className="relative ng-print-step">
             {steps ? <ArrowDown aria-hidden className="mx-auto my-1 h-5 text-[var(--accent)]" /> :
               <span aria-hidden className="absolute top-5 w-5 border-t-2 border-indigo-500/45" />}
             <div className={'rounded-xl border hairline bg-[var(--bg-card)] p-3 text-sm leading-6 ' +
@@ -46,6 +46,8 @@ interface DiagramBlockProps {
   title?: string | null;
   theme?: ThemeMode;
   fallback?: Outline;
+  suppressFallback?: boolean;
+  onFallback?: () => void;
 }
 
 // Mermaid configuration is global. Serialize theme/look changes with rendering.
@@ -57,7 +59,14 @@ function enrichFlowchartClasses(source: string, theme: ThemeMode): string {
   return `${source}\n${getMermaidClassDefs(theme).join('\n')}`;
 }
 
-export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme = 'light', fallback }) => {
+export const DiagramBlock: React.FC<DiagramBlockProps> = ({
+  code,
+  title,
+  theme = 'light',
+  fallback,
+  suppressFallback = false,
+  onFallback,
+}) => {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const source = cleanDiagram(code);
   const [image, setImage] = useState<{ url: string; width: number } | null>(null);
@@ -164,25 +173,31 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
     return () => { cancelled = true; };
   }, [id, source, theme, sketch]);
 
+  useEffect(() => {
+    if (!source || failed) onFallback?.();
+  }, [source, failed, onFallback]);
+
   if (!source || failed) {
+    if (suppressFallback) return null;
     if (fallback?.nodes.length) return <VisualOutline outline={fallback} />;
+    if (!source) return null;
     return (
-      <details className="my-3 rounded-xl border border-[var(--ng-border)] p-3 text-sm">
-        <summary>{title || 'Diagram'} · {source ? 'Preview unavailable. View source' : 'No diagram data saved'}</summary>
+      <details className="my-3 rounded-xl border border-[var(--ng-border)] p-3 text-sm print:hidden">
+        <summary>{title || 'Diagram'} · Preview unavailable. View source</summary>
         <pre className="overflow-x-auto whitespace-pre-wrap">{code}</pre>
       </details>
     );
   }
 
   return (
-    <figure className="my-4 min-w-0 rounded-2xl elevated-card p-4 border-l-4 border-l-indigo-500">
+    <figure className="ng-diagram-card my-4 min-w-0 rounded-2xl elevated-card p-4 border-l-4 border-l-indigo-500">
       <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm font-semibold">
         <span className="min-w-0 break-words font-display">
           <span className="block font-mono text-[10px] uppercase tracking-wider text-[var(--accent)]">{diagramLabel(source)}</span>
           {title}
         </span>
         {image && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 font-mono text-xs text-[var(--accent)]">
+          <div className="print:hidden flex shrink-0 flex-wrap items-center gap-2 font-mono text-xs text-[var(--accent)]">
             <div className="inline-flex rounded-lg border hairline bg-[var(--bg-subtle)] p-0.5 text-[11px] font-normal">
               <button
                 type="button"
@@ -212,13 +227,13 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
         )}
       </figcaption>
       {image ? (
-        <div className="dot-grid overflow-x-auto rounded-xl bg-[var(--bg-subtle)] border hairline p-4">
+        <div className="ng-diagram-scroll dot-grid overflow-x-auto rounded-xl bg-[var(--bg-subtle)] border hairline p-4">
           <img
             src={image.url}
             alt={title || 'Lecture diagram'}
             onError={() => setFailed(true)}
             style={{ width: `min(${image.width * zoom}px, ${zoom * 100}%)`, maxWidth: 'none' }}
-            className="mx-auto h-auto"
+            className="ng-diagram-svg mx-auto h-auto"
           />
         </div>
       ) : <p role="status" className="text-sm text-[var(--text-muted)]">Drawing diagram…</p>}

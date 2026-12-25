@@ -38,10 +38,10 @@ interface TopNavProps {
   notesFont: NotesFontMode;
   onToggleTheme: () => void;
   onExportPdf: (options: {
-    theme: ThemeMode;
     style: NotesFontMode;
     mode: 'detailed' | 'revision';
     chapterOnly: boolean;
+    chapterPageBreak: boolean;
   }) => Promise<void>;
   user: User | null;
   quota: UserQuota | null;
@@ -80,6 +80,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 }) => {
   const [pdfMenuOpen, setPdfMenuOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [chapterPageBreak, setChapterPageBreak] = useState(false);
   const pdfMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -106,7 +107,7 @@ export const TopNav: React.FC<TopNavProps> = ({
     setExporting(true);
     setPdfMenuOpen(false);
     try {
-      await onExportPdf({ theme, style: exportStyle, mode: exportMode, chapterOnly });
+      await onExportPdf({ style: exportStyle, mode: exportMode, chapterOnly, chapterPageBreak });
     } finally {
       setExporting(false);
     }
@@ -115,7 +116,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const hasSavedItems = Boolean(activeChat?.bookmarks?.length);
 
   return (
-    <header className="h-14 border-b hairline glass-panel px-2.5 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-20 select-none">
+    <header className="print:hidden h-14 border-b hairline glass-panel px-2.5 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-20 select-none">
       <div className="flex items-center gap-2 min-w-0">
         {activeChat ? (
           hasChapters && (
@@ -269,6 +270,17 @@ export const TopNav: React.FC<TopNavProps> = ({
                       Current Chapter Only PDF
                     </button>
                   ) : null}
+                  {activeChat.structured_notes?.chapters && activeChat.structured_notes.chapters.length > 1 && (
+                    <label className="mt-1 pt-1.5 px-3 pb-1 border-t hairline flex items-center gap-2 text-[11px] text-[var(--text-body)] cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={chapterPageBreak}
+                        onChange={(e) => setChapterPageBreak(e.target.checked)}
+                        className="accent-indigo-500 cursor-pointer"
+                      />
+                      <span>Page break per chapter</span>
+                    </label>
+                  )}
                 </div>
               )}
             </div>

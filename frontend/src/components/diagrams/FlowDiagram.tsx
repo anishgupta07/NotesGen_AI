@@ -16,7 +16,7 @@ export function FlowAction({ generate, redraw = false }: { generate: () => Promi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const Icon = redraw ? RefreshCw : Workflow;
-  return <div className="flex flex-wrap items-center gap-2 text-xs">
+  return <div className="print:hidden flex flex-wrap items-center gap-2 text-xs">
     <button type="button" className="flex items-center gap-1.5 rounded-lg border border-[var(--ng-border)] px-3 py-2 font-semibold text-[var(--ng-accent)] disabled:opacity-60"
       disabled={busy} onClick={async () => {
         setBusy(true);
@@ -430,7 +430,7 @@ export function FlowDiagram({ flow, title, theme, generate }: {
     const canvasBg = dark ? '#111115' : '#FAF9F6';
     const dotColor = dark ? 'rgba(255,255,255,0.065)' : 'rgba(24,24,27,0.08)';
     return <>
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="print:hidden mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="inline-flex rounded-lg border hairline bg-[var(--bg-subtle)] p-0.5 font-mono text-[11px]">
           <button
             type="button"
@@ -462,16 +462,16 @@ export function FlowDiagram({ flow, title, theme, generate }: {
           {!expanded && <button type="button" aria-label="Expand flow" onClick={() => dialog.current?.showModal()} className="cursor-pointer"><Maximize size={15} /></button>}
         </div>
       </div>
-      {exportError && <p role="alert" className="mb-2 text-xs text-rose-500">{exportError}</p>}
-      <div className="overflow-auto rounded-xl border hairline" style={{ maxHeight: expanded ? '80vh' : '65vh', background: canvasBg }}>
-        <div className="mx-auto p-2" style={{ width: 'min(' + 100 * zoom + '%, ' + width * zoom + 'px)', minWidth: width * 0.72 * zoom }}>
+      {exportError && <p role="alert" className="print:hidden mb-2 text-xs text-rose-500">{exportError}</p>}
+      <div className="ng-diagram-scroll overflow-auto rounded-xl border hairline" style={{ maxHeight: expanded ? '80vh' : '65vh', background: canvasBg }}>
+        <div className="ng-diagram-inner mx-auto p-2" style={{ width: 'min(' + 100 * zoom + '%, ' + width * zoom + 'px)', minWidth: width * 0.72 * zoom }}>
           <svg
             ref={expanded ? undefined : svg}
             width={width}
             height={height}
             viewBox={`0 0 ${width} ${height}`}
             xmlns="http://www.w3.org/2000/svg"
-            className="h-auto w-full rounded-lg"
+            className="ng-diagram-svg h-auto w-full rounded-lg"
             role="img"
             aria-label={title}
             fontFamily={sketch ? SKETCH_FONT : CLEAN_FONT}
@@ -492,10 +492,10 @@ export function FlowDiagram({ flow, title, theme, generate }: {
     </>;
   }
 
-  return <figure className="my-4 min-w-0 rounded-2xl elevated-card p-4 border-l-4 border-l-indigo-500">
+  return <figure className="ng-diagram-card my-4 min-w-0 rounded-2xl elevated-card p-4 border-l-4 border-l-indigo-500">
     <figcaption className="mb-2 font-display font-semibold text-sm">{title}</figcaption>
     {drawing(false)}
-    <dialog aria-label={title} ref={dialog} className="m-auto w-[96vw] max-w-6xl rounded-2xl elevated-card bg-[var(--bg-card-solid)] p-5 text-inherit backdrop:bg-black/70">
+    <dialog aria-label={title} ref={dialog} className="print:hidden m-auto w-[96vw] max-w-6xl rounded-2xl elevated-card bg-[var(--bg-card-solid)] p-5 text-inherit backdrop:bg-black/70">
       <div className="mb-2 flex items-center justify-between gap-3">
         <span className="font-display text-sm font-semibold">{title}</span>
         <button type="button" className="cursor-pointer rounded-lg p-1 hover:bg-[var(--bg-hover)]" aria-label="Close expanded flow" onClick={() => dialog.current?.close()}><X size={18} /></button>
@@ -505,7 +505,7 @@ export function FlowDiagram({ flow, title, theme, generate }: {
     {flow.steps.length > 0 && (
       <ol className="my-3 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-[var(--text-body)] marker:font-semibold marker:text-[var(--accent)]">
         {flow.steps.map((s, i) => (
-          <li key={i}>
+          <li key={i} className="ng-print-step">
             <RichInlineText text={stripListPrefix(s)} allowHighlight={false} />
           </li>
         ))}

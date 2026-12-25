@@ -17,7 +17,7 @@ export const BottomActionPill: React.FC<BottomActionPillProps> = ({
   onOpenCommandPalette,
 }) => {
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-xl">
+    <div className="print:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-xl">
       <div className="h-[52px] px-2.5 rounded-full glass-panel border hairline shadow-2xl flex items-center gap-2">
         <button
           type="button"

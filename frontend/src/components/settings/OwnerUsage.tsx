@@ -17,19 +17,27 @@ function duration(seconds: number) {
 function GeminiVideoUsage({ video }: { video: DailyVideo }) {
   const over = video.used_seconds - video.budget_seconds;
   return (
-    <div className="rounded-xl border border-[var(--ng-border)] p-3 space-y-2">
+    <div className="rounded-xl border hairline bg-[var(--bg-subtle)] p-3 space-y-2">
       <div className="flex items-center justify-between flex-wrap gap-1">
-        <h5 className="font-semibold text-sm">Gemini video today</h5>
-        <span className="text-[var(--ng-muted)]">{video.day} UTC</span>
+        <h5 className="font-display font-semibold text-sm">Gemini video today</h5>
+        <span className="font-mono text-[10px] text-[var(--text-muted)]">{video.day} UTC</span>
       </div>
-      <div className="flex justify-between flex-wrap gap-1 tabular-nums">
+      <div className="flex justify-between flex-wrap gap-1 tabular-nums font-mono text-[11px]">
         <span><strong>{duration(video.used_seconds)}</strong> / {duration(video.budget_seconds)}</span>
-        <span className="font-semibold">
+        <span className="font-semibold text-[var(--emerald)]">
           {over > 0 ? duration(over) + ' over budget' : duration(video.remaining_seconds) + ' left'}
         </span>
       </div>
-      <progress aria-label="Daily Gemini video budget" className="block w-full accent-[var(--ng-learning)]"
-        value={Math.min(video.used_seconds, video.budget_seconds)} max={video.budget_seconds} />
+      <div className="h-1.5 w-full rounded-full bg-[var(--bg-hover)] overflow-hidden">
+        <div
+          className="h-full rounded-full bg-[var(--emerald)] transition-all duration-300"
+          style={{
+            width: video.budget_seconds > 0
+              ? `${Math.min(100, Math.round((video.used_seconds / video.budget_seconds) * 100))}%`
+              : '0%',
+          }}
+        />
+      </div>
       <p className="text-[var(--ng-muted)] leading-relaxed">
         {video.calls} video {video.calls === 1 ? 'response' : 'responses'} across all accounts.
         Resets at 00:00 UTC (05:30 IST).
@@ -83,16 +91,22 @@ export function OwnerUsage() {
         <h5 className="font-semibold text-sm">Monthly tokens</h5>
         <span>{data.month} UTC</span>
       </div>
-      <p className="text-2xl font-bold tabular-nums">{data.total.toLocaleString()} tokens</p>
-      {data.providers.map(p => <details key={p.provider} className="rounded-xl bg-[var(--ng-surface-alt)] p-3">
+      <p className="text-2xl font-display font-bold tabular-nums">{data.total.toLocaleString()} tokens</p>
+      {data.providers.map(p => <details key={p.provider} className="rounded-xl border hairline bg-[var(--bg-subtle)] p-3">
         <summary className="cursor-pointer">
           <strong>{p.provider}</strong> · {p.used.toLocaleString()} used · {p.remaining === null
-            ? 'No budget set' : p.remaining.toLocaleString() + ' remaining'}
-          {p.budget !== null && <div className="mt-2">
-            <progress className="w-full accent-[var(--ng-learning)]" value={p.used} max={p.budget || 1} />
-            Budget {p.budget.toLocaleString()} {p.used > p.budget && ' · Over budget'}
-          </div>}
+            ? 'No budget set' : p.remaining === 0 && p.budget !== null && p.used > p.budget ? 'Over budget' : p.remaining.toLocaleString() + ' remaining'}
         </summary>
+        {p.budget !== null && p.budget > 0 && (
+          <div className="mt-2 space-y-1">
+            <div className="h-1.5 w-full rounded-full bg-[var(--bg-hover)] overflow-hidden">
+              <div className="h-full rounded-full bg-[var(--emerald)]" style={{ width: `${Math.min(100, Math.round((p.used / p.budget) * 100))}%` }} />
+            </div>
+            <p className="font-mono text-[10px] text-[var(--text-muted)]">
+              Budget {p.budget.toLocaleString()}{p.used > p.budget ? ' · Over budget' : ''}
+            </p>
+          </div>
+        )}
         {!p.breakdown.length && <p className="mt-2">No recorded calls yet.</p>}
         {p.breakdown.map(row => <div key={row.model + ':' + row.task} className="mt-3 border-t border-[var(--ng-border)] pt-2 break-words">
           <p className="font-semibold">{row.task} · {row.tokens.toLocaleString()} tokens</p>

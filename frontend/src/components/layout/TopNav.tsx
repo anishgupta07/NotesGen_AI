@@ -1,14 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Download,
+  Home,
   LogIn,
   LogOut,
   Maximize2,
   Minimize2,
   Moon,
   PanelLeft,
-  MessageCircleQuestion,
+  Play,
+  BookOpen,
   Settings,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import { ChatDetail, NotesFontMode, ThemeMode, User, UserQuota } from '../../types';
@@ -21,9 +24,14 @@ interface TopNavProps {
   activeChat: ChatDetail | null;
   onNewNotes: () => void;
   showLeftPanel: boolean;
+  hasChapters: boolean;
   showRightPanel: boolean;
+  showMiniPlayer: boolean;
+  hasVideo: boolean;
   onToggleLeftPanel: () => void;
   onToggleRightPanel: () => void;
+  onToggleMiniPlayer: () => void;
+  onOpenCommandPalette: () => void;
   focusMode: boolean;
   onToggleFocusMode: () => void;
   theme: ThemeMode;
@@ -49,9 +57,14 @@ export const TopNav: React.FC<TopNavProps> = ({
   activeChat,
   onNewNotes,
   showLeftPanel,
+  hasChapters,
   showRightPanel,
+  showMiniPlayer,
+  hasVideo,
   onToggleLeftPanel,
   onToggleRightPanel,
+  onToggleMiniPlayer,
+  onOpenCommandPalette,
   focusMode,
   onToggleFocusMode,
   theme,
@@ -67,6 +80,23 @@ export const TopNav: React.FC<TopNavProps> = ({
 }) => {
   const [pdfMenuOpen, setPdfMenuOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const pdfMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!pdfMenuOpen) return;
+    const onOutside = (e: PointerEvent) => {
+      if (!pdfMenuRef.current?.contains(e.target as Node)) setPdfMenuOpen(false);
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPdfMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [pdfMenuOpen]);
 
   const triggerExport = async (
     exportStyle: NotesFontMode,
@@ -82,120 +112,159 @@ export const TopNav: React.FC<TopNavProps> = ({
     }
   };
 
+  const hasSavedItems = Boolean(activeChat?.bookmarks?.length);
+
   return (
-    <header className="h-14 border-b border-[var(--ng-border)] bg-[var(--ng-bg)] px-1.5 sm:px-4 flex items-center justify-between gap-1 sm:gap-3 shrink-0 z-20 select-none">
-      <div className="flex items-center gap-2.5 min-w-0">
-        {!isSidebarOpen && (
-          <button
-            type="button"
-            onClick={onToggleSidebar}
-            className="p-2 rounded-lg text-[var(--ng-muted)] hover:text-[var(--ng-text)] hover:bg-[var(--ng-surface-alt)] cursor-pointer"
-            title="Open sidebar"
-          >
-            <PanelLeft className="w-4 h-4" />
-          </button>
+    <header className="h-14 border-b hairline glass-panel px-2.5 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-20 select-none">
+      <div className="flex items-center gap-2 min-w-0">
+        {activeChat ? (
+          hasChapters && (
+            <button
+              type="button"
+              onClick={onToggleLeftPanel}
+              aria-label="Toggle chapters sidebar"
+              title="Toggle chapters sidebar"
+              className={`p-2 rounded-lg transition cursor-pointer ${
+                showLeftPanel && !focusMode
+                  ? 'bg-indigo-500/12 text-[var(--accent)]'
+                  : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <PanelLeft className="w-4 h-4" />
+            </button>
+          )
+        ) : (
+          !isSidebarOpen && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              aria-label="Open sidebar"
+              title="Open sidebar"
+              className="p-2 rounded-lg text-[var(--text-body)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition cursor-pointer"
+            >
+              <PanelLeft className="w-4 h-4" />
+            </button>
+          )
         )}
 
         <button
           type="button"
           onClick={onNewNotes}
-          className={`${activeChat ? "hidden sm:block" : "truncate"} font-serif font-bold text-base text-[var(--ng-text)] hover:text-[var(--ng-accent)] cursor-pointer`}
+          className={`${activeChat ? 'hidden sm:flex' : 'flex'} items-center gap-2 shrink-0 hover:opacity-90 transition cursor-pointer`}
+          title="Back to Home"
         >
-          NotesGen AI
+          <span className="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-[var(--accent)]">
+            <BookOpen className="w-4 h-4" />
+          </span>
+          <span className="font-display font-bold text-sm tracking-tight text-[var(--text-primary)]">
+            NotesGen <span className="text-[var(--accent)]">AI</span>
+          </span>
         </button>
 
         {activeChat && (
-          <div className="hidden sm:flex items-center gap-1.5 text-xs text-[var(--ng-muted)] truncate">
+          <div className="hidden md:flex items-center gap-2 text-xs text-[var(--text-muted)] truncate">
             <span>/</span>
-            <span className="font-medium text-[var(--ng-text)] truncate max-w-[260px]">
+            <span className="text-[var(--text-body)] truncate max-w-[240px]">
               {getChatTitle(activeChat)}
             </span>
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-0.5 sm:gap-2 shrink-0 max-sm:[&>button]:px-1.5 max-sm:[&>div>button]:px-1.5">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {activeChat && (
           <>
-            <button
-              type="button"
-              onClick={onToggleLeftPanel}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                showLeftPanel && !focusMode
-                  ? 'border-[var(--ng-accent)]/40 bg-[var(--ng-surface)] text-[var(--ng-text)]'
-                  : 'border-[var(--ng-border)] text-[var(--ng-muted)]'
-              }`}
-              title="Toggle chapter navigation"
-            >
-              <PanelLeft className="w-3.5 h-3.5" />
-            </button>
+            {hasVideo && (
+              <button
+                type="button"
+                onClick={onToggleMiniPlayer}
+                aria-pressed={showMiniPlayer}
+                title="Toggle Mini-Player"
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
+                  showMiniPlayer
+                    ? 'border-rose-500/35 bg-rose-500/10 text-rose-400'
+                    : 'hairline text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Play className="w-3.5 h-3.5 text-rose-400" fill="currentColor" />
+                <span className="hidden sm:inline">Watch</span>
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={onToggleRightPanel}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                showRightPanel && !focusMode
-                  ? 'border-[var(--ng-accent)]/40 bg-[var(--ng-surface)] text-[var(--ng-text)]'
-                  : 'border-[var(--ng-border)] text-[var(--ng-muted)]'
-              }`}
               id="toggle-tutor"
               aria-controls="study-companion"
-              aria-expanded={showRightPanel && !focusMode}
-              aria-label="Ask AI about this lecture"
-              title="Ask AI, watch lecture or view saved notes"
+              aria-expanded={showRightPanel}
+              aria-label="Open Study Companion drawer"
+              title="Open Study Companion Drawer"
+              onClick={onToggleRightPanel}
+              className="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-xs font-medium text-[var(--accent)] transition cursor-pointer"
             >
-              <MessageCircleQuestion className="w-5 h-5 text-[var(--ng-accent)]" />
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Study Companion</span>
+              {hasSavedItems && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
             </button>
 
             <button
               type="button"
               onClick={onToggleFocusMode}
-              className="px-2.5 py-1.5 rounded-lg border border-[var(--ng-border)] hover:border-[var(--ng-accent)] text-xs flex items-center gap-1 cursor-pointer"
-              title="Toggle full-screen focus mode"
+              title="Toggle Focus Mode"
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border hairline hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer"
             >
               {focusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
               <span className="hidden md:inline">{focusMode ? 'Exit Focus' : 'Focus'}</span>
             </button>
 
-            <div className="relative">
+            <div ref={pdfMenuRef} className="relative">
               <button
                 type="button"
-                onClick={() => setPdfMenuOpen(!pdfMenuOpen)}
+                aria-haspopup="menu"
+                aria-expanded={pdfMenuOpen}
+                onClick={() => setPdfMenuOpen((v) => !v)}
                 disabled={exporting}
-                className="px-3 py-1.5 rounded-xl bg-[var(--ng-text)] text-[var(--ng-bg)] text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1.5 rounded-lg border hairline bg-transparent hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-body)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                title="Export PDF"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{exporting ? 'Exporting...' : 'Export PDF'}</span>
+                <span className="hidden lg:inline">{exporting ? 'Exporting...' : 'Export PDF'}</span>
               </button>
 
               {pdfMenuOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] shadow-xl p-1.5 z-40 text-xs space-y-0.5">
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-56 rounded-2xl elevated-card p-1.5 z-40 text-xs space-y-0.5 animate-enter"
+                >
                   <button
                     type="button"
-                    onClick={() => triggerExport(notesFont, 'detailed', false)}
-                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--ng-surface-alt)] cursor-pointer"
+                    role="menuitem"
+                    onClick={() => triggerExport('standard', 'detailed', false)}
+                    className="w-full text-left px-3 py-2 rounded-xl text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition"
                   >
                     Full Lecture · Standard PDF
                   </button>
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => triggerExport('handwritten', 'detailed', false)}
-                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--ng-surface-alt)] cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-xl text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition"
                   >
                     Full Lecture · Handwritten Style
                   </button>
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => triggerExport(notesFont, 'revision', false)}
-                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--ng-surface-alt)] cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-xl text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition"
                   >
                     Quick Revision PDF
                   </button>
                   {activeChat.structured_notes?.chapters?.length ? (
                     <button
                       type="button"
+                      role="menuitem"
                       onClick={() => triggerExport(notesFont, 'detailed', true)}
-                      className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--ng-surface-alt)] cursor-pointer"
+                      className="w-full text-left px-3 py-2 rounded-xl text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition"
                     >
                       Current Chapter Only PDF
                     </button>
@@ -206,41 +275,67 @@ export const TopNav: React.FC<TopNavProps> = ({
           </>
         )}
 
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          aria-label="Open command palette"
+          title="Command Palette (⌘K)"
+          className="hidden md:inline-flex items-center px-2 py-1.5 rounded-lg border hairline bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer"
+        >
+          ⌘K
+        </button>
+
         {user && <UsageButton key={user.id} quota={quota} onUpdate={onQuotaUpdate} />}
 
         <button
           type="button"
           onClick={onToggleTheme}
-          className="p-2 rounded-lg border border-[var(--ng-border)] text-[var(--ng-muted)] hover:text-[var(--ng-text)] cursor-pointer"
-          title="Toggle light/dark theme"
+          aria-label="Toggle light or dark theme"
+          title="Toggle Theme"
+          className="p-2 rounded-lg border hairline hover:bg-[var(--bg-hover)] text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer"
         >
-          {theme === 'dark' ? <Sun className="w-4 h-4 text-[var(--ng-accent)]" /> : <Moon className="w-4 h-4" />}
+          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
 
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="p-2 rounded-lg border border-[var(--ng-border)] text-[var(--ng-muted)] hover:text-[var(--ng-text)] cursor-pointer"
-          title="Workspace Settings"
-        >
-          <Settings className="w-4 h-4" />
-        </button>
-
-        {user ? (
+        {activeChat ? (
           <button
             type="button"
-            onClick={onLogout}
-            className="px-3 py-1.5 rounded-xl border border-[var(--ng-border)] hover:border-red-500 text-xs flex items-center gap-1.5 cursor-pointer"
-            title="Sign out"
+            onClick={onNewNotes}
+            aria-label="Back to Home"
+            title="Back to Home"
+            className="p-2 rounded-lg border hairline hover:bg-[var(--bg-hover)] text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Sign Out</span>
+            <Home className="w-4 h-4" />
           </button>
         ) : (
           <button
             type="button"
+            onClick={onOpenSettings}
+            aria-label="Workspace settings"
+            title="Settings"
+            className="p-2 rounded-lg border hairline hover:bg-[var(--bg-hover)] text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        )}
+
+        {user ? (
+          !activeChat && (
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sign out"
+              className="px-3 py-1.5 rounded-lg border hairline hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-400 text-xs font-medium text-[var(--text-body)] flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Sign Out</span>
+            </button>
+          )
+        ) : (
+          <button
+            type="button"
             onClick={onOpenAuth}
-            className="px-3.5 py-1.5 rounded-xl bg-[var(--ng-button)] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg ng-brand-gradient text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <LogIn className="w-3.5 h-3.5" />
             <span>Sign In</span>

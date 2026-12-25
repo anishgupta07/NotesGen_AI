@@ -17,13 +17,17 @@ function Meter({ label, used, limit, reserved = 0 }: {
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold">{label}</span>
-        <span className="font-medium text-[var(--ng-accent)] tabular-nums">
+        <span className="font-medium text-[var(--accent)] tabular-nums font-mono text-[11px]">
           {remaining === null ? 'Unlimited' : `${remaining} left`}
         </span>
       </div>
-      {limit !== null && (
-        <progress aria-label={label + ' used or reserved'} value={Math.min(limit, used + reserved)}
-          max={limit} className="block h-1.5 w-full accent-[var(--ng-accent)]" />
+      {limit !== null && limit > 0 && (
+        <div className="h-1.5 w-full rounded-full bg-[var(--bg-hover)] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[var(--emerald)] transition-all duration-300"
+            style={{ width: `${Math.min(100, Math.round(((used + reserved) / limit) * 100))}%` }}
+          />
+        </div>
       )}
       <p className="text-[var(--ng-muted)] tabular-nums">
         {used}{limit !== null && ` of ${limit}`} used
@@ -116,7 +120,7 @@ export function UsageButton({ quota, onUpdate }: Props) {
     }}>
       <button ref={trigger} type="button" aria-label={label} title={label} aria-expanded={open}
         aria-controls={open ? 'daily-usage' : undefined} onClick={() => setOpen(value => !value)}
-        className="grid size-9 place-items-center rounded-full cursor-pointer text-[var(--ng-muted)] hover:text-[var(--ng-accent)] hover:bg-[var(--ng-surface-alt)] focus-visible:outline-2">
+        className="grid size-9 place-items-center rounded-lg border hairline cursor-pointer text-[var(--text-body)] hover:text-[var(--accent)] hover:bg-[var(--bg-hover)] transition focus-visible:outline-2">
         <svg width="30" height="30" viewBox="0 0 36 36" fill="none" aria-hidden="true">
           <g stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" transform="rotate(-90 18 18)">
             <circle cx="18" cy="18" r="14" opacity=".24" />
@@ -128,7 +132,7 @@ export function UsageButton({ quota, onUpdate }: Props) {
         </svg>
       </button>
       {open && (
-        <div id="daily-usage" className="fixed top-14 right-3 sm:absolute sm:top-full sm:mt-2 sm:right-0 z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-4 shadow-xl">
+        <div id="daily-usage" className="fixed top-14 right-3 sm:absolute sm:top-full sm:mt-2 sm:right-0 z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl elevated-card p-4">
           {failed && <p role="alert" className="text-xs">Could not refresh usage. Reopen to retry.</p>}
           {quota ? <DailyUsage quota={quota} /> : !failed && <p role="status" className="text-xs">Loading usage…</p>}
         </div>

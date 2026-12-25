@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, BookOpen, Check, Circle, Eye, EyeOff, Loader2, MailCheck, Moon, Sun } from 'lucide-react';
+import { ArrowRight, Check, Circle, Eye, EyeOff, Loader2, MailCheck, Moon, Sun } from 'lucide-react';
 import { loginUser, registerUser, removeToken, requestReset, resetPassword } from '../../api';
 import type { ThemeMode, User } from '../../types';
 import StudyBuddy from './StudyBuddy';
@@ -124,9 +124,7 @@ function AccountPage({ initial, onSuccess, notice, theme = 'dark', onToggleTheme
           />
           <section className="account-panel bg-[var(--bg-surface)]">
             <div className="flex items-center gap-2.5 mb-6">
-              <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-[var(--accent)]">
-                <BookOpen className="w-5 h-5" />
-              </div>
+              <img src="/favicon.svg" alt="" className="w-9 h-9 rounded-xl shrink-0" />
               <span className="font-display font-bold text-lg tracking-tight">
                 NotesGen <span className="text-[var(--accent)]">AI</span>
               </span>

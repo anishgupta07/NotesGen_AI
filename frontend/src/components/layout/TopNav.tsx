@@ -9,7 +9,6 @@ import {
   Moon,
   PanelLeft,
   Play,
-  BookOpen,
   Settings,
   Sparkles,
   Sun,
@@ -154,9 +153,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           className={`${activeChat ? 'hidden sm:flex' : 'flex'} items-center gap-2 shrink-0 hover:opacity-90 transition cursor-pointer`}
           title="Back to Home"
         >
-          <span className="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-[var(--accent)]">
-            <BookOpen className="w-4 h-4" />
-          </span>
+          <img src="/favicon.svg" alt="" className="w-7 h-7 rounded-lg shrink-0" />
           <span className="font-display font-bold text-sm tracking-tight text-[var(--text-primary)]">
             NotesGen <span className="text-[var(--accent)]">AI</span>
           </span>

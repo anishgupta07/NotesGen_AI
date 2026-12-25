@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Bookmark,
-  BookOpen,
   FolderPlus,
   HelpCircle,
   Home,
@@ -114,9 +113,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onClick={onNewNotes}
           className="flex items-center gap-2.5 text-left cursor-pointer"
         >
-          <span className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-[var(--accent)]">
-            <BookOpen className="w-4 h-4" />
-          </span>
+          <img src="/favicon.svg" alt="" className="w-8 h-8 rounded-lg shrink-0" />
           <span className="font-display font-bold text-base tracking-tight">
             NotesGen <span className="text-[var(--accent)]">AI</span>
           </span>

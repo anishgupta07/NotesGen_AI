@@ -45,14 +45,29 @@ def _key(value):
     return " ".join(value.split()).rstrip(".")
 
 
-def _unique(lines):
-    return list(dict.fromkeys(text for line in lines if (text := clean_prose(line))))
+_LIST_PREFIX = re.compile(r"^(?:\d{1,2}[.)]\s+|[•●◦▪]\s+|[-*]\s+(?=[A-Za-z]))")
 
 
-def _issue(text, evidence):
+def strip_list_prefix(text: str) -> str:
+    """Remove accidental leading '1. ', '2) ', '-', or '•' markers while keeping negative numbers."""
+    return _LIST_PREFIX.sub("", (text or "").strip()).strip()
+
+
+def _unique(lines, *, strip_prefix: bool = False):
+    cleaned = []
+    for line in lines:
+        text = clean_prose(line)
+        if strip_prefix and text:
+            text = strip_list_prefix(text)
+        if text:
+            cleaned.append(text)
+    return list(dict.fromkeys(cleaned))
+
+
+def _issue(text, evidence, *, max_words: int = 180):
     if is_looping(text) or _PROMISE.search(text):
         return "repetition or unsupported guarantee"
-    if len(text.split()) > 50:
+    if len(text.split()) > max_words:
         return "too long"
     for number in re.findall(r"\b\d+(?:\.\d+)?\s*(?:%|ms\b|GB\b|MB\b|million\b|billion\b)", text, flags=re.I):
         value = re.escape("".join(number.lower().split()))
@@ -109,13 +124,15 @@ def compact_points(payload: ChapterGenerationPayload) -> None:
 def inspect_chapter(payload: ChapterGenerationPayload, evidence: str, *, quick: bool = False) -> dict:
     """Keep usable blocks in place. Return only the locations needing model help."""
     issues = {}
+    max_words = 50 if quick else 180
     compact = "".join(evidence.lower().split())
     for field in ("objectives", "prerequisites", "takeaways"):
-        values = _unique(getattr(payload, field))
-        setattr(payload, field, [v for v in values if not _issue(v, compact)])
+        values = _unique(getattr(payload, field), strip_prefix=True)
+        setattr(payload, field, [v for v in values if not _issue(v, compact, max_words=max_words)])
+
     def safe_items(items):
         return [item for item in items if not any(
-            is_looping(v) or len(v.split()) > 50
+            is_looping(v) or len(v.split()) > max_words
             for v in item.model_dump().values() if isinstance(v, str)
         )]
 
@@ -125,7 +142,7 @@ def inspect_chapter(payload: ChapterGenerationPayload, evidence: str, *, quick: 
         concept.activeRecall = safe_items(concept.activeRecall)
         seen = set()
         summary = clean_prose(concept.summary)
-        concept.summary = summary if summary and not _issue(summary, compact) else None
+        concept.summary = summary if summary and not _issue(summary, compact, max_words=max_words) else None
         kept = []
         for block in concept.blocks:
             reason = None
@@ -135,22 +152,26 @@ def inspect_chapter(payload: ChapterGenerationPayload, evidence: str, *, quick: 
                 if block.flow:
                     try:
                         block.flow.layers()
+                        block.flow.steps = [strip_list_prefix(s) for s in block.flow.steps if strip_list_prefix(s)]
                     except ValueError:
                         block.flow = None
                 if not block.flow:
                     block.content = mermaid_source(block.content)
                     if not block.content:
                         reason = "invalid diagram"
-                block.items = [v for v in _unique(block.items or []) if not _issue(v, compact)][:4]
+                block.items = [v for v in _unique(block.items or [], strip_prefix=True) if not _issue(v, compact, max_words=max_words)][:4]
             elif block.type in {"bullet_list", "step_list"}:
                 items = block.items or (block.content or "").splitlines()
                 if block.type == "bullet_list":
-                    items = _unique(items)
+                    items = _unique(items, strip_prefix=True)
                 else:
-                    items = [cleaned for v in items if (cleaned := clean_prose(v))]
+                    items = [
+                        cleaned_item for v in items
+                        if (cleaned := clean_prose(v)) and (cleaned_item := strip_list_prefix(cleaned))
+                    ]
                 if not items:
                     continue
-                bad = [v for v in items if _issue(v, compact)]
+                bad = [v for v in items if _issue(v, compact, max_words=max_words)]
                 if bad:
                     valid = [v for v in items if v not in bad]
                     if valid and block.type == "bullet_list":
@@ -164,16 +185,14 @@ def inspect_chapter(payload: ChapterGenerationPayload, evidence: str, *, quick: 
                     continue
                 if block.sourceType == "transcript_quote" and _key(text) not in _key(evidence):
                     reason = "unverified quotation"
-                reason = reason or _issue(text, compact)
+                reason = reason or _issue(text, compact, max_words=max_words)
                 if not reason and block.sourceType != "transcript_quote":
                     sentences = _unique(re.split(r"(?<=[.!?])\s+(?=[A-Z])", text))
                     text = " ".join(sentences)
                     if concept.summary and _key(concept.summary) == _key(text):
                         concept.summary = None
-                    if block.type == "paragraph" and len(sentences) > 1 and len(text.split()) > 25:
-                        block.type, block.items, block.content = "bullet_list", sentences, None
-                    else:
-                        block.content = text
+                    # Preserve clean 2-4 sentence teaching paragraphs as prose in detailed mode.
+                    block.content = text
                     if block.type in {"definition", "intuition", "paragraph"}:
                         key = (_key(text), block.sourceType, block.startTime, block.endTime)
                         if key in seen:
@@ -220,7 +239,7 @@ def apply_repairs(payload, issues, repair, evidence):
             result = by_id.get(key)
             if not result:
                 continue
-            points = [p for p in _unique(result.points) if len(p.split()) <= 25 and not _issue(p, compact)][:4]
+            points = [p for p in _unique(result.points, strip_prefix=True) if len(p.split()) <= 80 and not _issue(p, compact, max_words=180)][:4]
             if block.type == "diagram":
                 if source := mermaid_source(result.diagram):
                     kept.append(ContentBlock(type="diagram", diagramType="mermaid", content=source,

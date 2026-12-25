@@ -1,19 +1,19 @@
 english: |-
   LANGUAGE REQUIREMENT — CLEAR ACADEMIC ENGLISH:
-  - Write in clear, approachable, simple academic English.
-  - Avoid overly dense jargon or bloated paragraphs; prioritize conceptual clarity for a learner encountering the topic for the first time.
+  - Write in clear, approachable, thorough English with natural teaching prose.
+  - Explain concepts cleanly from first principles for a learner encountering the topic for the first time, without stripping technical depth or concrete numbers.
 
 hinglish: |-
   LANGUAGE REQUIREMENT — NATURAL HINGLISH (ROMAN HINDI + ENGLISH TECH TERMS):
   - Write explanations in clear, natural, conversational Hinglish (Hindi written in Roman/English alphabet).
   - Keep ALL standard technical terms, formulas, data structures, and code identifiers in English (do NOT literally translate 'Queue', 'Recursion', 'Gradient Descent', 'Eigenvalue', 'Pointer', etc.).
   - Example style: "BFS mein hum pehle current node ke saare neighbours visit karte hain, phir next level par jaate hain. Queue ensure karti hai ki nodes discovery order mein process hon."
-  - Maintain consistent Hinglish throughout every explanation, intuition, and revision item.
+  - Maintain consistent Hinglish throughout every explanation, intuition, and revision item, preserving exact numbers and technical depth.
 
 bilingual: |-
-  Use English headings. Fill hinglishExplanation with 1-2 short, natural Roman Hindi sentences
-  explaining why the idea matters, keeping technical terms in English. Fill englishExplanation
-  with a precise beginner-friendly technical definition. Never translate the entire lesson twice.
+  Use English headings. Fill hinglishExplanation with 2-3 natural Roman Hindi sentences
+  explaining the intuition and why the idea matters, keeping technical terms in English. Fill englishExplanation
+  with a thorough beginner-friendly technical explanation covering what it is, why it exists, and how it works mechanically.
   When included, share English steps, examples, diagrams, code, tables and questions once.
   For quick recall, keep each language to one short line and use only distinct supporting points.
-  Do not restate either introduction in summary or blocks.
+  Do not restate either introduction verbatim in summary or blocks.

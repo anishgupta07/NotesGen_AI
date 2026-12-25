@@ -17,10 +17,12 @@ from core.ai.live_notes import RepetitiveOutput, clean_prose, clear_draft, colle
 from core.ai.prompts import render_prompt
 from core.ai.quality import mermaid_source
 from core.ai.provider_router import (
+    build_thinking_config,
     extract_and_log_token_usage,
     extract_text_from_llm_response,
     get_gemini_client,
     get_text_llm,
+    log_gemini_generation_meta,
     log_rate_limit_diagnostic,
 )
 from core.ai.schemas import (
@@ -85,7 +87,7 @@ def _invoke_structured_json(
         llm = get_text_llm(
             temperature=0.15,
             light=light,
-            max_tokens=3200,
+            max_tokens=3200 if light else 4096,
             prefer_provider="groq",
             exclude_providers={"gemini"},
         )
@@ -136,11 +138,13 @@ def _invoke_structured_json(
         for model_name in settings.get_gemini_model_candidates(light=light):
             try:
                 def request_gemini():
+                    thinking = build_thinking_config(model_name, light=light)
                     params = dict(
                         model=model_name, contents=user_prompt,
                         config=types.GenerateContentConfig(
                             system_instruction=system_prompt, response_mime_type="application/json",
-                            response_schema=schema_cls, temperature=0.15, max_output_tokens=8192,
+                            response_schema=schema_cls, temperature=0.15, max_output_tokens=16384,
+                            thinking_config=thinking,
                         ),
                     )
                     if job_id and draft_title:
@@ -150,6 +154,7 @@ def _invoke_structured_json(
                     return response, response.text or ""
 
                 resp, raw = retry_with_backoff(request_gemini, provider="gemini", max_attempts=2)
+                log_gemini_generation_meta(resp, model_name=model_name, step_name=step_name)
                 extract_and_log_token_usage(resp, model_name=model_name, step_name=step_name, job_id=job_id)
                 raw = _clean_json(raw)
                 return schema_cls.model_validate_json(raw)

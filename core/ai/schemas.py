@@ -55,28 +55,35 @@ DifficultyLevel = Literal["easy", "medium", "hard"]
 
 
 class SourceReference(BaseModel):
-    startTime: int = Field(ge=0, description="Start timestamp in seconds")
-    endTime: int = Field(ge=0, description="End timestamp in seconds")
-    label: Optional[str] = Field(default=None, description="Short context label for this timestamp span")
+    startTime: int = Field(ge=0, description="Absolute start timestamp in integer seconds from the original video.")
+    endTime: int = Field(ge=0, description="Absolute end timestamp in integer seconds within the chapter bounds.")
+    label: Optional[str] = Field(default=None, description="Context label for this timestamp span.")
 
 
 class FlowNode(BaseModel):
-    id: str
-    label: str
-    detail: Optional[str] = None
-    targets: List[str] = Field(default_factory=list)
+    id: str = Field(description="Unique short ASCII id (e.g., client, lb, srv1, cache, db1).")
+    label: str = Field(description="Human label preserving explicit numbering in ascending order (e.g., Server 1, Server 2, Database 1).")
+    detail: Optional[str] = Field(default=None, description="Mechanical role or latency detail (e.g., '<1ms HIT', 'Read replica').")
+    targets: List[str] = Field(
+        default_factory=list,
+        description="Next node ids in reading order; preserve ascending sibling order (e.g., ['srv1', 'srv2', 'srv3']).",
+    )
 
 
 class FlowDiagram(BaseModel):
-    nodes: List[FlowNode]
-    steps: List[str]
+    nodes: List[FlowNode] = Field(
+        description="Ordered list of nodes from entry point to sink. Keep numbered siblings sorted ascending (Server 1, Server 2, Server 3)."
+    )
+    steps: List[str] = Field(
+        description="1-5 mechanical reading-order explanations describing what happens at each edge/branch. Do NOT prefix strings with '1. ', '-', or '•'."
+    )
 
     def layers(self) -> List[List[FlowNode]]:
         """Bound diagram size and reject ambiguous, disconnected or cyclic graphs."""
         pending = {n.id: n for n in self.nodes}
         if not 2 <= len(pending) == len(self.nodes) <= 12 or not 1 <= len(self.steps) <= 5:
             raise ValueError("Invalid diagram size")
-        if any(not s.strip() or len(s) > 320 for s in self.steps):
+        if any(not s.strip() or len(s) > 420 for s in self.steps):
             raise ValueError("Invalid explanation")
         for n in self.nodes:
             if (not n.id.strip() or len(n.id) > 32 or not n.label.strip() or len(n.label) > 40
@@ -99,37 +106,73 @@ class FlowDiagram(BaseModel):
 
 
 class ContentBlock(BaseModel):
-    flow: Optional[FlowDiagram] = None
-    type: BlockType
-    title: Optional[str] = None
-    content: Optional[str] = Field(default=None, description="Use flow for process diagrams. For other diagrams put complete Mermaid source here.")
-    items: Optional[List[str]] = None
-    headers: Optional[List[str]] = None
-    rows: Optional[List[List[str]]] = None
-    language: Optional[str] = None
-    diagramType: Optional[str] = None
-    sourceType: SourceAttribution = "instructor"
-    startTime: Optional[int] = Field(default=None, ge=0)
-    endTime: Optional[int] = Field(default=None, ge=0)
+    flow: Optional[FlowDiagram] = Field(
+        default=None,
+        description="Structured acyclic process diagram for simple branching flows. Preserve ascending sibling node order.",
+    )
+    type: BlockType = Field(
+        description=(
+            "Semantic block role. Use 'paragraph' for 2-4 sentence teaching prose; 'definition'/'observation' for Problem Context "
+            "or visual/whiteboard notes; 'analogy' for instructor analogies; 'step_list' for under-the-hood ordered sequences "
+            "with branch/edge cases; 'example' for connected timeline walkthroughs; 'warning' for failure modes/misconceptions; "
+            "'comparison'/'table' for trade-offs; 'diagram' for architecture/Before/After visuals; 'key_takeaway' sparingly "
+            "for a concept-level takeaway (do not copy verbatim into chapter takeaways)."
+        )
+    )
+    title: Optional[str] = Field(
+        default=None,
+        description="Descriptive plain-text heading (e.g., 'Problem Context', 'Before: Without Cache', 'After: With Shared Cache'). Never emit an empty block with only a title.",
+    )
+    content: Optional[str] = Field(
+        default=None,
+        description=(
+            "Non-empty body content. For core prose paragraphs, write 2-4 sentences explaining WHAT it is, WHY it exists, "
+            "and HOW it works mechanically, preserving exact lecture numbers and analogies. For worked examples, write a "
+            "connected timeline walkthrough with concrete inputs, state changes, and layer behavior. For Mermaid diagrams, "
+            "put complete valid Mermaid source here without fences."
+        ),
+    )
+    items: Optional[List[str]] = Field(
+        default=None,
+        description=(
+            "List strings for step_list, bullet_list, or diagram observations. Each step must explain what happens under the hood "
+            "and branch/edge-case behavior where relevant (hit vs miss, stale reads, cold cache). "
+            "NEVER prefix items with '1. ', '2) ', '-', '•', or '*'."
+        ),
+    )
+    headers: Optional[List[str]] = Field(default=None, description="Column headers for table, comparison, or dry_run blocks.")
+    rows: Optional[List[List[str]]] = Field(default=None, description="Data rows matching headers length for table, comparison, or dry_run blocks.")
+    language: Optional[str] = Field(default=None, description="Programming language identifier for code blocks (e.g., python, java, sql).")
+    diagramType: Optional[str] = Field(default=None, description="Either 'flow' (with flow object) or 'mermaid' (with Mermaid syntax in content).")
+    sourceType: SourceAttribution = Field(
+        default="instructor",
+        description="Attribution: 'instructor' for lecture-supported facts, 'transcript_quote' for verbatim quotes, 'ai_explanation' for mechanical clarifications, 'ai_example' for illustrative examples.",
+    )
+    startTime: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Set ONLY when this specific block jumps to a distinct timestamp different from its parent concept/chapter startTime.",
+    )
+    endTime: Optional[int] = Field(default=None, ge=0, description="Optional end timestamp in seconds within chapter bounds.")
 
 
 class PracticeQuestion(BaseModel):
     id: str
-    type: QuestionType = "mcq"
-    question: str
-    options: Optional[List[str]] = None
-    correctAnswer: str
-    explanation: str
+    type: QuestionType = Field(default="mcq", description="Question format; prefer mcq, true_false, or explain.")
+    question: str = Field(description="Clear, answerable question testing genuine understanding or an edge case from the chapter.")
+    options: Optional[List[str]] = Field(default=None, description="4 distinct options for mcq, or ['True', 'False'] for true_false. Do not prefix with A)/B).")
+    correctAnswer: str = Field(description="Exact text matching the winning option for mcq/true_false, or a complete model answer.")
+    explanation: str = Field(description="Thorough explanation of WHY the answer is correct and why common distractors fail.")
     conceptId: Optional[str] = None
     conceptTitle: Optional[str] = None
-    timestamp: Optional[int] = Field(default=None, ge=0)
+    timestamp: Optional[int] = Field(default=None, ge=0, description="Supported absolute timestamp in seconds within the chapter.")
     difficulty: DifficultyLevel = "medium"
 
 
 class RevisionItem(BaseModel):
     id: Optional[str] = None
     chapterId: Optional[str] = None
-    title: str
+    title: str = Field(description="Clear topic heading for the revision item.")
     type: Literal[
         "summary",
         "definition",
@@ -141,21 +184,27 @@ class RevisionItem(BaseModel):
         "flashcard",
         "checklist",
     ] = "summary"
-    content: str
-    front: Optional[str] = None
-    back: Optional[str] = None
-    formula: Optional[str] = None
+    content: str = Field(description="Specific revision insight, pitfall, or formula note preserving exact numbers and distinctions.")
+    front: Optional[str] = Field(default=None, description="Flashcard question prompt when type='flashcard'.")
+    back: Optional[str] = Field(default=None, description="Flashcard answer when type='flashcard'.")
+    formula: Optional[str] = Field(default=None, description="KaTeX formula without $$ delimiters when type='formula'.")
     headers: Optional[List[str]] = None
     rows: Optional[List[List[str]]] = None
 
 
 class Concept(BaseModel):
     id: str
-    title: str
-    summary: Optional[str] = None
-    blocks: List[ContentBlock] = Field(default_factory=list)
-    sourceReferences: List[SourceReference] = Field(default_factory=list)
-    activeRecall: List[PracticeQuestion] = Field(default_factory=list)
+    title: str = Field(description="Specific concept heading distinct from the chapter title when a chapter has multiple concepts.")
+    summary: Optional[str] = Field(
+        default=None,
+        description="2-sentence conceptual framing explaining the core problem and intuition (do not duplicate the first block verbatim).",
+    )
+    blocks: List[ContentBlock] = Field(
+        default_factory=list,
+        description="Ordered teaching blocks building intuition -> mechanism -> diagram (Before/After if contrasting) -> connected worked example -> trade-offs/warnings.",
+    )
+    sourceReferences: List[SourceReference] = Field(default_factory=list, description="Absolute integer timestamp spans supporting this concept.")
+    activeRecall: List[PracticeQuestion] = Field(default_factory=list, description="Optional targeted recall questions tied to this concept.")
 
 
 class Chapter(BaseModel):
@@ -214,10 +263,10 @@ class LectureDocument(BaseModel):
 
 class ChapterOutlineItem(BaseModel):
     id: str
-    title: str
-    startTime: int = Field(ge=0)
-    endTime: int = Field(ge=0)
-    topicSummary: str
+    title: str = Field(description="Clear topic-transition chapter title.")
+    startTime: int = Field(ge=0, description="Absolute start timestamp in integer seconds.")
+    endTime: int = Field(ge=0, description="Absolute end timestamp in integer seconds.")
+    topicSummary: str = Field(description="One-sentence scope summary including key concepts and any diagram opportunity.")
 
 
 class LectureOutlineResponse(BaseModel):
@@ -231,11 +280,11 @@ class VideoEvidenceSegment(BaseModel):
     startTime: int = Field(ge=0)
     endTime: int = Field(ge=0)
     topic: str
-    spokenSummary: str
-    visualObservations: Optional[str] = None
+    spokenSummary: str = Field(description="Detailed summary preserving exact numbers, units, ratios, and mechanical reasoning.")
+    visualObservations: Optional[str] = Field(default=None, description="Whiteboard/slide diagrams, arrow directions, and exact numbered labels (e.g., Server 1, Server 2).")
     formulasOrCode: Optional[str] = None
-    instructorAnalogies: Optional[List[str]] = None
-    solvedExamples: Optional[str] = None
+    instructorAnalogies: Optional[List[str]] = Field(default=None, description="Instructor's exact analogies/metaphors with original numbers.")
+    solvedExamples: Optional[str] = Field(default=None, description="Complete worked example walkthrough with concrete inputs and outputs.")
 
 
 class VideoEvidenceExtraction(BaseModel):
@@ -249,17 +298,32 @@ class VideoEvidenceExtraction(BaseModel):
 
 
 class ChapterGenerationPayload(BaseModel):
-    objectives: List[str] = Field(default_factory=list)
-    prerequisites: List[str] = Field(default_factory=list)
-    concepts: List[Concept] = Field(default_factory=list)
-    takeaways: List[str] = Field(default_factory=list)
-    revision: List[RevisionItem] = Field(default_factory=list)
-    practiceQuestions: List[PracticeQuestion] = Field(default_factory=list)
+    objectives: List[str] = Field(
+        default_factory=list,
+        description="2-4 concrete learning objectives describing what the student will be able to explain or trace after this chapter. No numbering prefixes.",
+    )
+    prerequisites: List[str] = Field(default_factory=list, description="Foundational concepts assumed before starting this chapter. No numbering prefixes.")
+    concepts: List[Concept] = Field(
+        default_factory=list,
+        description="Thorough teaching concepts for this chapter. Include Problem Context first, rich 2-4 sentence explanations, diagrams, connected worked example, and 1-2 misconceptions/trade-offs.",
+    )
+    takeaways: List[str] = Field(
+        default_factory=list,
+        description="1-3 chapter-level synthesis takeaways distinct from concept-level key_takeaway blocks. Do NOT prefix with numbers or bullets.",
+    )
+    revision: List[RevisionItem] = Field(default_factory=list, description="Distinct flashcards, key formulas, and common mistakes for the Revise tab.")
+    practiceQuestions: List[PracticeQuestion] = Field(default_factory=list, description="1-3 answerable practice questions with thorough explanations.")
 
 
 class BilingualConcept(Concept):
-    hinglishExplanation: str = Field(min_length=1, description="Short Roman Hindi intuition using English technical terms")
-    englishExplanation: Optional[str] = Field(default=None, description="One concise English explanation, separate from supporting examples")
+    hinglishExplanation: str = Field(
+        min_length=1,
+        description="2-3 natural Roman Hindi sentences explaining the intuition and why the idea matters, keeping technical terms in English.",
+    )
+    englishExplanation: Optional[str] = Field(
+        default=None,
+        description="Thorough 2-4 sentence English explanation covering what it is, why it exists, and how it works mechanically.",
+    )
 
 
 class BilingualPayload(ChapterGenerationPayload):
@@ -267,7 +331,7 @@ class BilingualPayload(ChapterGenerationPayload):
 
 
 class EnglishRepair(BaseModel):
-    explanations: List[str] = Field(description="One English translation per input, in the same order")
+    explanations: List[str] = Field(description="One clear English translation per input, in the same order.")
 
 
 def format_seconds(seconds: Optional[int]) -> str:

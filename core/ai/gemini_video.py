@@ -12,7 +12,13 @@ from langsmith import traceable
 from core.config import get_settings
 from core.db.model_usage import record_video
 from core.ai.prompts import render_prompt
-from core.ai.provider_router import extract_and_log_token_usage, get_gemini_client, log_rate_limit_diagnostic
+from core.ai.provider_router import (
+    build_thinking_config,
+    extract_and_log_token_usage,
+    get_gemini_client,
+    log_gemini_generation_meta,
+    log_rate_limit_diagnostic,
+)
 from core.security.rate_limiter import retry_with_backoff
 from core.ai.schemas import VideoEvidenceExtraction, format_seconds
 from core.media.youtube_helper import parse_time_str_to_seconds
@@ -101,6 +107,8 @@ def analyze_youtube_video_with_gemini(
                     response_mime_type="application/json",
                     response_schema=VideoEvidenceExtraction,
                     media_resolution=None if short_clip and not reduced_sampling else "MEDIA_RESOLUTION_LOW",
+                    max_output_tokens=16384,
+                    thinking_config=build_thinking_config(used_model, light=True),
                     temperature=0.1,
                 ),
             ),
@@ -118,6 +126,7 @@ def analyze_youtube_video_with_gemini(
         except Exception:
             logger.warning("Could not record Gemini video duration", exc_info=True)
 
+    log_gemini_generation_meta(response, model_name=used_model, step_name="Gemini Video Understanding")
     extract_and_log_token_usage(response, model_name=used_model, step_name="Gemini Video Understanding", job_id=job_id)
 
     raw_text = _clean_json_text(getattr(response, "text", "") or "")
@@ -136,12 +145,15 @@ def analyze_youtube_video_with_gemini(
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
                         response_schema=VideoEvidenceExtraction,
+                        max_output_tokens=16384,
+                        thinking_config=build_thinking_config(repair_model, light=True),
                         temperature=0.0,
                     ),
                 ),
                 provider="gemini",
                 max_attempts=2,
             )
+            log_gemini_generation_meta(repaired, model_name=repair_model, step_name="Gemini Video Repair")
             extract_and_log_token_usage(repaired, model_name=repair_model, step_name="Gemini Video Repair", job_id=job_id)
             return VideoEvidenceExtraction.model_validate_json(_clean_json_text(repaired.text or ""))
         except Exception as repair_err:

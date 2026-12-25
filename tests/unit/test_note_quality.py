@@ -79,7 +79,7 @@ def test_repair_batch_preserves_valid_work_and_ignores_extra_ids():
 def test_failed_repair_keeps_supported_material_only():
     draft = payload(
         dict(type="paragraph", content="The interface is useful. The interface is useful."),
-        dict(type="paragraph", content="A definition " + " ".join(str(i) for i in range(60))),
+        dict(type="paragraph", content="A definition " + " ".join(str(i) for i in range(190))),
         dict(type="bullet_list", items=["Define a contract.", "This is 99% faster."]),
         dict(type="paragraph", sourceType="transcript_quote", content="Made up quote."),
     )
@@ -136,7 +136,7 @@ def test_missing_uml_and_bad_measurement_share_one_repair():
     assert blocks[2].diagramType == "mermaid"
 
 
-def test_clean_multi_sentence_explanation_becomes_points_without_model():
+def test_clean_multi_sentence_explanation_stays_prose_in_detailed_mode():
     draft = payload(dict(type="paragraph", content=(
         "An interface gives each payment method a common operation. "
         "The checkout calls that operation when a customer pays. "
@@ -144,4 +144,34 @@ def test_clean_multi_sentence_explanation_becomes_points_without_model():
     )))
     assert not inspect_chapter(draft, "Payment interface")
     block = draft.concepts[0].blocks[0]
-    assert block.type == "bullet_list" and len(block.items) == 3
+    assert block.type == "paragraph" and "common operation" in block.content
+
+
+def test_list_prefixes_are_stripped_and_negative_numbers_kept():
+    draft = payload(dict(type="step_list", items=[
+        "1. Client sends the score request to the load balancer.",
+        "2) Cache miss triggers a database lookup.",
+        "-1 is returned when the key does not exist.",
+        "• Cache stores the result with a TTL.",
+    ]))
+    assert not inspect_chapter(draft, "score load balancer cache database TTL")
+    assert draft.concepts[0].blocks[0].items == [
+        "Client sends the score request to the load balancer.",
+        "Cache miss triggers a database lookup.",
+        "-1 is returned when the key does not exist.",
+        "Cache stores the result with a TTL.",
+    ]
+
+
+def test_thinking_config_matches_gemini_generation():
+    from core.ai.provider_router import build_thinking_config
+    from google.genai import types
+
+    cfg_25 = build_thinking_config("gemini-2.5-flash", light=False)
+    assert cfg_25.thinking_budget == 2048 and cfg_25.thinking_level is None
+    cfg_25_light = build_thinking_config("gemini-2.5-flash", light=True)
+    assert cfg_25_light.thinking_budget == 0 and cfg_25_light.thinking_level is None
+    cfg_4 = build_thinking_config("gemini-4-hydrogen", light=False)
+    assert cfg_4.thinking_level == types.ThinkingLevel.MEDIUM and cfg_4.thinking_budget is None
+    cfg_4_light = build_thinking_config("gemini-4-hydrogen", light=True)
+    assert cfg_4_light.thinking_level == types.ThinkingLevel.LOW and cfg_4_light.thinking_budget is None

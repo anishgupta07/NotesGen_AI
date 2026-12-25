@@ -191,6 +191,42 @@ def extract_text_from_llm_response(content: Any) -> str:
     return str(content)
 
 
+def build_thinking_config(model_name: str, *, light: bool = False):
+    """Select the model-appropriate Gemini thinking parameter without mixing budget and level."""
+    from google.genai import types
+
+    lower = (model_name or "").lower()
+    if "gemini-2.5" in lower:
+        return types.ThinkingConfig(thinking_budget=0 if light else 2048)
+    if "gemini-3" in lower or "gemini-4" in lower:
+        level = types.ThinkingLevel.LOW if light else types.ThinkingLevel.MEDIUM
+        return types.ThinkingConfig(thinking_level=level)
+    return None
+
+
+def log_gemini_generation_meta(response: Any, model_name: str, step_name: str) -> None:
+    """Log finishReason, thoughtsTokenCount, and candidatesTokenCount to catch truncation early."""
+    finish_reason = None
+    candidates = getattr(response, "candidates", None)
+    if isinstance(candidates, (list, tuple)) and candidates:
+        raw_reason = getattr(candidates[0], "finish_reason", None)
+        finish_reason = getattr(raw_reason, "name", None) or (str(raw_reason) if raw_reason is not None else None)
+    meta = getattr(response, "usage_metadata", None)
+    raw_thoughts = getattr(meta, "thoughts_token_count", 0) if meta and not isinstance(meta, dict) else 0
+    raw_candidates = getattr(meta, "candidates_token_count", 0) if meta and not isinstance(meta, dict) else 0
+    thoughts_tokens = int(raw_thoughts) if isinstance(raw_thoughts, (int, float)) else 0
+    candidate_tokens = int(raw_candidates) if isinstance(raw_candidates, (int, float)) else 0
+    logger.info(
+        "[GeminiMeta] step=%s model=%s finishReason=%s thoughtsTokenCount=%d candidatesTokenCount=%d",
+        step_name, model_name, finish_reason or "-", thoughts_tokens, candidate_tokens,
+    )
+    if finish_reason and "MAX_TOKENS" in finish_reason.upper():
+        logger.warning(
+            "[GeminiTruncated] step=%s model=%s hit MAX_TOKENS (thoughts=%d candidates=%d)",
+            step_name, model_name, thoughts_tokens, candidate_tokens,
+        )
+
+
 def invoke_gemini_text(
     system_prompt: str,
     user_prompt: str,

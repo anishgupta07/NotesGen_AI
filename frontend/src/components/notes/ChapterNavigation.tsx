@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronRight, Circle, Clock } from 'lucide-react';
 import { Chapter } from '../../types';
 import { formatSeconds } from '../../utils/formatTime';
 
@@ -24,34 +23,32 @@ export const ChapterNavigation: React.FC<ChapterNavigationProps> = ({
 }) => {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
-  const toggleExpand = (chapterId: string) => {
-    setExpanded((prev) => ({ ...prev, [chapterId]: !(prev[chapterId] ?? chapterId === activeChapterId) }));
-  };
-
   const understoodCount = chapters.filter((c) => understoodChapters.includes(c.id)).length;
   const pct = chapters.length > 0 ? Math.round((understoodCount / chapters.length) * 100) : 0;
 
   return (
-    <aside className="h-full flex flex-col bg-[var(--ng-sidebar)] border-r border-[var(--ng-border)] text-[var(--ng-text)] select-none">
-      <div className="px-4 py-3.5 border-b border-[var(--ng-border)]">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ng-muted)]">
-          Lecture Chapters ({chapters.length})
-        </div>
-        <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--ng-muted)]">
-          <span>
-            {understoodCount}/{chapters.length} understood
+    <aside className="h-full w-full flex flex-col glass-panel border-r hairline text-[var(--text-primary)] select-none overflow-hidden">
+      <div className="p-4 border-b hairline">
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            Lecture Chapters ({chapters.length})
+          </h2>
+          <span className="font-mono text-xs font-semibold text-[var(--emerald)] tabular-nums">
+            {pct}%
           </span>
-          <span className="font-mono font-semibold text-[var(--ng-learning)]">{pct}%</span>
         </div>
-        <div className="mt-1.5 h-1.5 w-full rounded-full bg-[var(--ng-border)] overflow-hidden">
+        <div className="text-xs text-[var(--text-body)] mb-2 tabular-nums">
+          {understoodCount}/{chapters.length} understood
+        </div>
+        <div className="h-1.5 w-full rounded-full bg-[var(--bg-hover)] overflow-hidden">
           <div
-            className="h-full bg-[var(--ng-learning)] transition-all duration-300"
+            className="h-full rounded-full bg-[var(--emerald)] transition-all duration-300"
             style={{ width: `${pct}%` }}
           />
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+      <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
         {chapters.map((ch, idx) => {
           const isActive = ch.id === activeChapterId;
           const isUnderstood = understoodChapters.includes(ch.id);
@@ -62,73 +59,98 @@ export const ChapterNavigation: React.FC<ChapterNavigationProps> = ({
               key={ch.id}
               className={`rounded-xl border transition ${
                 isActive
-                  ? 'bg-[var(--ng-surface)] border-[var(--ng-accent)]/50 shadow-2xs'
-                  : 'bg-transparent border-transparent hover:bg-[var(--ng-surface-alt)]'
+                  ? 'bg-indigo-500/10 border-indigo-500/35'
+                  : 'border-transparent hover:bg-[var(--bg-hover)]'
               }`}
             >
-              <div className="flex items-start gap-1.5 p-2.5">
-                <button
-                  type="button"
-                  onClick={() => toggleExpand(ch.id)}
-                  className="mt-0.5 text-[var(--ng-muted)] hover:text-[var(--ng-text)] cursor-pointer shrink-0"
-                  title="Toggle concepts"
-                >
-                  {isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectChapter(ch.id)}
-                  className="flex-1 text-left min-w-0 cursor-pointer"
-                >
-                  <div className="flex items-center gap-1.5 text-[10px] font-mono text-[var(--ng-accent)] font-semibold">
-                    <span>Ch {idx + 1}</span>
-                    <span>·</span>
-                    <span
-                      onClick={(e) => {
-                        if (onSeekTimestamp) {
-                          e.stopPropagation();
-                          onSeekTimestamp(ch.startTime);
-                        }
-                      }}
-                      className="inline-flex items-center gap-0.5 hover:underline"
-                    >
-                      <Clock className="w-2.5 h-2.5" />
-                      {formatSeconds(ch.startTime)}
-                    </span>
-                  </div>
-                  <div className={`text-xs leading-snug mt-0.5 ${isActive ? 'font-semibold' : 'font-medium'}`}>
-                    {ch.title}
-                  </div>
-                </button>
-
+              <div className="flex items-start gap-2.5 p-2.5">
                 <button
                   type="button"
                   onClick={() => onToggleUnderstood(ch.id)}
                   title={isUnderstood ? 'Marked as understood' : 'Mark chapter as understood'}
-                  className="mt-0.5 cursor-pointer shrink-0"
+                  aria-label={isUnderstood ? `Unmark chapter ${idx + 1}` : `Mark chapter ${idx + 1} understood`}
+                  className="mt-0.5 shrink-0 w-5 h-5 flex items-center justify-center rounded-full cursor-pointer"
                 >
                   {isUnderstood ? (
-                    <CheckCircle2 className="ng-pop w-4 h-4 text-[var(--ng-learning)]" />
+                    <svg className="w-5 h-5 text-[var(--emerald)] animate-pop" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="10" fill="currentColor" />
+                      <path
+                        d="M8.3 12.4l2.4 2.4 5-5.2"
+                        stroke="#fff"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        fill="none"
+                      />
+                    </svg>
                   ) : (
-                    <Circle className="w-4 h-4 text-[var(--ng-muted)] hover:text-[var(--ng-learning)]" />
+                    <svg
+                      className={`w-5 h-5 transition ${
+                        isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'
+                      }`}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                    >
+                      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" opacity="0.28" />
+                      <circle
+                        cx="12"
+                        cy="12"
+                        r="9"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeDasharray="56"
+                        strokeDashoffset={isActive ? 28 : 42}
+                        strokeLinecap="round"
+                      />
+                    </svg>
                   )}
                 </button>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 font-mono text-[10px]">
+                    <span className={isActive ? 'text-[var(--accent)] font-semibold' : 'text-[var(--text-muted)]'}>
+                      Ch {idx + 1}
+                    </span>
+                    <span className="text-[var(--text-muted)]">·</span>
+                    <button
+                      type="button"
+                      onClick={() => (onSeekTimestamp ? onSeekTimestamp(ch.startTime) : onSelectChapter(ch.id))}
+                      className={`hover:underline cursor-pointer ${
+                        isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {formatSeconds(ch.startTime)}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectChapter(ch.id);
+                      setExpanded((prev) => ({ ...prev, [ch.id]: !isOpen || !isActive }));
+                    }}
+                    className={`w-full text-left text-xs leading-snug mt-0.5 cursor-pointer ${
+                      isActive ? 'font-semibold text-[var(--text-primary)]' : 'font-medium text-[var(--text-primary)]'
+                    } ${isUnderstood ? 'opacity-65' : ''}`}
+                  >
+                    {ch.title}
+                  </button>
+                </div>
               </div>
 
               {isOpen && ch.concepts.length > 0 && (
-                <div className="pl-7 pr-2.5 pb-2 space-y-1">
+                <ul className="pl-10 pr-3 pb-2.5 space-y-1 text-[11px] text-[var(--text-muted)] list-disc">
                   {ch.concepts.map((concept) => (
-                    <button
-                      key={concept.id}
-                      type="button"
-                      onClick={() => onSelectConcept(ch.id, concept.id)}
-                      className="w-full text-left px-2 py-1 rounded-lg text-[11px] text-[var(--ng-muted)] hover:text-[var(--ng-text)] hover:bg-[var(--ng-surface-alt)] truncate cursor-pointer block"
-                    >
-                      • {concept.title}
-                    </button>
+                    <li key={concept.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectConcept(ch.id, concept.id)}
+                        className="text-left w-full truncate hover:text-[var(--text-primary)] transition cursor-pointer"
+                      >
+                        {concept.title}
+                      </button>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </div>
           );

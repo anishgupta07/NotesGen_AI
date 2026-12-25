@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2, X } from 'lucide-react';
 import {
   createFolderApi,
@@ -12,15 +12,18 @@ import {
   updateChatSession,
 } from './api';
 import { LoginPage, SignupPage } from './components/auth/AuthPages';
-import { ChapterNavigation } from './components/notes/ChapterNavigation';
+import { CommandAction, CommandPalette } from './components/layout/CommandPalette';
+import { Sidebar, SidebarNavKey } from './components/layout/Sidebar';
+import { TopNav } from './components/layout/TopNav';
 import { GenerationProgress } from './components/generation/GenerationProgress';
 import { HeroInput } from './components/generation/HeroInput';
 import { LibraryView } from './components/library/LibraryView';
+import { ChapterNavigation } from './components/notes/ChapterNavigation';
 import { NotesViewer } from './components/notes/NotesViewer';
-import { Sidebar, SidebarNavKey } from './components/layout/Sidebar';
-import { StudyCompanion } from './components/study/StudyCompanion';
 import { ThemeSettings } from './components/settings/ThemeSettings';
-import { TopNav } from './components/layout/TopNav';
+import { BottomActionPill } from './components/study/BottomActionPill';
+import { CompanionTab, StudyCompanion } from './components/study/StudyCompanion';
+import { getLectureVideoId, PipMiniPlayer } from './components/study/VideoPlayer';
 import { useActiveLecture } from './hooks/useActiveLecture';
 import { useJobStream } from './hooks/useJobStream';
 import { useThemePreferences } from './hooks/useThemePreferences';
@@ -34,6 +37,7 @@ function messageOf(err: unknown, fallback: string): string {
 
 export const App: React.FC = () => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [activeNav, setActiveNav] = useState<SidebarNavKey>('home');
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -42,8 +46,13 @@ export const App: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
-  const [showLeftPanel, setShowLeftPanel] = useState(true);
-  const [showRightPanel, setShowRightPanel] = useState(false);
+  const [showLeftPanel, setShowLeftPanel] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const [showDrawer, setShowDrawer] = useState(false);
+  const [companionTab, setCompanionTab] = useState<CompanionTab>('ask');
+  const [prefillPrompt, setPrefillPrompt] = useState<string | undefined>(undefined);
+  const [showMiniPlayer, setShowMiniPlayer] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
 
   const prefsRef = useRef<(user: User) => void>(() => {});
@@ -69,24 +78,37 @@ export const App: React.FC = () => {
     onChatProgressUpdated: (chatId, progress) =>
       session.setChats((prev) => prev.map((c) => (c.id === chatId ? { ...c, progress } : c))),
     onEnsureRightPanelVisible: () => {
-      setFocusMode(false);
-      setShowRightPanel(true);
+      setShowMiniPlayer(true);
     },
   });
 
-  useEffect(() => setShowRightPanel(false), [lecture.activeChat?.id]);
+  const hasVideo = Boolean(lecture.activeChat && getLectureVideoId(lecture.activeChat));
 
+  // Keep drawer & mini-player closed when switching or clearing lectures
   useEffect(() => {
-    if (!showRightPanel) return;
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setShowRightPanel(false);
-        document.getElementById('toggle-tutor')?.focus();
+    setShowDrawer(false);
+    setShowMiniPlayer(false);
+    setPrefillPrompt(undefined);
+  }, [lecture.activeChat?.id]);
+
+  // Global keyboard shortcuts: Cmd/Ctrl+K for Command Palette, Escape to close drawer/palette
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setIsCommandOpen((open) => !open);
+      } else if (event.key === 'Escape') {
+        if (isCommandOpen) {
+          setIsCommandOpen(false);
+        } else if (showDrawer) {
+          setShowDrawer(false);
+          document.getElementById('toggle-tutor')?.focus();
+        }
       }
     };
-    window.addEventListener('keydown', dismiss);
-    return () => window.removeEventListener('keydown', dismiss);
-  }, [showRightPanel]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isCommandOpen, showDrawer]);
 
   const jobs = useJobStream({
     currentUser: session.currentUser,
@@ -122,21 +144,97 @@ export const App: React.FC = () => {
     setErrorMessage(null);
   };
 
+  const openDrawer = (tab: CompanionTab = 'ask', prompt?: string) => {
+    setCompanionTab(tab);
+    setPrefillPrompt(prompt);
+    setShowDrawer(true);
+  };
+
+  const jumpToChapter = (chapterId: string) => {
+    lecture.handleSelectChapter(chapterId);
+    lecture.setCenterTab('understand');
+    if (window.innerWidth < 1024) setShowLeftPanel(false);
+    window.setTimeout(() => {
+      document.getElementById(`chapter-${chapterId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const commandActions = useMemo<CommandAction[]>(() => {
+    const items: CommandAction[] = [
+      { id: 'home', label: 'Back to Home Dashboard', tag: 'Page', run: handleNewNotes },
+      { id: 'library', label: 'Open My Library', tag: 'Page', run: () => { lecture.setActiveChat(null); setActiveNav('library'); } },
+      { id: 'bookmarks', label: 'Open Bookmarks', tag: 'Page', run: () => { lecture.setActiveChat(null); setActiveNav('bookmarks'); } },
+      { id: 'theme', label: 'Toggle Dark / Warm Editorial Theme', tag: 'Theme', run: () => void toggleTheme() },
+      { id: 'settings', label: 'Open Workspace Settings', tag: 'Settings', run: () => setIsSettingsOpen(true) },
+    ];
+
+    if (lecture.activeChat) {
+      items.unshift(
+        { id: 'ask', label: 'Open Ask AI (Study Companion)', tag: 'Drawer', run: () => openDrawer('ask') },
+        { id: 'notes', label: 'Open Notes (Study Companion)', tag: 'Drawer', run: () => openDrawer('notes') },
+        { id: 'saved', label: 'Open Saved Bookmarks', tag: 'Drawer', run: () => openDrawer('saved') },
+        { id: 'focus', label: focusMode ? 'Exit Focus Mode' : 'Toggle Focus Mode', tag: 'Layout', run: () => setFocusMode((f) => !f) },
+        { id: 'tab-understand', label: 'Workspace: Understand Tab', tag: 'Tab', run: () => lecture.setCenterTab('understand') },
+        { id: 'tab-revise', label: 'Workspace: Revise & Flashcards', tag: 'Tab', run: () => lecture.setCenterTab('revise') },
+        { id: 'tab-practice', label: 'Workspace: Practice Quiz', tag: 'Tab', run: () => lecture.setCenterTab('practice') },
+        { id: 'tab-source', label: 'Workspace: Source Transcript', tag: 'Tab', run: () => lecture.setCenterTab('source') },
+        ...lecture.chapters.map((ch, idx) => ({
+          id: `ch-${ch.id}`,
+          label: `Ch ${idx + 1}: ${ch.title}`,
+          tag: 'Chapter',
+          run: () => jumpToChapter(ch.id),
+        }))
+      );
+      if (hasVideo) {
+        items.splice(3, 0, {
+          id: 'watch',
+          label: 'Toggle Mini-Player (Watch)',
+          tag: 'Video',
+          run: () => setShowMiniPlayer((v) => !v),
+        });
+      }
+    } else {
+      items.push(
+        ...session.chats.slice(0, 8).map((c) => ({
+          id: `chat-${c.id}`,
+          label: getChatTitle(c),
+          tag: c.subject || 'Lecture',
+          run: () => void lecture.handleSelectChat(c.id, 'understand'),
+        }))
+      );
+    }
+
+    return items;
+  }, [lecture.activeChat, lecture.chapters, focusMode, hasVideo, session.chats, theme]);
+
   if (!session.currentUser) {
-    if (session.authPage === 'signup') return <SignupPage onSuccess={session.handleAuthSuccess} />;
+    if (session.authPage === 'signup') {
+      return <SignupPage onSuccess={session.handleAuthSuccess} theme={theme} onToggleTheme={() => void toggleTheme()} />;
+    }
     if (session.authPage === 'login') {
-      return <LoginPage onSuccess={session.handleAuthSuccess} notice={session.authNotice} />;
+      return (
+        <LoginPage
+          onSuccess={session.handleAuthSuccess}
+          notice={session.authNotice}
+          theme={theme}
+          onToggleTheme={() => void toggleTheme()}
+        />
+      );
     }
     return (
-      <main className="grid min-h-dvh place-content-center gap-4 text-center text-[var(--ng-text)]">
+      <main className="grid min-h-dvh place-content-center gap-4 text-center text-[var(--text-primary)] dot-grid">
         {session.sessionError ? (
           <>
-            <p>Could not reach your library. Your session is saved.</p>
-            <button className="underline" onClick={() => void session.initSession()}>Retry</button>
-            <button onClick={session.handleLogout}>Log out</button>
+            <p className="text-sm text-[var(--text-body)]">Could not reach your library. Your session is saved.</p>
+            <button type="button" className="text-[var(--accent)] underline cursor-pointer" onClick={() => void session.initSession()}>
+              Retry
+            </button>
+            <button type="button" className="text-xs text-[var(--text-muted)] cursor-pointer" onClick={session.handleLogout}>
+              Log out
+            </button>
           </>
         ) : (
-          <p role="status">Opening your library...</p>
+          <p role="status" className="text-sm text-[var(--text-body)]">Opening your library...</p>
         )}
       </main>
     );
@@ -145,8 +243,21 @@ export const App: React.FC = () => {
   return (
     <div
       data-theme={theme}
-      className="ng-workspace flex h-screen w-screen overflow-hidden bg-[var(--ng-bg)] text-[var(--ng-text)] antialiased"
+      className="ng-workspace relative flex h-screen w-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] dot-grid antialiased"
     >
+      {/* Drifting Ambient Mesh Glow */}
+      <div className="ambient-bg" aria-hidden="true">
+        <div className="ambient-orb orb-1" />
+        <div className="ambient-orb orb-2" />
+        <div className="ambient-orb orb-3" />
+      </div>
+
+      <CommandPalette
+        isOpen={isCommandOpen}
+        onClose={() => setIsCommandOpen(false)}
+        actions={commandActions}
+      />
+
       <ThemeSettings
         user={session.currentUser}
         isOpen={isSettingsOpen}
@@ -158,72 +269,85 @@ export const App: React.FC = () => {
         onChangeNotesFont={changeNotesFont}
       />
 
-      {sidebarOpen && !focusMode && (
-        <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+      {/* Home / Library Left Sidebar (hidden while inside a lecture workspace so workspace is a clean 2-pane layout) */}
+      {!lecture.activeChat && !focusMode && (
+        <>
+          {sidebarOpen && (
+            <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+          )}
+          <div
+            className={`fixed inset-y-0 left-0 z-40 lg:relative transition-all duration-200 ${
+              sidebarOpen ? 'w-[264px] translate-x-0' : 'w-0 -translate-x-full lg:w-0 overflow-hidden'
+            }`}
+          >
+            <Sidebar
+              chats={session.chats}
+              folders={session.folders}
+              activeChatId={null}
+              activeNav={activeNav}
+              selectedFolderId={selectedFolderId}
+              searchQuery={searchQuery}
+              user={session.currentUser}
+              onSearchChange={setSearchQuery}
+              onNavigate={(nav) => {
+                lecture.setActiveChat(null);
+                setActiveNav(nav);
+                if (nav === 'home') setSelectedFolderId(null);
+                if (window.innerWidth < 1024) setSidebarOpen(false);
+              }}
+              onSelectFolder={setSelectedFolderId}
+              onCreateFolder={(name) =>
+                runAction(async () => {
+                  const f = await createFolderApi(name);
+                  session.setFolders((prev) => [...prev, f]);
+                }, 'Failed to create folder')
+              }
+              onSelectChat={(id) => {
+                void lecture.handleSelectChat(id, 'understand');
+                if (window.innerWidth < 1024) setSidebarOpen(false);
+              }}
+              onNewNotes={handleNewNotes}
+              onOpenCommandPalette={() => setIsCommandOpen(true)}
+              onOpenSettings={() => setIsSettingsOpen(true)}
+              onOpenAuth={() => session.showLogin()}
+              onLogout={session.handleLogout}
+              onToggleSidebar={() => setSidebarOpen(false)}
+            />
+          </div>
+        </>
       )}
 
-      {!focusMode && (
-        <div
-          className={`fixed inset-y-0 left-0 z-40 lg:relative transition-all duration-200 ${
-            sidebarOpen ? 'w-64 translate-x-0' : 'w-0 -translate-x-full lg:w-0 overflow-hidden'
-          }`}
-        >
-          <Sidebar
-            chats={session.chats}
-            folders={session.folders}
-            activeChatId={lecture.activeChat?.id || null}
-            activeNav={activeNav}
-            selectedFolderId={selectedFolderId}
-            searchQuery={searchQuery}
-            user={session.currentUser}
-            onSearchChange={setSearchQuery}
-            onNavigate={(nav) => {
-              lecture.setActiveChat(null);
-              setActiveNav(nav);
-              if (nav === 'home') setSelectedFolderId(null);
-            }}
-            onSelectFolder={setSelectedFolderId}
-            onCreateFolder={(name) =>
-              runAction(async () => {
-                const f = await createFolderApi(name);
-                session.setFolders((prev) => [...prev, f]);
-              }, 'Failed to create folder')
-            }
-            onSelectChat={(id) => lecture.handleSelectChat(id, 'understand')}
-            onNewNotes={handleNewNotes}
-            onOpenSettings={() => setIsSettingsOpen(true)}
-            onOpenAuth={() => session.showLogin()}
-            onToggleSidebar={() => setSidebarOpen(false)}
-          />
-        </div>
-      )}
-
-      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+      <div className="relative z-10 flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
         <TopNav
           quota={session.quota}
           onQuotaUpdate={session.setQuota}
           isSidebarOpen={sidebarOpen && !focusMode}
           onToggleSidebar={() => {
             if (focusMode) setFocusMode(false);
-            setSidebarOpen(!sidebarOpen);
+            setSidebarOpen((v) => !v);
           }}
           activeChat={lecture.activeChat}
           onNewNotes={handleNewNotes}
           showLeftPanel={showLeftPanel}
-          showRightPanel={showRightPanel}
+          hasChapters={lecture.chapters.length > 0}
+          showRightPanel={showDrawer}
+          showMiniPlayer={showMiniPlayer}
+          hasVideo={hasVideo}
           onToggleLeftPanel={() => {
             setFocusMode(false);
-            setShowLeftPanel(!showLeftPanel);
+            setShowLeftPanel((v) => !v);
           }}
           onToggleRightPanel={() => {
-            setFocusMode(false);
-            setShowRightPanel(focusMode || !showRightPanel);
+            if (showDrawer) setShowDrawer(false);
+            else openDrawer('ask');
           }}
+          onToggleMiniPlayer={() => setShowMiniPlayer((v) => !v)}
+          onOpenCommandPalette={() => setIsCommandOpen(true)}
           focusMode={focusMode}
-          onToggleFocusMode={() => setFocusMode(!focusMode)}
+          onToggleFocusMode={() => setFocusMode((v) => !v)}
           theme={theme}
           notesFont={notesFont}
-          onToggleTheme={() => toggleTheme()}
+          onToggleTheme={() => void toggleTheme()}
           onExportPdf={(opts) =>
             runAction(async () => {
               if (!lecture.activeChat) return;
@@ -243,11 +367,12 @@ export const App: React.FC = () => {
         />
 
         {!jobs.activeJob && !lecture.activeChat && jobs.interrupted.length > 0 && (
-          <div className="max-h-24 overflow-auto text-sm p-2">
+          <div className="max-h-24 overflow-auto text-xs px-5 py-2 border-b hairline glass-panel">
             {jobs.interrupted.map((job) => (
               <button
                 key={job.id}
-                className="block underline truncate max-w-full"
+                type="button"
+                className="block text-[var(--accent)] hover:underline truncate max-w-full cursor-pointer"
                 onClick={() => jobs.attachJobStream(job)}
               >
                 Review unfinished lecture • {job.metadata?.title || job.source_input}
@@ -255,19 +380,26 @@ export const App: React.FC = () => {
             ))}
           </div>
         )}
+
         {session.sessionError && (
-          <div role="alert" className="p-3 text-center">
+          <div role="alert" className="p-3 text-center text-xs text-[var(--text-body)] border-b hairline glass-panel">
             Could not load your workspace. Your session is saved.{' '}
-            <button className="underline" onClick={() => void session.initSession()}>Retry</button>
+            <button type="button" className="text-[var(--accent)] underline cursor-pointer" onClick={() => void session.initSession()}>
+              Retry
+            </button>
           </div>
         )}
+
         {errorMessage && (
-          <div className="mx-4 mt-3 px-4 py-2.5 rounded-xl border border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 text-xs flex items-center justify-between gap-2 shrink-0">
+          <div
+            role="alert"
+            className="mx-4 mt-3 px-4 py-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 text-rose-500 dark:text-rose-300 text-xs flex items-center justify-between gap-2 shrink-0"
+          >
             <div className="flex items-center gap-2 min-w-0">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span className="truncate">{errorMessage}</span>
+              <span className="break-words">{errorMessage}</span>
             </div>
-            <button onClick={() => setErrorMessage(null)} className="p-1 cursor-pointer">
+            <button type="button" onClick={() => setErrorMessage(null)} aria-label="Dismiss error" className="p-1 cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -276,7 +408,7 @@ export const App: React.FC = () => {
         <main className="flex-1 overflow-hidden">
           {lecture.isLoadingDetail ? (
             <div className="h-full flex items-center justify-center">
-              <Loader2 className="w-6 h-6 animate-spin text-[var(--ng-accent)]" />
+              <Loader2 className="w-6 h-6 animate-spin text-[var(--accent)]" />
             </div>
           ) : jobs.activeJob && !lecture.activeChat ? (
             <div className="h-full overflow-y-auto">
@@ -292,24 +424,25 @@ export const App: React.FC = () => {
               />
             </div>
           ) : lecture.activeChat ? (
+            /* 2-Pane Study Workspace (NO permanent right sidebar) */
             <div className="h-full flex overflow-hidden relative">
               {!focusMode && showLeftPanel && lecture.chapters.length > 0 && (
                 <>
-                  <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setShowLeftPanel(false)} />
-                  <div className="fixed inset-y-14 left-0 z-40 w-64 lg:static lg:z-auto shrink-0 h-[calc(100vh-3.5rem)] lg:h-full overflow-hidden shadow-xl lg:shadow-none">
+                  <div
+                    className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+                    onClick={() => setShowLeftPanel(false)}
+                  />
+                  <div className="fixed inset-y-14 left-0 z-40 w-[280px] lg:static lg:z-auto shrink-0 h-[calc(100vh-3.5rem)] lg:h-full overflow-hidden shadow-xl lg:shadow-none">
                     <ChapterNavigation
                       key={lecture.activeChat.id}
                       chapters={lecture.chapters}
                       activeChapterId={lecture.activeChapterId}
                       understoodChapters={lecture.activeChat.progress?.understood_chapters || []}
-                      onSelectChapter={(cid) => {
-                        lecture.handleSelectChapter(cid);
-                        lecture.setCenterTab('understand');
-                        window.setTimeout(() => {
-                          document.getElementById(`chapter-${cid}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 60);
+                      onSelectChapter={jumpToChapter}
+                      onSelectConcept={(cid, conceptId) => {
+                        lecture.handleSelectConcept(cid, conceptId);
+                        if (window.innerWidth < 1024) setShowLeftPanel(false);
                       }}
-                      onSelectConcept={lecture.handleSelectConcept}
                       onToggleUnderstood={lecture.handleToggleUnderstood}
                       onSeekTimestamp={lecture.handleSeekTimestamp}
                     />
@@ -320,11 +453,15 @@ export const App: React.FC = () => {
               <div className="flex-1 min-w-0 h-full overflow-hidden">
                 <NotesViewer
                   rebuilding={jobs.isSubmittingJob}
-                  onRebuild={chat => jobs.handleStartYouTube({
-                    url: chat.structured_notes?.source.url || chat.video_url,
-                    style: chat.note_style, language: chat.language, timeline_mode: 'full',
-                    folder_id: chat.folder_id || undefined,
-                  })}
+                  onRebuild={(chat) =>
+                    jobs.handleStartYouTube({
+                      url: chat.structured_notes?.source.url || chat.video_url,
+                      style: chat.note_style,
+                      language: chat.language,
+                      timeline_mode: 'full',
+                      folder_id: chat.folder_id || undefined,
+                    })
+                  }
                   key={lecture.activeChat.id}
                   chat={lecture.activeChat}
                   theme={theme}
@@ -334,6 +471,9 @@ export const App: React.FC = () => {
                   activeChapterId={lecture.activeChapterId}
                   onSelectChapter={lecture.handleSelectChapter}
                   onSeekTimestamp={lecture.handleSeekTimestamp}
+                  onOpenPlayer={() => setShowMiniPlayer(true)}
+                  currentSeconds={lecture.seekSeconds ?? 0}
+                  onAskSection={(prompt) => openDrawer('ask', prompt)}
                   onFlow={lecture.handleGenerateFlow}
                   onDiagramChange={lecture.handleSaveDiagram}
                   onBookmarkConcept={lecture.handleBookmarkConcept}
@@ -344,30 +484,50 @@ export const App: React.FC = () => {
                 />
               </div>
 
-              {!focusMode && showRightPanel && (
-                <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setShowRightPanel(false)} />
-              )}
-              <div id="study-companion" hidden={focusMode || !showRightPanel}
-                className="fixed top-14 bottom-0 right-0 z-40 w-full max-w-sm md:static md:z-auto md:w-80 xl:w-96 shrink-0 md:h-full overflow-hidden shadow-xl md:shadow-none">
-                <StudyCompanion
-                  visible={!focusMode && showRightPanel}
-                  onClose={() => {
-                    setShowRightPanel(false);
-                    document.getElementById('toggle-tutor')?.focus();
-                  }}
-                  key={lecture.activeChat.id}
-                  theme={theme}
-                  chat={lecture.activeChat}
-                  activeChapter={lecture.activeChapter}
-                  seekToSeconds={lecture.seekSeconds}
-                  seekTrigger={lecture.seekTrigger}
-                  onSendMessage={lecture.handleSendChatMessage}
-                  isSendingChat={lecture.sendingChatId === lecture.activeChat.id}
-                  onSavePersonalNote={lecture.handleSavePersonalNote}
-                  onDeleteBookmark={lecture.handleDeleteBookmarkFromChat}
-                  onSeekTimestamp={lecture.handleSeekTimestamp}
-                />
-              </div>
+              {/* Floating Bottom Action Pill */}
+              <BottomActionPill
+                hasVideo={hasVideo}
+                onAskAi={() => openDrawer('ask')}
+                onOpenNotes={() => openDrawer('notes')}
+                onToggleWatch={() => setShowMiniPlayer((v) => !v)}
+                onOpenCommandPalette={() => setIsCommandOpen(true)}
+              />
+
+              {/* Slide-Over 3-Tab Study Companion Drawer (closed by default) */}
+              <StudyCompanion
+                key={lecture.activeChat.id}
+                visible={showDrawer}
+                activeTab={companionTab}
+                onChangeTab={setCompanionTab}
+                onClose={() => {
+                  setShowDrawer(false);
+                  document.getElementById('toggle-tutor')?.focus();
+                }}
+                theme={theme}
+                chat={lecture.activeChat}
+                activeChapter={lecture.activeChapter}
+                currentSeconds={lecture.seekSeconds ?? 0}
+                prefillPrompt={prefillPrompt}
+                onSendMessage={lecture.handleSendChatMessage}
+                isSendingChat={lecture.sendingChatId === lecture.activeChat.id}
+                onSavePersonalNote={lecture.handleSavePersonalNote}
+                onDeleteBookmark={lecture.handleDeleteBookmarkFromChat}
+                onSeekTimestamp={lecture.handleSeekTimestamp}
+                onJumpToChapter={jumpToChapter}
+              />
+
+              {/* Floating PiP Mini-Player (hidden by default) */}
+              <PipMiniPlayer
+                visible={showMiniPlayer}
+                chat={lecture.activeChat}
+                seekToSeconds={lecture.seekSeconds}
+                seekTrigger={lecture.seekTrigger}
+                onMinimize={() => setShowMiniPlayer(false)}
+                onClose={() => setShowMiniPlayer(false)}
+                onScrollTop={() => {
+                  document.getElementById('ws-main-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
             </div>
           ) : activeNav !== 'home' ? (
             <div className="h-full overflow-y-auto">
@@ -390,7 +550,9 @@ export const App: React.FC = () => {
                   runAction(async () => {
                     const updated = await updateChatSession(id, { folder_id: folderId, subject });
                     session.setChats((prev) =>
-                      prev.map((c) => (c.id === id ? { ...c, folder_id: updated.folder_id, subject: updated.subject } : c))
+                      prev.map((c) =>
+                        c.id === id ? { ...c, folder_id: updated.folder_id, subject: updated.subject } : c
+                      )
                     );
                     fetchFolders().then(session.setFolders).catch(() => {});
                   }, 'Failed to move lecture')
@@ -411,7 +573,9 @@ export const App: React.FC = () => {
                   runAction(async () => {
                     const updated = await renameFolderApi(id, name);
                     session.setFolders((prev) =>
-                      prev.map((f) => (f.id === id ? { ...f, name: updated.name, subject: updated.subject } : f))
+                      prev.map((f) =>
+                        f.id === id ? { ...f, name: updated.name, subject: updated.subject } : f
+                      )
                     );
                   }, 'Failed to rename folder')
                 }
@@ -436,6 +600,7 @@ export const App: React.FC = () => {
                 isSubmitting={jobs.isSubmittingJob}
                 recentChats={session.chats}
                 folders={session.folders}
+                practiceHistory={session.practiceHistory}
                 onSelectChat={(id) => lecture.handleSelectChat(id, 'understand')}
                 onSelectFolderFilter={(fId) => {
                   setSelectedFolderId(fId);

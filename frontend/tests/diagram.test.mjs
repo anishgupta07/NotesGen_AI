@@ -37,11 +37,13 @@ test('keeps UML, state, relationship, sequence, chart and graph notation', () =>
     ['erDiagram', 'USER ||--o{ NOTE : writes'],
     ['xychart-beta', 'x-axis [A, B]\nline [1, 2]'],
     ['graph LR', 'A((Start)) --- B{Check}\nB -.-> C[(Store)]'],
+    ['architecture-beta', 'service api(server)[API]\nservice db(database)[DB]\napi:R -- L:db'],
   ]) {
     const source = diagramSource({ diagramType: kind, content: body });
     assert.equal(source, kind + '\n' + body);
     assert.ok(diagramLabel(source));
   }
+  assert.equal(diagramLabel('architecture-beta\nservice api(server)[API]'), 'Architecture diagram');
 });
 
 test('bullet fallback keeps the facts without inventing a sequence', () => {

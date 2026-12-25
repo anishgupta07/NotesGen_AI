@@ -38,10 +38,35 @@ export interface SourceReference {
   label?: string | null;
 }
 
+export type FlowRole =
+  | 'client'
+  | 'mobile'
+  | 'user'
+  | 'browser'
+  | 'load_balancer'
+  | 'gateway'
+  | 'cdn'
+  | 'server'
+  | 'worker'
+  | 'cache'
+  | 'database'
+  | 'object_storage'
+  | 'queue'
+  | 'lock'
+  | 'security'
+  | 'file'
+  | 'decision'
+  | 'warning'
+  | 'note';
+
 export interface FlowNode {
   id: string;
   label: string;
   detail?: string | null;
+  role?: FlowRole | null;
+  group?: string | null;
+  badge?: string | null;
+  edgeLabels?: Record<string, string> | null;
   targets: string[];
 }
 

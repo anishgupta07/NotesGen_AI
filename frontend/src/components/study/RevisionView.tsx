@@ -3,8 +3,9 @@ import { Check } from 'lucide-react';
 import type { Chapter, RevisionItem } from '../../types';
 import { revisionGroups } from '../../utils/study';
 import { FormulaBlock } from '../notes/FormulaBlock';
-import { hasProseLoop } from '../../utils/noteQuality';
+import { hasProseLoop, stripListPrefix } from '../../utils/noteQuality';
 import { RepeatedText } from '../notes/RepeatedText';
+import { RichInlineText } from '../notes/RichInlineText';
 
 interface RevisionViewProps {
   chapters: Chapter[];
@@ -87,7 +88,7 @@ function FlashcardDeck({ cards }: { cards: RevisionItem[] }) {
               Answer
             </span>
             <p className="text-sm sm:text-base leading-relaxed max-w-md text-[var(--text-primary)] overflow-y-auto max-h-36">
-              {card.back || card.content}
+              <RichInlineText text={card.back || card.content} allowHighlight={false} />
             </p>
           </div>
         </div>
@@ -344,7 +345,7 @@ export function RevisionView({ chapters, revisionSummary, activeChapterId }: Rev
                               isChecked ? 'line-through opacity-55 text-[var(--text-body)]' : 'text-[var(--text-primary)]'
                             }`}
                           >
-                            {point}
+                            <RichInlineText text={stripListPrefix(point)} allowHighlight={false} />
                           </span>
                         </button>
                       );

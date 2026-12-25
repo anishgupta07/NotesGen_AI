@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Clock, Flag } from 'lucide-react';
 import { PracticeAttempt, PracticeQuestion } from '../../types';
 import { formatSeconds } from '../../utils/formatTime';
+import { RichInlineText } from '../notes/RichInlineText';
 
 interface PracticeViewProps {
   questions: PracticeQuestion[];
@@ -267,7 +268,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] font-semibold">
                     AI Explanation &middot; Answer: <span className="text-[var(--emerald)]">{q.correctAnswer}</span>
                   </div>
-                  <p className="text-xs sm:text-sm text-[var(--text-body)] leading-relaxed">{q.explanation}</p>
+                  <p className="text-xs sm:text-sm text-[var(--text-body)] leading-relaxed"><RichInlineText text={q.explanation} /></p>
                   {options.length === 0 && (
                     <div className="flex items-center gap-2 pt-1.5">
                       <span className="font-mono text-[10px] text-[var(--text-muted)] uppercase">Self-grade:</span>

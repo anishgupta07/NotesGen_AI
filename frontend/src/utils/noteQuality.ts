@@ -14,13 +14,27 @@ export function hasProseLoop(text: string) {
   return false;
 }
 
-const LIST_PREFIX_RE = /^(?:\d{1,2}[.)]\s+|[•●◦▪]\s+|[-*]\s+(?=[A-Za-z]))/;
+const LIST_PREFIX_RE = /^(?:step\s*\d+\s*[:.\-–—]\s*|\d{1,2}[.)]\s+|[•●◦▪]\s+|[-*]\s+(?=[A-Za-z*`]))/i;
 
-/** Strip accidental leading numbering ('1. ', '2) ') or bullet markers while preserving negative numbers. */
+/** Strip redundant leading prefixes like '1. ', 'Step 1:', '2) ', '-', '•', or '*' while preserving negative numbers. */
 export function stripListPrefix(text: string): string {
-  return (text || '').trim().replace(LIST_PREFIX_RE, '').trim();
+  let value = (text || '').trim();
+  while (value) {
+    const next = value.replace(LIST_PREFIX_RE, '').trim();
+    if (next === value) break;
+    value = next;
+  }
+  return value;
+}
+
+/** Remove lightweight inline markers (**bold**, `token`, ==highlight==) for plain copy/search/indexing. */
+export function stripInlineMarkup(text: string): string {
+  return (text || '')
+    .replace(/==([^=\n]+?)==/g, '$1')
+    .replace(/\*\*([^*\n]+?)\*\*/g, '$1')
+    .replace(/`([^`\n]+?)`/g, '$1');
 }
 
 export function normalizeTextKey(text: string): string {
-  return (text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return stripInlineMarkup(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }

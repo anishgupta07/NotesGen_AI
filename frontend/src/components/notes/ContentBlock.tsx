@@ -15,8 +15,9 @@ import { CodeBlock } from './CodeBlock';
 import { FlowDiagram } from '../diagrams/FlowDiagram';
 import { DiagramBlock } from '../diagrams/DiagramBlock';
 import { FormulaBlock } from './FormulaBlock';
-import { hasProseLoop, stripListPrefix } from '../../utils/noteQuality';
+import { hasProseLoop, stripInlineMarkup, stripListPrefix } from '../../utils/noteQuality';
 import { RepeatedText } from './RepeatedText';
+import { RichInlineText } from './RichInlineText';
 import { formatSeconds } from '../../utils/formatTime';
 
 interface ContentBlockProps {
@@ -219,7 +220,9 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             </h5>
             <ol className="list-decimal pl-4 space-y-1 text-sm leading-[1.7] text-[var(--text-body)]">
               {block.items.map((item, index) => (
-                <li key={index}>{hasProseLoop(item) ? <RepeatedText text={item} /> : stripListPrefix(stripRawTags(item))}</li>
+                <li key={index}>
+                  {hasProseLoop(item) ? <RepeatedText text={item} /> : <RichInlineText text={stripListPrefix(stripRawTags(item))} />}
+                </li>
               ))}
             </ol>
           </aside>
@@ -273,7 +276,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
                 <tr key={rIdx} className="border-b hairline last:border-b-0">
                   {row.map((cell, cIdx) => (
                     <td key={cIdx} className="px-4 py-2.5 text-[var(--text-body)] align-top">
-                      {cell}
+                      <RichInlineText text={cell} allowHighlight={false} />
                     </td>
                   ))}
                 </tr>
@@ -315,7 +318,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
         return (
           <div className="my-2.5 max-w-[65ch] text-[15px] leading-[1.75] text-[var(--text-body)] space-y-1.5">
             {(showBadge || showTimestamp) && <div className="flex items-center gap-2">{renderMeta()}</div>}
-            <p className="whitespace-pre-line">{parsed.body}</p>
+            <p className="whitespace-pre-line"><RichInlineText text={parsed.body} /></p>
           </div>
         );
       }
@@ -332,7 +335,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
                 </span>
                 {renderMeta()}
               </div>
-              <p className="text-sm leading-[1.7] text-[var(--text-body)] whitespace-pre-line">{parsed.body}</p>
+              <p className="text-sm leading-[1.7] text-[var(--text-body)] whitespace-pre-line"><RichInlineText text={parsed.body} /></p>
             </div>
           </div>
         );
@@ -350,7 +353,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
                 </span>
                 {renderMeta()}
               </div>
-              <p className="text-sm leading-[1.7] text-[var(--text-body)] whitespace-pre-line">{parsed.body}</p>
+              <p className="text-sm leading-[1.7] text-[var(--text-body)] whitespace-pre-line"><RichInlineText text={parsed.body} /></p>
             </div>
           </div>
         );
@@ -378,7 +381,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             {renderMeta()}
           </div>
         )}
-        <p className="whitespace-pre-line">{stripRawTags(block.content)}</p>
+        <p className="whitespace-pre-line"><RichInlineText text={stripRawTags(block.content)} /></p>
       </div>
     );
   }
@@ -405,14 +408,14 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             const cleanText = stripListPrefix(parsed ? parsed.body : item);
             return (
               <li key={idx} className="pl-1 marker:font-semibold marker:text-[var(--accent)]">
-                {hasProseLoop(item) ? <RepeatedText text={item} /> : cleanText}
+                {hasProseLoop(item) ? <RepeatedText text={item} /> : <RichInlineText text={cleanText} />}
               </li>
             );
           })}
         </ListTag>
         {!block.items?.length && block.content && (
           <p className="text-[15px] leading-[1.7] text-[var(--text-body)] whitespace-pre-line">
-            {stripRawTags(block.content)}
+            <RichInlineText text={stripRawTags(block.content)} />
           </p>
         )}
       </div>
@@ -436,6 +439,68 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             </span>
             {block.content && <span className="font-sans text-[var(--text-body)]">· {stripRawTags(block.content)}</span>}
           </button>
+        )}
+      </div>
+    );
+  }
+
+  // Dedicated scannable timeline layout for Worked Examples with highlighted Result footer strip.
+  if (block.type === 'example') {
+    const rawLines = [
+      ...(block.content ? block.content.split(/\n+/) : []),
+      ...(block.items || []),
+    ]
+      .map((line) => stripListPrefix(stripRawTags(line)))
+      .filter(Boolean);
+    if (!rawLines.length) return null;
+
+    const isResultLine = (line: string) =>
+      /^(?:==\s*)?(?:\*\*)?(?:result|outcome|final result|takeaway)\s*:/i.test(line);
+    const resultLines = rawLines.filter(isResultLine);
+    const beatLines = rawLines.filter((l) => !isResultLine(l));
+
+    return (
+      <div className="my-4 rounded-2xl border border-indigo-500/25 bg-indigo-500/[0.04] overflow-hidden">
+        <div className="p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+              <Lightbulb className="w-3.5 h-3.5" />
+              <span>{block.title || 'Worked Example'}</span>
+            </span>
+            {renderMeta()}
+          </div>
+
+          {beatLines.length > 1 ? (
+            <ol className="relative ml-2 border-l-2 border-indigo-500/30 pl-4 space-y-2.5">
+              {beatLines.map((beat, idx) => (
+                <li key={idx} className="relative text-sm leading-[1.7] text-[var(--text-body)]">
+                  <span
+                    aria-hidden="true"
+                    className="absolute -left-[21px] top-2 w-2.5 h-2.5 rounded-full bg-indigo-500 ring-4 ring-[var(--bg-canvas)]"
+                  />
+                  {hasProseLoop(beat) ? <RepeatedText text={beat} /> : <RichInlineText text={beat} />}
+                </li>
+              ))}
+            </ol>
+          ) : beatLines[0] ? (
+            <p className="text-sm leading-[1.7] text-[var(--text-body)]">
+              <RichInlineText text={beatLines[0]} />
+            </p>
+          ) : null}
+        </div>
+
+        {resultLines.length > 0 && (
+          <div className="px-4 sm:px-5 py-3 border-t border-amber-500/25 bg-amber-500/[0.08] space-y-1">
+            {resultLines.map((res, idx) => {
+              const cleaned = stripInlineMarkup(res).replace(/^(?:result|outcome|final result|takeaway)\s*:\s*/i, '');
+              return (
+                <p key={idx} className="text-sm leading-relaxed text-[var(--text-primary)]">
+                  <strong className="font-semibold text-amber-700 dark:text-amber-300 mr-1.5">Result:</strong>
+                  <RichInlineText text={cleaned || res} allowHighlight={false} />
+                </p>
+              );
+            })}
+          </div>
         )}
       </div>
     );
@@ -479,7 +544,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
               block.type === 'key_takeaway' ? 'text-[var(--text-primary)]' : 'text-[var(--text-body)]'
             }`}
           >
-            {stripRawTags(block.content)}
+            <RichInlineText text={stripRawTags(block.content)} />
           </p>
         )}
 
@@ -487,7 +552,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
           <ul className="list-disc pl-5 space-y-1 text-sm leading-[1.65] text-[var(--text-body)]">
             {block.items.map((item, idx) => (
               <li key={idx}>
-                {hasProseLoop(item) ? <RepeatedText text={item} /> : stripListPrefix(stripRawTags(item))}
+                {hasProseLoop(item) ? <RepeatedText text={item} /> : <RichInlineText text={stripListPrefix(stripRawTags(item))} />}
               </li>
             ))}
           </ul>

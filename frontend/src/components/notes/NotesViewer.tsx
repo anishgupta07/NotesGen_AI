@@ -29,6 +29,7 @@ import { DiagramBlock, VisualOutline } from '../diagrams/DiagramBlock';
 import { conceptOutline, isDiagram } from '../../utils/diagram';
 import { WebDiagrams } from '../diagrams/WebDiagrams';
 import { ContentBlock } from './ContentBlock';
+import { RichInlineText } from './RichInlineText';
 import { PracticeView } from '../study/PracticeView';
 import { RevisionView } from '../study/RevisionView';
 import { getLectureVideoId, VideoStrip } from '../study/VideoPlayer';
@@ -441,7 +442,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                 </div>
                                 <ul className="list-disc pl-4 space-y-1 text-[var(--text-body)] leading-relaxed">
                                   {ch.objectives.map((o, i) => (
-                                    <li key={i}>{stripListPrefix(o)}</li>
+                                    <li key={i}><RichInlineText text={stripListPrefix(o)} allowHighlight={!quick} /></li>
                                   ))}
                                 </ul>
                               </div>
@@ -453,7 +454,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                 </div>
                                 <ul className="list-disc pl-4 space-y-1 text-[var(--text-body)] leading-relaxed">
                                   {ch.prerequisites.map((p, i) => (
-                                    <li key={i}>{stripListPrefix(p)}</li>
+                                    <li key={i}><RichInlineText text={stripListPrefix(p)} allowHighlight={!quick} /></li>
                                   ))}
                                 </ul>
                               </div>
@@ -485,7 +486,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                           <RepeatedText text={concept.summary} />
                                         ) : (
                                           <p className="max-w-[65ch] text-[15px] text-[var(--text-body)] leading-[1.75]">
-                                            {concept.summary}
+                                            <RichInlineText text={concept.summary} />
                                           </p>
                                         )
                                       )}
@@ -523,7 +524,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                           <RepeatedText text={concept.summary} />
                                         ) : (
                                           <p className="max-w-[65ch] text-[15px] text-[var(--text-body)] mt-1 leading-[1.75]">
-                                            {concept.summary}
+                                            <RichInlineText text={concept.summary} />
                                           </p>
                                         )
                                       )}
@@ -586,7 +587,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                   {quick && (
                                     <ul className="ml-5 list-disc space-y-1.5 text-[15px] leading-[1.7] text-[var(--text-body)] marker:text-[var(--accent)]">
                                       {recallPoints(concept).map((point, idx) => (
-                                        <li key={idx}>{stripListPrefix(point)}</li>
+                                        <li key={idx}><RichInlineText text={stripListPrefix(point)} allowHighlight={false} /></li>
                                       ))}
                                     </ul>
                                   )}
@@ -618,7 +619,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                             </div>
                             <ul className="list-disc pl-5 space-y-1 text-sm leading-relaxed text-[var(--text-primary)]">
                               {uniqueTakeaways.map((t, tIdx) => (
-                                <li key={tIdx}>{t}</li>
+                                <li key={tIdx}><RichInlineText text={t} allowHighlight={!quick} /></li>
                               ))}
                             </ul>
                           </div>

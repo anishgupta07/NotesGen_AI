@@ -21,7 +21,11 @@ export function useThemePreferences(currentUser: User | null) {
 
   useEffect(() => {
     localStorage.setItem('notesgen_font', notesFont);
-    if (notesFont === 'handwritten' && !document.getElementById(HANDWRITTEN_FONT_ID)) {
+    if (
+      notesFont === 'handwritten' &&
+      !document.getElementById(HANDWRITTEN_FONT_ID) &&
+      !document.querySelector('link[href*="Patrick+Hand"]')
+    ) {
       const link = document.createElement('link');
       link.id = HANDWRITTEN_FONT_ID;
       link.rel = 'stylesheet';

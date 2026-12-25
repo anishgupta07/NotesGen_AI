@@ -17,8 +17,8 @@ export function diagramSource(block: ContentBlock) {
   const code = cleanDiagram(block.content || block.items?.join('\n') || '');
   const kind = (block.diagramType || '').trim();
   if (!code && kind.includes('\n')) return cleanDiagram(kind);
-  if (/^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|mindmap|xychart|gantt|pie|journey|timeline|%%|---)/i.test(code)) return code;
-  if (code && /^(?:(?:flowchart|graph) (?:TD|TB|LR|RL|BT)|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|mindmap|xychart(?:-beta)?)$/i.test(kind)) return kind + '\n' + code;
+  if (/^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|mindmap|xychart|gantt|pie|journey|timeline|architecture-beta|%%|---)/i.test(code)) return code;
+  if (code && /^(?:(?:flowchart|graph) (?:TD|TB|LR|RL|BT)|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|mindmap|xychart(?:-beta)?|architecture-beta)$/i.test(kind)) return kind + '\n' + code;
   return code;
 }
 
@@ -33,6 +33,7 @@ export function diagramLabel(source: string) {
     case 'xychart':
     case 'xychart-beta': return 'Data chart';
     case 'mindmap': return 'Concept map';
+    case 'architecture-beta': return 'Architecture diagram';
     default: return 'Diagram';
   }
 }

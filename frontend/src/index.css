@@ -129,7 +129,8 @@
     font-family: 'Space Grotesk', sans-serif;
   }
 
-  .font-handwritten {
+  .font-handwritten,
+  .font-sketch {
     font-family: var(--font-hand);
     letter-spacing: 0.01em;
   }

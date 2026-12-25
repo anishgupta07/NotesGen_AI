@@ -37,3 +37,52 @@ test('numbered siblings stay in ascending order (Server 1..3, Database 1..2)', a
   assert.ok(byTitle.get('Server 2').x < byTitle.get('Server 3').x);
   assert.ok(byTitle.get('Database 1').x < byTitle.get('Database 2').x);
 });
+
+test('infers roles for legacy nodes without role/group/badge fields', async () => {
+  const graph = await layoutFlow([
+    { id: 'u', label: "Riya's Phone", targets: ['s'] },
+    { id: 's', label: 'App Server', targets: ['c', 'b', 'd'] },
+    { id: 'c', label: 'Redis Cache', targets: [] },
+    { id: 'b', label: 'S3 Bucket', targets: [] },
+    { id: 'd', label: 'Photos Table DB', targets: [] },
+  ], s => s.length * 8);
+  const roleByTitle = new Map(graph.children.map(n => [n.title.join(' '), n.role]));
+  assert.equal(roleByTitle.get("Riya's Phone"), 'mobile');
+  assert.equal(roleByTitle.get('App Server'), 'server');
+  assert.equal(roleByTitle.get('Redis Cache'), 'cache');
+  assert.equal(roleByTitle.get('S3 Bucket'), 'object_storage');
+  assert.equal(roleByTitle.get('Photos Table DB'), 'database');
+  assert.equal(graph.groups.length, 0);
+});
+
+test('preserves explicit roles, badges, dashed groups, and edge labels', async () => {
+  const graph = await layoutFlow([
+    {
+      id: 'client',
+      label: 'Client App',
+      role: 'browser',
+      group: 'Client Side',
+      badge: '2 MB',
+      edgeLabels: { api: 'POST /upload' },
+      targets: ['api'],
+    },
+    {
+      id: 'api',
+      label: 'Upload API',
+      role: 'server',
+      group: 'Backend Layer',
+      badge: '5x400KB',
+      edgeLabels: { s3: 'put chunk', db: 'save meta' },
+      targets: ['s3', 'db'],
+    },
+    { id: 's3', label: 'Object Store', role: 'object_storage', group: 'Storage Layer', badge: 'S3', targets: [] },
+    { id: 'db', label: 'Metadata DB', role: 'database', group: 'Storage Layer', badge: 'SQL', targets: [] },
+  ], s => s.length * 8);
+  const groups = new Set(graph.groups.map(g => g.label));
+  assert.deepEqual(groups, new Set(['Client Side', 'Backend Layer', 'Storage Layer']));
+  const edgeLabels = new Set(graph.edges.map(e => e.label).filter(Boolean));
+  assert.deepEqual(edgeLabels, new Set(['POST /upload', 'put chunk', 'save meta']));
+  const byRawId = new Map(graph.children.map(n => [n.rawId, n]));
+  assert.equal(byRawId.get('client').badge, '2 MB');
+  assert.equal(byRawId.get('db').role, 'database');
+});

@@ -1,8 +1,9 @@
 import React, { useEffect, useId, useState } from 'react';
 import DOMPurify from 'dompurify';
-import { ArrowDown, Minus, Plus } from 'lucide-react';
+import { ArrowDown, Minus, Pencil, Plus, Shapes } from 'lucide-react';
 import type { ThemeMode } from '../../types';
 import { cleanDiagram, diagramLabel, type Outline } from '../../utils/diagram';
+import { getMermaidClassDefs } from '../../utils/flowTheme';
 
 export function VisualOutline({ outline }: { outline: Outline }) {
   const steps = outline.kind === 'steps';
@@ -41,8 +42,14 @@ interface DiagramBlockProps {
   fallback?: Outline;
 }
 
-// Mermaid configuration is global. Serialize theme changes with rendering.
+// Mermaid configuration is global. Serialize theme/look changes with rendering.
 let queue = Promise.resolve();
+
+function enrichFlowchartClasses(source: string, theme: ThemeMode): string {
+  if (!/^(flowchart|graph)\b/i.test(source.trim())) return source;
+  if (/^\s*classDef\s+/im.test(source)) return source;
+  return `${source}\n${getMermaidClassDefs(theme).join('\n')}`;
+}
 
 export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme = 'light', fallback }) => {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -50,6 +57,7 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
   const [image, setImage] = useState<{ url: string; width: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [sketch, setSketch] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,32 +65,81 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
     setFailed(false);
     setZoom(1);
     if (!source) return;
+    const renderSource = enrichFlowchartClasses(source, theme);
     queue = queue.then(async () => {
       if (cancelled) return;
       const { default: mermaid } = await import('mermaid');
       mermaid.initialize({
-        startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true,
-        maxEdges: 60, maxTextSize: 6000,
-        flowchart: { curve: 'linear', nodeSpacing: 36, rankSpacing: 52, htmlLabels: false },
-        sequence: { wrap: true, actorMargin: 36 },
-        htmlLabels: false, theme: 'base',
+        startOnLoad: false,
+        securityLevel: 'strict',
+        suppressErrorRendering: true,
+        maxEdges: 60,
+        maxTextSize: 6000,
+        look: sketch ? 'handDrawn' : 'classic',
+        handDrawnSeed: 42,
+        flowchart: { curve: 'basis', nodeSpacing: 40, rankSpacing: 56, htmlLabels: false },
+        sequence: { wrap: true, actorMargin: 38 },
+        htmlLabels: false,
+        theme: 'base',
         themeVariables: theme === 'dark' ? {
-          darkMode: true, background: '#111115', primaryColor: '#1E1B4B',
-          primaryTextColor: '#F4F4F5', primaryBorderColor: '#6366F1',
-          secondaryColor: '#064E3B', tertiaryColor: '#18181E',
-          lineColor: '#71717A', textColor: '#F4F4F5', edgeLabelBackground: '#18181E',
-          clusterBkg: '#18181E', clusterBorder: '#272732',
-          actorBkg: '#18181E', actorTextColor: '#F4F4F5', actorBorder: '#6366F1',
-          actorLineColor: '#52525B', signalColor: '#A1A1AA', signalTextColor: '#F4F4F5',
-          labelBoxBkgColor: '#1E1B4B', labelTextColor: '#F4F4F5', loopTextColor: '#F4F4F5',
+          darkMode: true,
+          background: '#111115',
+          fontFamily: sketch ? "'Patrick Hand', 'Inter', sans-serif" : "'Inter', sans-serif",
+          fontSize: sketch ? '16px' : '14px',
+          primaryColor: '#17172D',
+          primaryTextColor: '#F4F4F5',
+          primaryBorderColor: '#818CF8',
+          secondaryColor: '#0B211A',
+          secondaryTextColor: '#F4F4F5',
+          secondaryBorderColor: '#34D399',
+          tertiaryColor: '#18181E',
+          tertiaryTextColor: '#E4E4E7',
+          tertiaryBorderColor: '#2DD4BF',
+          lineColor: '#A1A1AA',
+          textColor: '#F4F4F5',
+          edgeLabelBackground: '#18181E',
+          clusterBkg: '#141419',
+          clusterBorder: '#3F3F46',
+          actorBkg: '#0D1E2B',
+          actorTextColor: '#F4F4F5',
+          actorBorder: '#38BDF8',
+          actorLineColor: '#52525B',
+          signalColor: '#A1A1AA',
+          signalTextColor: '#F4F4F5',
+          labelBoxBkgColor: '#17172D',
+          labelTextColor: '#F4F4F5',
+          loopTextColor: '#F4F4F5',
+          noteBkgColor: '#26220A',
+          noteBorderColor: '#FDE047',
+          noteTextColor: '#FEF9C3',
         } : {
-          background: '#FFFFFF', primaryColor: '#EEF2FF', primaryTextColor: '#18181B',
-          primaryBorderColor: '#4F46E5', secondaryColor: '#ECFDF5', tertiaryColor: '#F3F1EC',
-          lineColor: '#71717A', edgeLabelBackground: '#F3F1EC', textColor: '#18181B',
-          actorBkg: '#EEF2FF', actorTextColor: '#18181B', actorBorder: '#4F46E5',
+          background: '#FAF9F6',
+          fontFamily: sketch ? "'Patrick Hand', 'Inter', sans-serif" : "'Inter', sans-serif",
+          fontSize: sketch ? '16px' : '14px',
+          primaryColor: '#EEF2FF',
+          primaryTextColor: '#18181B',
+          primaryBorderColor: '#4F46E5',
+          secondaryColor: '#ECFDF5',
+          secondaryTextColor: '#18181B',
+          secondaryBorderColor: '#059669',
+          tertiaryColor: '#F0F9FF',
+          tertiaryTextColor: '#18181B',
+          tertiaryBorderColor: '#0284C7',
+          lineColor: '#52525B',
+          edgeLabelBackground: '#FFFFFF',
+          clusterBkg: '#F3F1EC',
+          clusterBorder: '#D4D0C5',
+          textColor: '#18181B',
+          actorBkg: '#F0F9FF',
+          actorTextColor: '#18181B',
+          actorBorder: '#0284C7',
+          noteBkgColor: '#FEFCE8',
+          noteBorderColor: '#CA8A04',
+          noteTextColor: '#713F12',
         },
       });
-      const { svg } = await mermaid.render('ng-diagram-' + id, source);
+      const renderId = `ng-diagram-${id}-${sketch ? 's' : 'c'}`;
+      const { svg } = await mermaid.render(renderId, renderSource);
       if (cancelled) return;
       const fragment = DOMPurify.sanitize(svg, {
         USE_PROFILES: { svg: true, svgFilters: true }, RETURN_DOM_FRAGMENT: true,
@@ -92,13 +149,6 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
       if (!root || !root.querySelector('path, rect, circle, polygon, line')) throw new Error('Empty diagram');
       const width = root.viewBox.baseVal.width || 600;
       if (!root.querySelector('text, tspan')) throw new Error('Missing diagram labels');
-      // Style by geometry locally, without allowing model-supplied CSS directives.
-      if (/^(flowchart|graph)\b/.test(source)) {
-        root.querySelectorAll<SVGElement>('.node polygon, .node path.label-container').forEach(shape => {
-          shape.style.stroke = shape.tagName === 'polygon' ? '#F59E0B' : '#10B981';
-          shape.style.strokeWidth = '1.8px';
-        });
-      }
       root.removeAttribute('width');
       root.removeAttribute('height');
       root.style.maxWidth = 'none';
@@ -106,7 +156,7 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
       setImage({ url, width });
     }).catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
-  }, [id, source, theme]);
+  }, [id, source, theme, sketch]);
 
   if (!source || failed) {
     if (fallback?.nodes.length) return <VisualOutline outline={fallback} />;
@@ -120,21 +170,50 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
 
   return (
     <figure className="my-4 min-w-0 rounded-2xl elevated-card p-4 border-l-4 border-l-indigo-500">
-      <figcaption className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
+      <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm font-semibold">
         <span className="min-w-0 break-words font-display">
           <span className="block font-mono text-[10px] uppercase tracking-wider text-[var(--accent)]">{diagramLabel(source)}</span>
           {title}
         </span>
-        {image && <div className="flex shrink-0 items-center gap-2 font-mono text-xs text-[var(--accent)]">
-          <button type="button" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((z) => z - 0.25)} className="p-1 rounded hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer"><Minus size={14} /></button>
-          <button type="button" aria-label="Reset zoom" onClick={() => setZoom(1)} className="cursor-pointer">{Math.round(zoom * 100)}%</button>
-          <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((z) => z + 0.25)} className="p-1 rounded hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer"><Plus size={14} /></button>
-        </div>}
+        {image && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 font-mono text-xs text-[var(--accent)]">
+            <div className="inline-flex rounded-lg border hairline bg-[var(--bg-subtle)] p-0.5 text-[11px] font-normal">
+              <button
+                type="button"
+                onClick={() => setSketch(true)}
+                aria-pressed={sketch}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 cursor-pointer ${
+                  sketch ? 'bg-indigo-500/18 text-indigo-400 dark:text-indigo-300 font-semibold' : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <Pencil size={11} />Sketch
+              </button>
+              <button
+                type="button"
+                onClick={() => setSketch(false)}
+                aria-pressed={!sketch}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 cursor-pointer ${
+                  !sketch ? 'bg-indigo-500/18 text-indigo-400 dark:text-indigo-300 font-semibold' : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <Shapes size={11} />Clean
+              </button>
+            </div>
+            <button type="button" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((z) => z - 0.25)} className="p-1 rounded hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer"><Minus size={14} /></button>
+            <button type="button" aria-label="Reset zoom" onClick={() => setZoom(1)} className="cursor-pointer">{Math.round(zoom * 100)}%</button>
+            <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((z) => z + 0.25)} className="p-1 rounded hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer"><Plus size={14} /></button>
+          </div>
+        )}
       </figcaption>
       {image ? (
-        <div className="overflow-x-auto rounded-xl bg-[var(--bg-subtle)] border hairline p-3">
-          <img src={image.url} alt={title || 'Lecture diagram'} onError={() => setFailed(true)}
-            style={{ width: `min(${image.width * zoom}px, ${zoom * 100}%)`, maxWidth: 'none' }} className="mx-auto h-auto" />
+        <div className="dot-grid overflow-x-auto rounded-xl bg-[var(--bg-subtle)] border hairline p-4">
+          <img
+            src={image.url}
+            alt={title || 'Lecture diagram'}
+            onError={() => setFailed(true)}
+            style={{ width: `min(${image.width * zoom}px, ${zoom * 100}%)`, maxWidth: 'none' }}
+            className="mx-auto h-auto"
+          />
         </div>
       ) : <p role="status" className="text-sm text-[var(--text-muted)]">Drawing diagram…</p>}
     </figure>

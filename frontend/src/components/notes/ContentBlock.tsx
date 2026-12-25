@@ -15,7 +15,7 @@ import { CodeBlock } from './CodeBlock';
 import { FlowDiagram } from '../diagrams/FlowDiagram';
 import { DiagramBlock } from '../diagrams/DiagramBlock';
 import { FormulaBlock } from './FormulaBlock';
-import { hasProseLoop } from '../../utils/noteQuality';
+import { hasProseLoop, stripListPrefix } from '../../utils/noteQuality';
 import { RepeatedText } from './RepeatedText';
 import { formatSeconds } from '../../utils/formatTime';
 
@@ -25,6 +25,8 @@ interface ContentBlockProps {
   concept?: Concept;
   theme: ThemeMode;
   onSeekTimestamp?: (seconds: number) => void;
+  /** Suppress block timestamp when it duplicates the parent chapter/concept header timestamp. */
+  suppressTimestampSec?: number | null;
 }
 
 const SOURCE_BADGE: Record<string, { label: string; className: string }> = {
@@ -46,7 +48,6 @@ const SOURCE_BADGE: Record<string, { label: string; className: string }> = {
   },
 };
 
-// Map raw bracketed evidence labels into clean semantic sections (never show raw debug tags).
 const EVIDENCE_TAG_RE =
   /^\s*\[(SPOKEN SUMMARY|VISUAL\/SLIDE\/WHITEBOARD|INSTRUCTOR ANALOGIES|FORMULAS\/CODE ON SCREEN|SOLVED EXAMPLES)\]:\s*/i;
 
@@ -126,7 +127,7 @@ const TONE_MAP: Record<
     bg: 'bg-emerald-500/[0.06]',
     labelColor: 'text-[var(--emerald)]',
     icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-    defaultLabel: 'Key Takeaway / TL;DR',
+    defaultLabel: 'Concept Takeaway',
   },
   solution: {
     border: 'border-emerald-500/20 border-l-4 border-l-emerald-500',
@@ -157,29 +158,35 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
   concept,
   theme,
   onSeekTimestamp,
+  suppressTimestampSec,
 }) => {
   const badge = SOURCE_BADGE[block.sourceType] || SOURCE_BADGE.instructor;
+  const showTimestamp =
+    typeof block.startTime === 'number' &&
+    Boolean(onSeekTimestamp) &&
+    block.startTime !== suppressTimestampSec;
+  const showBadge = block.sourceType !== 'instructor';
 
-  const renderAttribution = () => {
-    if (block.sourceType === 'instructor' && typeof block.startTime !== 'number') return null;
+  const renderMeta = () => {
+    if (!showBadge && !showTimestamp) return null;
     return (
-      <div className="flex items-center gap-2 mt-2">
-        {block.sourceType !== 'instructor' && (
+      <div className="flex items-center gap-1.5 shrink-0">
+        {showBadge && (
           <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-medium ${badge.className}`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-medium whitespace-nowrap ${badge.className}`}
           >
             <Sparkles className="w-2.5 h-2.5" />
             {badge.label}
           </span>
         )}
-        {typeof block.startTime === 'number' && onSeekTimestamp && (
+        {showTimestamp && (
           <button
             type="button"
-            onClick={() => onSeekTimestamp(block.startTime!)}
-            className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--accent)] hover:underline cursor-pointer"
+            onClick={() => onSeekTimestamp!(block.startTime!)}
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/12 text-[10px] font-mono text-[var(--accent)] hover:bg-indigo-500/20 cursor-pointer whitespace-nowrap"
           >
-            <Clock className="w-3 h-3" />
-            {formatSeconds(block.startTime)}
+            <Clock className="w-2.5 h-2.5" />
+            {formatSeconds(block.startTime!)}
           </button>
         )}
       </div>
@@ -188,16 +195,17 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
 
   if (block.type === 'diagram' && block.flow) {
     return (
-      <div className="min-w-0">
+      <div className="min-w-0 space-y-1">
+        {(showBadge || showTimestamp) && <div className="flex justify-end">{renderMeta()}</div>}
         <FlowDiagram flow={block.flow} title={block.title || concept?.title || 'Concept flow'} theme={theme} generate={onFlow} />
-        {renderAttribution()}
       </div>
     );
   }
 
   if (isDiagram(block)) {
     return (
-      <div className="min-w-0">
+      <div className="min-w-0 space-y-1">
+        {(showBadge || showTimestamp) && <div className="flex justify-end">{renderMeta()}</div>}
         <DiagramBlock
           code={diagramSource(block)}
           title={block.title || concept?.title}
@@ -211,30 +219,29 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             </h5>
             <ol className="list-decimal pl-4 space-y-1 text-sm leading-[1.7] text-[var(--text-body)]">
               {block.items.map((item, index) => (
-                <li key={index}>{hasProseLoop(item) ? <RepeatedText text={item} /> : stripRawTags(item)}</li>
+                <li key={index}>{hasProseLoop(item) ? <RepeatedText text={item} /> : stripListPrefix(stripRawTags(item))}</li>
               ))}
             </ol>
           </aside>
         )}
-        {renderAttribution()}
       </div>
     );
   }
 
   if (block.type === 'code' && block.content) {
     return (
-      <div>
+      <div className="space-y-1">
+        {(showBadge || showTimestamp) && <div className="flex justify-end">{renderMeta()}</div>}
         <CodeBlock code={block.content} language={block.language} title={block.title} />
-        {renderAttribution()}
       </div>
     );
   }
 
   if (block.type === 'formula' && block.content) {
     return (
-      <div>
+      <div className="space-y-1">
+        {(showBadge || showTimestamp) && <div className="flex justify-end">{renderMeta()}</div>}
         <FormulaBlock formula={block.content} title={block.title} />
-        {renderAttribution()}
       </div>
     );
   }
@@ -242,9 +249,12 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
   if ((block.type === 'table' || block.type === 'comparison' || block.type === 'dry_run') && block.headers && block.rows) {
     return (
       <div className="my-4 rounded-2xl elevated-card overflow-hidden">
-        {block.title && (
-          <div className="px-4 py-2.5 border-b hairline bg-[var(--bg-subtle)] font-display text-xs font-semibold text-[var(--text-primary)]">
-            {block.title}
+        {(block.title || showBadge || showTimestamp) && (
+          <div className="px-4 py-2.5 border-b hairline bg-[var(--bg-subtle)] flex items-center justify-between gap-2">
+            <span className="font-display text-xs font-semibold text-[var(--text-primary)]">
+              {block.title || (TONE_MAP[block.type]?.defaultLabel ?? 'Table')}
+            </span>
+            {renderMeta()}
           </div>
         )}
         <div className="overflow-x-auto">
@@ -271,37 +281,41 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             </tbody>
           </table>
         </div>
-        <div className="px-4 pb-2.5">{renderAttribution()}</div>
       </div>
     );
   }
 
   if (block.type === 'heading' && block.content) {
     return (
-      <h4 className="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] mt-6 mb-2">
-        {stripRawTags(block.content)}
-      </h4>
+      <div className="flex items-center justify-between gap-2 mt-6 mb-2">
+        <h4 className="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">
+          {stripRawTags(block.content)}
+        </h4>
+        {renderMeta()}
+      </div>
     );
   }
 
   if (block.content && hasProseLoop(block.content)) {
     return (
-      <div>
+      <div className="space-y-1">
+        {(showBadge || showTimestamp) && <div className="flex justify-end">{renderMeta()}</div>}
         <RepeatedText text={block.content} />
-        {renderAttribution()}
       </div>
     );
   }
 
-  // Detect and visually transform raw bracketed evidence tags inside paragraph/plain blocks
+  const isProblemContext = Boolean(block.title && /problem\s*context/i.test(block.title));
+
+  // Detect raw bracketed evidence tags or Problem Context inside paragraph/observation blocks.
   if (block.content && (block.type === 'paragraph' || block.type === 'observation')) {
     const parsed = parseEvidenceTag(block.content);
     if (parsed) {
       if (parsed.kind === 'spoken') {
         return (
-          <div className="my-2.5 max-w-[65ch] text-[15px] leading-[1.75] text-[var(--text-body)]">
-            <span className="whitespace-pre-line">{parsed.body}</span>
-            {renderAttribution()}
+          <div className="my-2.5 max-w-[65ch] text-[15px] leading-[1.75] text-[var(--text-body)] space-y-1.5">
+            {(showBadge || showTimestamp) && <div className="flex items-center gap-2">{renderMeta()}</div>}
+            <p className="whitespace-pre-line">{parsed.body}</p>
           </div>
         );
       }
@@ -311,12 +325,14 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             <span className="p-1.5 rounded-lg bg-indigo-500/15 text-[var(--accent)] shrink-0 mt-0.5">
               <Eye className="w-4 h-4" />
             </span>
-            <div className="min-w-0 flex-1">
-              <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)] mb-1">
-                {block.title || 'Visual / Whiteboard'}
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                  {block.title || 'Visual / Whiteboard'}
+                </span>
+                {renderMeta()}
               </div>
               <p className="text-sm leading-[1.7] text-[var(--text-body)] whitespace-pre-line">{parsed.body}</p>
-              {renderAttribution()}
             </div>
           </div>
         );
@@ -327,36 +343,42 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             <span className="p-2 rounded-xl bg-amber-500/15 text-[var(--amber)] shrink-0">
               <Lightbulb className="w-4 h-4" />
             </span>
-            <div className="min-w-0 flex-1">
-              <div className="font-display text-sm font-semibold text-[var(--amber)] mb-1">
-                {block.title || 'Instructor Analogy'}
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-display text-sm font-semibold text-[var(--amber)]">
+                  {block.title || 'Instructor Analogy'}
+                </span>
+                {renderMeta()}
               </div>
               <p className="text-sm leading-[1.7] text-[var(--text-body)] whitespace-pre-line">{parsed.body}</p>
-              {renderAttribution()}
             </div>
           </div>
         );
       }
       if (parsed.kind === 'formula_code') {
         return (
-          <div>
+          <div className="space-y-1">
+            {(showBadge || showTimestamp) && <div className="flex justify-end">{renderMeta()}</div>}
             <CodeBlock code={parsed.body} title={block.title || 'On Screen'} />
-            {renderAttribution()}
           </div>
         );
       }
     }
   }
 
-  if (block.type === 'paragraph') {
+  if (block.type === 'paragraph' && !isProblemContext) {
     if (!block.content?.trim()) return null;
     return (
       <div className="my-2.5 max-w-[65ch] text-[15px] leading-[1.75] text-[var(--text-body)]">
-        {block.title && (
-          <span className="font-semibold text-[var(--text-primary)] mr-1.5">{block.title}:</span>
+        {(block.title || showBadge || showTimestamp) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+            {block.title && (
+              <span className="font-display text-sm font-semibold text-[var(--text-primary)]">{block.title}</span>
+            )}
+            {renderMeta()}
+          </div>
         )}
-        <span className="whitespace-pre-line">{stripRawTags(block.content)}</span>
-        {renderAttribution()}
+        <p className="whitespace-pre-line">{stripRawTags(block.content)}</p>
       </div>
     );
   }
@@ -364,10 +386,13 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
   if (block.type === 'step_list' || block.type === 'bullet_list') {
     const ListTag = block.type === 'step_list' ? 'ol' : 'ul';
     return (
-      <div className="my-3 max-w-[65ch]">
-        {block.title && (
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
-            {block.title}
+      <div className="my-3.5 max-w-[65ch] space-y-2">
+        {(block.title || showBadge || showTimestamp) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              {block.title || (block.type === 'step_list' ? 'Steps' : 'Key Points')}
+            </span>
+            {renderMeta()}
           </div>
         )}
         <ListTag
@@ -377,9 +402,10 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
         >
           {(block.items || []).map((item, idx) => {
             const parsed = parseEvidenceTag(item);
+            const cleanText = stripListPrefix(parsed ? parsed.body : item);
             return (
               <li key={idx} className="pl-1 marker:font-semibold marker:text-[var(--accent)]">
-                {hasProseLoop(item) ? <RepeatedText text={item} /> : parsed ? parsed.body : item}
+                {hasProseLoop(item) ? <RepeatedText text={item} /> : cleanText}
               </li>
             );
           })}
@@ -389,12 +415,12 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             {stripRawTags(block.content)}
           </p>
         )}
-        {renderAttribution()}
       </div>
     );
   }
 
   if (block.type === 'source_reference') {
+    if (!showTimestamp && !block.content) return null;
     return (
       <div className="my-2">
         {typeof block.startTime === 'number' && onSeekTimestamp && (
@@ -415,34 +441,57 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
     );
   }
 
-  const style = TONE_MAP[block.type] || TONE_MAP.observation;
+  // Unified bordered card for definition, observation, Problem Context, analogy, intuition, warning, key_takeaway, etc.
+  const style = isProblemContext ? TONE_MAP.definition : (TONE_MAP[block.type] || TONE_MAP.observation);
   const isAnalogyCard = block.type === 'analogy' || block.type === 'intuition';
+  const hasBody = Boolean(block.content?.trim() || block.items?.length);
+  if (!hasBody && !block.title) return null;
 
   return (
-    <div className={`my-3.5 rounded-2xl border ${style.border} ${style.bg} p-4 sm:p-5 ${isAnalogyCard ? 'flex items-start gap-3' : ''}`}>
+    <div
+      className={`my-3.5 rounded-2xl border ${style.border} ${style.bg} p-4 sm:p-5 ${
+        isAnalogyCard ? 'flex items-start gap-3' : ''
+      }`}
+    >
       {isAnalogyCard && (
         <span className="p-2 rounded-xl bg-amber-500/15 text-[var(--amber)] shrink-0">
           <Lightbulb className="w-4 h-4" />
         </span>
       )}
-      <div className="min-w-0 flex-1">
-        <div className={`flex items-center gap-1.5 mb-1.5 ${isAnalogyCard ? 'font-display text-sm font-semibold' : 'font-mono text-[10px] font-semibold uppercase tracking-wider'} ${style.labelColor}`}>
-          {!isAnalogyCard && style.icon}
-          <span>{block.title || style.defaultLabel}</span>
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 ${
+              isAnalogyCard
+                ? 'font-display text-sm font-semibold'
+                : 'font-mono text-[10px] font-semibold uppercase tracking-wider'
+            } ${style.labelColor}`}
+          >
+            {!isAnalogyCard && style.icon}
+            <span>{block.title || style.defaultLabel}</span>
+          </span>
+          {renderMeta()}
         </div>
-        {block.content && (
-          <p className={`text-sm leading-[1.7] whitespace-pre-line ${block.type === 'key_takeaway' ? 'text-[var(--text-primary)]' : 'text-[var(--text-body)]'}`}>
+
+        {block.content?.trim() && (
+          <p
+            className={`text-sm leading-[1.7] whitespace-pre-line ${
+              block.type === 'key_takeaway' ? 'text-[var(--text-primary)]' : 'text-[var(--text-body)]'
+            }`}
+          >
             {stripRawTags(block.content)}
           </p>
         )}
+
         {block.items && block.items.length > 0 && (
-          <ul className="list-disc pl-5 mt-2 space-y-1 text-sm leading-[1.65] text-[var(--text-body)]">
+          <ul className="list-disc pl-5 space-y-1 text-sm leading-[1.65] text-[var(--text-body)]">
             {block.items.map((item, idx) => (
-              <li key={idx}>{hasProseLoop(item) ? <RepeatedText text={item} /> : stripRawTags(item)}</li>
+              <li key={idx}>
+                {hasProseLoop(item) ? <RepeatedText text={item} /> : stripListPrefix(stripRawTags(item))}
+              </li>
             ))}
           </ul>
         )}
-        {renderAttribution()}
       </div>
     </div>
   );

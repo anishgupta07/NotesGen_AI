@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Maximize, Minus, Plus, RefreshCw, Workflow, X } from 'lucide-react';
 import type { ContentBlock, ThemeMode } from '../../types';
 import { layoutFlow } from '../../utils/flow';
+import { stripListPrefix } from '../../utils/noteQuality';
 
 export function FlowAction({ generate, redraw = false }: { generate: () => Promise<void>; redraw?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -85,10 +86,12 @@ export function FlowDiagram({ flow, title, theme, generate }: {
             <rect width={width} height={height} fill={dark ? '#111115' : '#FAF9F6'} />
             {graph.edges?.map(e => e.sections?.map(s => {
               const points = [s.startPoint, ...(s.bendPoints || []), s.endPoint];
+              const prev = points[points.length - 2] ?? s.startPoint;
               const { x, y } = s.endPoint;
+              const angle = Math.atan2(y - prev.y, x - prev.x) * (180 / Math.PI) - 90;
               return <g key={s.id}>
                 <polyline points={points.map(p => p.x + ',' + p.y).join(' ')} stroke={line} strokeWidth="2" fill="none"/>
-                <path d={'M' + x + ' ' + y + 'l-5 -8h10Z'} fill={line}/>
+                <path d="M0 0l-5 -8h10Z" fill={line} transform={`translate(${x} ${y}) rotate(${angle})`}/>
               </g>;
             }))}
             {graph.children?.map(n => <g key={n.id} transform={'translate(' + n.x + ' ' + n.y + ')'}>
@@ -111,7 +114,7 @@ export function FlowDiagram({ flow, title, theme, generate }: {
       {drawing(true)}
     </dialog>
     <ol className="my-3 list-decimal space-y-1 pl-5 text-sm leading-6 text-[var(--text-body)] marker:font-semibold marker:text-[var(--accent)]">
-      {flow.steps.map((s, i) => <li key={i}>{s}</li>)}
+      {flow.steps.map((s, i) => <li key={i}>{stripListPrefix(s)}</li>)}
     </ol>
     {generate && <FlowAction generate={generate} redraw />}
   </figure>;

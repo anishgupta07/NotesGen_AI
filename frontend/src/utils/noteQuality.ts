@@ -13,3 +13,14 @@ export function hasProseLoop(text: string) {
   }
   return false;
 }
+
+const LIST_PREFIX_RE = /^(?:\d{1,2}[.)]\s+|[•●◦▪]\s+|[-*]\s+(?=[A-Za-z]))/;
+
+/** Strip accidental leading numbering ('1. ', '2) ') or bullet markers while preserving negative numbers. */
+export function stripListPrefix(text: string): string {
+  return (text || '').trim().replace(LIST_PREFIX_RE, '').trim();
+}
+
+export function normalizeTextKey(text: string): string {
+  return (text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}

@@ -16,12 +16,13 @@ import {
 import {
   Chapter,
   ChatDetail,
+  ContentBlock as ContentBlockType,
   NotesFontMode,
   PracticeAttempt,
   ThemeMode,
 } from '../../types';
 import { getChatTitle } from '../../utils/chatTitle';
-import { hasProseLoop } from '../../utils/noteQuality';
+import { hasProseLoop, normalizeTextKey, stripListPrefix } from '../../utils/noteQuality';
 import { RepeatedText } from './RepeatedText';
 import { formatSeconds } from '../../utils/formatTime';
 import { DiagramBlock, VisualOutline } from '../diagrams/DiagramBlock';
@@ -34,6 +35,68 @@ import { getLectureVideoId, VideoStrip } from '../study/VideoPlayer';
 import { SourceViewer } from './SourceViewer';
 
 export type CenterTab = 'understand' | 'revise' | 'practice' | 'source';
+
+/**
+ * Fold empty-body titled card blocks (e.g. a Problem Context card holding only a timestamp)
+ * into the immediately following prose/list block so heading, body, and timestamp sit inside one card.
+ */
+function mergeConceptBlocks(blocks: ContentBlockType[]): { block: ContentBlockType; index: number }[] {
+  const merged: { block: ContentBlockType; index: number }[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const curr = blocks[i];
+    const next = blocks[i + 1];
+    const currEmpty = !curr.content?.trim() && !curr.items?.length && !curr.rows?.length && !curr.flow;
+    const isCardShell =
+      currEmpty &&
+      curr.title &&
+      ['definition', 'observation', 'intuition', 'analogy', 'example', 'warning', 'key_takeaway', 'solution', 'comparison'].includes(curr.type);
+
+    if (isCardShell && next && ['paragraph', 'bullet_list', 'step_list'].includes(next.type)) {
+      merged.push({
+        index: i + 1,
+        block: {
+          ...next,
+          type: curr.type,
+          title: curr.title,
+          sourceType: curr.sourceType !== 'instructor' ? curr.sourceType : next.sourceType,
+          startTime: curr.startTime ?? next.startTime,
+          endTime: curr.endTime ?? next.endTime,
+        },
+      });
+      i++;
+      continue;
+    }
+
+    if (curr.type === 'source_reference' && currEmpty && typeof curr.startTime === 'number' && next) {
+      merged.push({ index: i + 1, block: { ...next, startTime: next.startTime ?? curr.startTime } });
+      i++;
+      continue;
+    }
+
+    merged.push({ index: i, block: curr });
+  }
+  return merged;
+}
+
+function deduplicateChapterTakeaways(chapter: Chapter): string[] {
+  if (!chapter.takeaways?.length) return [];
+  const existingKeys: string[] = [];
+  for (const concept of chapter.concepts) {
+    for (const blk of concept.blocks) {
+      if (blk.type === 'key_takeaway') {
+        if (blk.content?.trim()) existingKeys.push(normalizeTextKey(blk.content));
+        for (const item of blk.items || []) existingKeys.push(normalizeTextKey(item));
+      }
+    }
+  }
+  return chapter.takeaways
+    .map((t) => stripListPrefix(t))
+    .filter((t) => {
+      const k = normalizeTextKey(t);
+      if (!k) return false;
+      return !existingKeys.some((ek) => ek === k || (ek.length > 24 && (ek.includes(k) || k.includes(ek))));
+    });
+}
 
 interface NotesViewerProps {
   chat: ChatDetail;
@@ -239,13 +302,8 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
               </h1>
             </div>
 
-            {/* Compact Inline Lecture Video Strip */}
             {hasVideo && onOpenPlayer && (
-              <VideoStrip
-                chat={chat}
-                currentSeconds={currentSeconds}
-                onOpenPlayer={onOpenPlayer}
-              />
+              <VideoStrip chat={chat} currentSeconds={currentSeconds} onOpenPlayer={onOpenPlayer} />
             )}
 
             {structured?.source?.videoId && structured.source.rangeStart == null && (
@@ -286,6 +344,9 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                 <div className="space-y-12">
                   {visibleChapters.map((ch, chIdx) => {
                     const isUnderstood = understoodChapters.includes(ch.id);
+                    const chTitleKey = normalizeTextKey(ch.title);
+                    const uniqueTakeaways = (!quick || !ch.concepts.length) ? deduplicateChapterTakeaways(ch) : [];
+
                     return (
                       <section
                         key={ch.id}
@@ -360,7 +421,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                 </div>
                                 <ul className="list-disc pl-4 space-y-1 text-[var(--text-body)] leading-relaxed">
                                   {ch.objectives.map((o, i) => (
-                                    <li key={i}>{o}</li>
+                                    <li key={i}>{stripListPrefix(o)}</li>
                                   ))}
                                 </ul>
                               </div>
@@ -372,7 +433,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                 </div>
                                 <ul className="list-disc pl-4 space-y-1 text-[var(--text-body)] leading-relaxed">
                                   {ch.prerequisites.map((p, i) => (
-                                    <li key={i}>{p}</li>
+                                    <li key={i}>{stripListPrefix(p)}</li>
                                   ))}
                                 </ul>
                               </div>
@@ -381,50 +442,34 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                         )}
 
                         <div className="space-y-7">
-                          {ch.concepts.map((concept) => {
+                          {ch.concepts.map((concept, cIdx) => {
                             const isBookmarked = bookmarkedConceptIds.has(concept.id);
                             const primaryTs = concept.sourceReferences?.[0]?.startTime ?? ch.startTime;
+                            const duplicatesChapterTitle =
+                              cIdx === 0 && normalizeTextKey(concept.title) === chTitleKey;
+                            const showConceptTs = primaryTs !== ch.startTime;
+                            const mergedBlocks = mergeConceptBlocks(concept.blocks);
+                            const suppressSec = duplicatesChapterTitle || !showConceptTs ? ch.startTime : primaryTs;
+
                             return (
                               <article
                                 key={concept.id}
                                 id={`concept-${concept.id}`}
                                 className="group space-y-3 scroll-mt-8"
                               >
-                                <div className="flex items-start justify-between gap-3">
-                                  <div className="min-w-0">
-                                    <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                                      {concept.title}
-                                    </h3>
-                                    {!quick && concept.summary && (
-                                      hasProseLoop(concept.summary) ? (
-                                        <RepeatedText text={concept.summary} />
-                                      ) : (
-                                        <p className="max-w-[65ch] text-[15px] text-[var(--text-body)] mt-1 leading-[1.75]">
-                                          {concept.summary}
-                                        </p>
-                                      )
-                                    )}
-                                  </div>
-                                  <div className="flex items-center gap-1.5 shrink-0">
-                                    {onSeekTimestamp && (
-                                      <button
-                                        type="button"
-                                        onClick={() => onSeekTimestamp(primaryTs)}
-                                        className="px-2 py-1 rounded-md bg-indigo-500/12 text-[11px] font-mono text-[var(--accent)] hover:bg-indigo-500/20 cursor-pointer transition"
-                                        title="Jump video to this concept"
-                                      >
-                                        {formatSeconds(primaryTs)}
-                                      </button>
-                                    )}
-                                    {onAskSection && (
-                                      <button
-                                        type="button"
-                                        onClick={() => onAskSection(`Walk me through "${concept.title}".`)}
-                                        className="px-2 py-1 rounded-md text-[11px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--accent)] opacity-70 group-hover:opacity-100 transition cursor-pointer"
-                                      >
-                                        Ask AI
-                                      </button>
-                                    )}
+                                {duplicatesChapterTitle ? (
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0 flex-1">
+                                      {!quick && concept.summary && (
+                                        hasProseLoop(concept.summary) ? (
+                                          <RepeatedText text={concept.summary} />
+                                        ) : (
+                                          <p className="max-w-[65ch] text-[15px] text-[var(--text-body)] leading-[1.75]">
+                                            {concept.summary}
+                                          </p>
+                                        )
+                                      )}
+                                    </div>
                                     <button
                                       type="button"
                                       aria-pressed={isBookmarked}
@@ -436,7 +481,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                           timestamp_sec: primaryTs,
                                         })
                                       }
-                                      className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                                      className={`p-1.5 rounded-lg border transition cursor-pointer shrink-0 ${
                                         isBookmarked
                                           ? 'border-emerald-500/40 bg-emerald-500/12 text-[var(--emerald)]'
                                           : 'hairline text-[var(--text-muted)] hover:text-[var(--emerald)] hover:border-emerald-500/35'
@@ -447,7 +492,66 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                       <BookmarkPlus className="w-3.5 h-3.5" />
                                     </button>
                                   </div>
-                                </div>
+                                ) : (
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                      <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                                        {concept.title}
+                                      </h3>
+                                      {!quick && concept.summary && (
+                                        hasProseLoop(concept.summary) ? (
+                                          <RepeatedText text={concept.summary} />
+                                        ) : (
+                                          <p className="max-w-[65ch] text-[15px] text-[var(--text-body)] mt-1 leading-[1.75]">
+                                            {concept.summary}
+                                          </p>
+                                        )
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {showConceptTs && onSeekTimestamp && (
+                                        <button
+                                          type="button"
+                                          onClick={() => onSeekTimestamp(primaryTs)}
+                                          className="px-2 py-1 rounded-md bg-indigo-500/12 text-[11px] font-mono text-[var(--accent)] hover:bg-indigo-500/20 cursor-pointer transition"
+                                          title="Jump video to this concept"
+                                        >
+                                          {formatSeconds(primaryTs)}
+                                        </button>
+                                      )}
+                                      {onAskSection && (
+                                        <button
+                                          type="button"
+                                          onClick={() => onAskSection(`Walk me through "${concept.title}".`)}
+                                          className="px-2 py-1 rounded-md text-[11px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--accent)] opacity-70 group-hover:opacity-100 transition cursor-pointer"
+                                        >
+                                          Ask AI
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        aria-pressed={isBookmarked}
+                                        onClick={() =>
+                                          onBookmarkConcept({
+                                            chapter_id: ch.id,
+                                            concept_id: concept.id,
+                                            title: concept.title,
+                                            timestamp_sec: primaryTs,
+                                          })
+                                        }
+                                        className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                                          isBookmarked
+                                            ? 'border-emerald-500/40 bg-emerald-500/12 text-[var(--emerald)]'
+                                            : 'hairline text-[var(--text-muted)] hover:text-[var(--emerald)] hover:border-emerald-500/35'
+                                        }`}
+                                        title={isBookmarked ? 'Remove bookmark' : 'Bookmark concept'}
+                                        aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark concept'}
+                                      >
+                                        <BookmarkPlus className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
 
                                 {!quick && chat.diagrams?.[concept.id] && (
                                   <WebDiagrams
@@ -458,24 +562,25 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                   />
                                 )}
 
-                                <div className="space-y-2">
+                                <div className="space-y-2.5">
                                   {quick && (
                                     <ul className="ml-5 list-disc space-y-1.5 text-[15px] leading-[1.7] text-[var(--text-body)] marker:text-[var(--accent)]">
                                       {recallPoints(concept).map((point, idx) => (
-                                        <li key={idx}>{point}</li>
+                                        <li key={idx}>{stripListPrefix(point)}</li>
                                       ))}
                                     </ul>
                                   )}
-                                  {concept.blocks.map(
-                                    (block, bIdx) =>
+                                  {mergedBlocks.map(
+                                    ({ block, index }, bIdx) =>
                                       (!quick || block.type === 'formula') && (
                                         <ContentBlock
                                           key={bIdx}
-                                          onFlow={() => onFlow(concept.id, bIdx)}
+                                          onFlow={() => onFlow(concept.id, index)}
                                           block={block}
                                           concept={concept}
                                           theme={theme}
                                           onSeekTimestamp={onSeekTimestamp}
+                                          suppressTimestampSec={suppressSec}
                                         />
                                       )
                                   )}
@@ -485,13 +590,14 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                           })}
                         </div>
 
-                        {(!quick || !ch.concepts.length) && ch.takeaways.length > 0 && (
+                        {uniqueTakeaways.length > 0 && (
                           <div className="rounded-xl border border-emerald-500/20 border-l-4 border-l-emerald-500 bg-emerald-500/[0.06] px-5 py-4">
-                            <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--emerald)] mb-2">
-                              Key Takeaway / TL;DR
+                            <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--emerald)] mb-2">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Chapter Key Takeaways</span>
                             </div>
                             <ul className="list-disc pl-5 space-y-1 text-sm leading-relaxed text-[var(--text-primary)]">
-                              {ch.takeaways.map((t, tIdx) => (
+                              {uniqueTakeaways.map((t, tIdx) => (
                                 <li key={tIdx}>{t}</li>
                               ))}
                             </ul>

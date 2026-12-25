@@ -22,3 +22,18 @@ test('fan out to four workers and merge at one shared database', async () => {
 test('long words stay inside cards', () => {
   assert.deepEqual(wrapLabel('abcd efghij', 4, s => s.length), ['abcd', 'efgh', 'ij']);
 });
+
+test('numbered siblings stay in ascending order (Server 1..3, Database 1..2)', async () => {
+  const graph = await layoutFlow([
+    { id: 'lb', label: 'Load Balancer', targets: ['s3', 's1', 's2'] },
+    { id: 's3', label: 'Server 3', targets: ['d2', 'd1'] },
+    { id: 's1', label: 'Server 1', targets: ['d2', 'd1'] },
+    { id: 's2', label: 'Server 2', targets: ['d2', 'd1'] },
+    { id: 'd2', label: 'Database 2', targets: [] },
+    { id: 'd1', label: 'Database 1', targets: [] },
+  ], s => s.length * 8);
+  const byTitle = new Map(graph.children.map(n => [n.title.join(' '), n]));
+  assert.ok(byTitle.get('Server 1').x < byTitle.get('Server 2').x);
+  assert.ok(byTitle.get('Server 2').x < byTitle.get('Server 3').x);
+  assert.ok(byTitle.get('Database 1').x < byTitle.get('Database 2').x);
+});

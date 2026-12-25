@@ -1,10 +1,10 @@
 import { languageLabels } from '../../types';
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
-  FileText,
   FolderOpen,
+  Link2,
   ListVideo,
   Loader2,
   Play,
@@ -18,6 +18,7 @@ import {
   Folder,
   LanguageMode,
   PlaylistDiscovery,
+  PracticeAttempt,
   StudyStyleMode,
 } from '../../types';
 import { getChatTitle } from '../../utils/chatTitle';
@@ -52,11 +53,18 @@ interface HeroInputProps {
   isSubmitting: boolean;
   recentChats: ChatSummary[];
   folders: Folder[];
+  practiceHistory?: PracticeAttempt[];
   onSelectChat: (id: string) => void;
   onSelectFolderFilter: (folderId: string) => void;
 }
 
 const EXAMPLE_LECTURE_URL = 'https://www.youtube.com/watch?v=8hly31xKli0';
+
+const SUBJECT_BADGES = [
+  { cls: 'bg-indigo-500/12 text-indigo-400 border-indigo-500/25', bar: '#6366F1' },
+  { cls: 'bg-emerald-500/12 text-emerald-400 border-emerald-500/25', bar: '#10B981' },
+  { cls: 'bg-amber-500/12 text-amber-400 border-amber-500/25', bar: '#F59E0B' },
+];
 
 export const HeroInput: React.FC<HeroInputProps> = ({
   onStartYouTube,
@@ -66,6 +74,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
   isSubmitting,
   recentChats,
   folders,
+  practiceHistory = [],
   onSelectChat,
   onSelectFolderFilter,
 }) => {
@@ -137,8 +146,8 @@ export const HeroInput: React.FC<HeroInputProps> = ({
       const data = await onDiscoverPlaylist(playlistUrl.trim());
       setPlaylistData(data);
       setSelectedPlaylistUrls(new Set(data.videos.slice(0, 2).map((v) => v.url)));
-    } catch (err: any) {
-      setPlaylistError(err.message || 'Could not load playlist');
+    } catch (err: unknown) {
+      setPlaylistError(err instanceof Error ? err.message : 'Could not load playlist');
       setPlaylistData(null);
     } finally {
       setDiscoveringPlaylist(false);
@@ -154,62 +163,91 @@ export const HeroInput: React.FC<HeroInputProps> = ({
     });
   };
 
+  const metrics = useMemo(() => {
+    const understood = recentChats.reduce(
+      (sum, c) => sum + (c.progress?.understood_chapters?.length || 0),
+      0
+    );
+    const totalChapters = recentChats.reduce(
+      (sum, c) => sum + (c.coverage_report?.chaptersCovered || 0),
+      0
+    );
+    const correct = practiceHistory.filter((p) => p.is_correct).length;
+    const accuracy = practiceHistory.length > 0 ? Math.round((correct / practiceHistory.length) * 100) : null;
+    return { lectures: recentChats.length, understood, totalChapters, accuracy };
+  }, [recentChats, practiceHistory]);
+
   const continueLearning = recentChats.filter((c) => {
     const done = c.progress?.understood_chapters?.length || 0;
     const total = c.coverage_report?.chaptersCovered || 0;
     return c.last_chapter_id || (total > 0 && done < total);
   });
 
+  const submitDisabled =
+    isSubmitting ||
+    (inputMode === 'youtube' && !url.trim()) ||
+    (inputMode === 'upload' && !selectedFile) ||
+    (inputMode === 'playlist' && (!playlistData ? !playlistUrl.trim() : selectedPlaylistUrls.size === 0));
+
   return (
-    <div className="ng-home max-w-4xl mx-auto py-10 md:py-14 px-4 md:px-6 space-y-12 text-[var(--ng-text)]">
+    <div className="ng-home max-w-5xl w-full mx-auto px-5 sm:px-8 py-10 pb-20 text-[var(--text-primary)]">
       {/* Hero Header */}
-      <div className="text-center space-y-3">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--ng-surface-alt)] border border-[var(--ng-border)] text-[11px] font-semibold text-[var(--ng-accent)]">
-          <span className="ng-signal" aria-hidden="true">
-            <Play size={12} fill="currentColor" />
-            <i /><i /><i /><i /><i /><i /><i />
-            <FileText size={14} />
+      <div className="text-center max-w-2xl mx-auto mb-10 animate-enter">
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border hairline bg-[var(--bg-card)] text-xs font-medium text-[var(--text-body)] mb-5">
+          <span className="flex items-end gap-[2px] h-3" aria-hidden="true">
+            <span className="eq-bar w-[2px] h-3 bg-indigo-400 rounded-full" />
+            <span className="eq-bar w-[2px] h-3 bg-cyan-400 rounded-full" style={{ animationDelay: '0.2s' }} />
+            <span className="eq-bar w-[2px] h-3 bg-emerald-400 rounded-full" style={{ animationDelay: '0.4s' }} />
           </span>
           <span>Multimodal Lecture Intelligence</span>
         </div>
 
-        <h1 className="text-3xl md:text-5xl font-serif font-bold tracking-tight leading-[1.12]">
-          Don&apos;t just watch. <span className="ng-emphasis">Understand.</span>
+        <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight leading-[1.1] mb-4">
+          Don&apos;t just watch.
+          <br />
+          <span className="bg-gradient-to-r from-indigo-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">
+            Understand.
+          </span>
         </h1>
 
-        <p className="text-sm md:text-base text-[var(--ng-muted)] max-w-xl mx-auto leading-relaxed">
-          Turn lectures into structured notes, visual explanations, revision sheets and interactive practice.
+        <p className="text-sm sm:text-base text-[var(--text-body)] leading-relaxed">
+          Turn lectures into structured notes, clean visual diagrams, revision checklists, and active recall.
         </p>
       </div>
 
-      {/* Input Workspace Card */}
+      {/* Bento Generator Card */}
       <form
         onSubmit={handleSubmit}
-        className="bg-[var(--ng-surface)] border border-[var(--ng-border)] rounded-2xl shadow-xs p-4 md:p-5 space-y-4"
+        className="elevated-card rounded-2xl p-5 sm:p-6 mb-8 relative overflow-hidden animate-enter"
       >
-        {/* Mode Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ng-border)] pb-3">
-          <div className="flex items-center gap-1 bg-[var(--ng-surface-alt)] p-1 rounded-xl border border-[var(--ng-border)]">
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent" />
+
+        {/* Source Segmented Selector */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="inline-flex flex-wrap p-1 rounded-xl border hairline bg-[var(--bg-subtle)]">
             {[
               { id: 'youtube', label: 'YouTube Video', icon: <Video className="w-3.5 h-3.5" /> },
               { id: 'playlist', label: 'Playlist', icon: <ListVideo className="w-3.5 h-3.5" /> },
               { id: 'upload', label: 'Upload Audio / Video', icon: <Upload className="w-3.5 h-3.5" /> },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={inputMode === tab.id}
-                onClick={() => setInputMode(tab.id as any)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
-                  inputMode === tab.id
-                    ? 'bg-[var(--ng-surface)] text-[var(--ng-text)] shadow-2xs font-semibold'
-                    : 'text-[var(--ng-muted)] hover:text-[var(--ng-text)]'
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            ))}
+            ].map((tab) => {
+              const active = inputMode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setInputMode(tab.id as 'youtube' | 'playlist' | 'upload')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+                    active
+                      ? 'bg-indigo-500 text-white shadow-sm'
+                      : 'text-[var(--text-body)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {inputMode === 'youtube' && (
@@ -219,80 +257,87 @@ export const HeroInput: React.FC<HeroInputProps> = ({
                 setUrl(EXAMPLE_LECTURE_URL);
                 setSubjectHint('Data Structures');
               }}
-              className="text-xs font-medium text-[var(--ng-learning)] hover:underline flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-emerald-500/12 border border-emerald-500/25 text-emerald-500 dark:text-emerald-400 hover:bg-emerald-500/20 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
             >
-              <Play className="w-3 h-3" />
+              <Play className="w-3 h-3" fill="currentColor" />
               <span>Try example lecture</span>
             </button>
           )}
         </div>
 
-        {/* Input Field */}
+        {/* Input Zone */}
         {inputMode === 'youtube' && (
-          <div className="ng-enter flex flex-col md:flex-row gap-2.5">
-            <input
-              type="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="Paste a public YouTube lecture URL (e.g. https://www.youtube.com/watch?v=...)"
-              className="flex-1 bg-[var(--ng-bg)] border border-[var(--ng-border)] focus:border-[var(--ng-accent)] rounded-xl px-4 py-3 text-sm outline-none"
-              required
-            />
+          <div className="mb-4 ng-enter">
+            <div className="relative flex items-center">
+              <Link2 className="w-4 h-4 text-[var(--text-muted)] absolute left-4 pointer-events-none" />
+              <input
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="Paste a public YouTube lecture URL (e.g., https://www.youtube.com/watch?v=...)"
+                className="w-full pl-11 pr-4 py-3 rounded-xl text-sm border hairline bg-[var(--bg-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                required
+              />
+            </div>
           </div>
         )}
 
         {inputMode === 'playlist' && (
-          <div className="ng-enter space-y-3">
+          <div className="mb-4 space-y-3 ng-enter">
             <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="url"
-                value={playlistUrl}
-                onChange={(e) => {
-                  setPlaylistUrl(e.target.value);
-                  setPlaylistData(null);
-                  setSelectedPlaylistUrls(new Set<string>());
-                }}
-                placeholder="Paste a public YouTube playlist URL (?list=...)"
-                className="flex-1 bg-[var(--ng-bg)] border border-[var(--ng-border)] focus:border-[var(--ng-accent)] rounded-xl px-4 py-2.5 text-sm outline-none"
-              />
+              <div className="relative flex-1 flex items-center">
+                <Link2 className="w-4 h-4 text-[var(--text-muted)] absolute left-4 pointer-events-none" />
+                <input
+                  type="url"
+                  value={playlistUrl}
+                  onChange={(e) => {
+                    setPlaylistUrl(e.target.value);
+                    setPlaylistData(null);
+                    setPlaylistError(null);
+                    setSelectedPlaylistUrls(new Set<string>());
+                  }}
+                  placeholder="Paste a public YouTube playlist URL (?list=...)"
+                  className="w-full pl-11 pr-4 py-2.5 rounded-xl text-sm border hairline bg-[var(--bg-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                />
+              </div>
               <button
                 type="button"
                 onClick={handleFetchPlaylist}
                 disabled={discoveringPlaylist || !playlistUrl.trim()}
-                className="px-4 py-2.5 rounded-xl bg-[var(--ng-surface-alt)] border border-[var(--ng-border)] hover:border-[var(--ng-accent)] text-xs font-semibold cursor-pointer disabled:opacity-40 flex items-center justify-center gap-1.5"
+                className="px-4 py-2.5 rounded-xl bg-[var(--bg-hover)] border hairline hover:border-indigo-500/40 text-xs font-semibold cursor-pointer disabled:opacity-40 flex items-center justify-center gap-1.5 transition"
               >
-                {discoveringPlaylist ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                {discoveringPlaylist && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Load Lectures</span>
               </button>
             </div>
             {playlistError && (
-              <div className="text-xs text-red-600 dark:text-red-400">{playlistError}</div>
+              <div className="text-xs text-rose-500 dark:text-rose-400">{playlistError}</div>
             )}
             {playlistData && (
-              <div className="rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg)] p-3 space-y-2 max-h-56 overflow-y-auto">
+              <div className="rounded-xl border hairline bg-[var(--bg-subtle)] p-3 space-y-2 max-h-56 overflow-y-auto">
                 <div className="text-xs font-semibold flex items-center justify-between">
                   <span>{playlistData.title}</span>
-                  <span className="text-[11px] text-[var(--ng-muted)]">
+                  <span className="font-mono text-[11px] text-[var(--text-muted)]">
                     {selectedPlaylistUrls.size} selected
                   </span>
                 </div>
                 {playlistData.videos.map((v, idx) => (
                   <label
                     key={v.video_id}
-                    className="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-[var(--ng-surface)] cursor-pointer text-xs"
+                    className="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer text-xs transition"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <input
                         type="checkbox"
                         checked={selectedPlaylistUrls.has(v.url)}
                         onChange={() => togglePlaylistItem(v.url)}
-                        className="accent-[var(--ng-accent)]"
+                        className="accent-indigo-500"
                       />
-                      <span className="font-mono text-[11px] text-[var(--ng-muted)]">{idx + 1}.</span>
+                      <span className="font-mono text-[11px] text-[var(--text-muted)]">{idx + 1}.</span>
                       <span className="truncate">{v.title}</span>
                     </div>
                     {typeof v.duration_seconds === 'number' && (
-                      <span className="font-mono text-[11px] text-[var(--ng-muted)] shrink-0">
+                      <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0">
                         {formatSeconds(v.duration_seconds)}
                       </span>
                     )}
@@ -304,7 +349,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
         )}
 
         {inputMode === 'upload' && (
-          <div className="ng-enter flex flex-col sm:flex-row items-center gap-3 p-4 rounded-xl border border-dashed border-[var(--ng-border)] bg-[var(--ng-bg)]">
+          <div className="mb-4 ng-enter">
             <input
               type="file"
               ref={fileInputRef}
@@ -315,53 +360,55 @@ export const HeroInput: React.FC<HeroInputProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="px-4 py-2 rounded-xl bg-[var(--ng-surface)] border border-[var(--ng-border)] hover:border-[var(--ng-accent)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="w-full py-7 px-4 rounded-xl border-2 border-dashed hairline hover:border-indigo-500/50 bg-[var(--bg-subtle)] flex flex-col items-center justify-center gap-2 transition cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5 text-[var(--ng-accent)]" />
-              <span>Choose File</span>
+              <Upload className="w-6 h-6 text-[var(--accent)]" />
+              <span className="text-sm font-medium">
+                {selectedFile ? (
+                  <span className="text-[var(--emerald)]">Selected: {selectedFile.name}</span>
+                ) : (
+                  'Click to choose MP3, WAV, M4A, MP4, or WebM lecture recording'
+                )}
+              </span>
             </button>
-            <span className="text-xs text-[var(--ng-muted)] truncate flex-1">
-              {selectedFile ? selectedFile.name : 'MP3, WAV, M4A, MP4, or WebM lecture recording'}
-            </span>
           </div>
         )}
 
         {/* Controls Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Language Selector */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
               <select
+                aria-label="Output language"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as LanguageMode)}
-                className="text-xs font-medium bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl pl-3 pr-7 py-2 appearance-none cursor-pointer outline-none"
+                className="text-xs font-medium bg-[var(--bg-subtle)] border hairline rounded-xl pl-3 pr-7 py-2 appearance-none cursor-pointer outline-none focus:border-indigo-500 text-[var(--text-primary)]"
               >
                 <option value="english">English</option>
                 <option value="hinglish">Hinglish</option>
                 <option value="bilingual">Hinglish + English</option>
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-[var(--ng-muted)] absolute right-2 top-2.5 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-2 top-2.5 pointer-events-none" />
             </div>
 
-            {/* Study Format Selector */}
             <div className="relative">
               <select
+                aria-label="Study note format"
                 value={style}
                 onChange={(e) => setStyle(e.target.value as StudyStyleMode)}
-                className="text-xs font-medium bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl pl-3 pr-7 py-2 appearance-none cursor-pointer outline-none"
+                className="text-xs font-medium bg-[var(--bg-subtle)] border hairline rounded-xl pl-3 pr-7 py-2 appearance-none cursor-pointer outline-none focus:border-indigo-500 text-[var(--text-primary)]"
               >
                 <option value="detailed">Detailed Study Notes</option>
                 <option value="cheatsheet">Quick Cheat Sheet</option>
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-[var(--ng-muted)] absolute right-2 top-2.5 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-2 top-2.5 pointer-events-none" />
             </div>
 
-            {/* Collapsed Advanced Options Toggle */}
             <button
               type="button"
               aria-expanded={showAdvanced}
-                onClick={() => setShowAdvanced(!showAdvanced)}
-              className="text-xs text-[var(--ng-muted)] hover:text-[var(--ng-text)] px-2.5 py-2 rounded-xl border border-transparent hover:border-[var(--ng-border)] flex items-center gap-1 cursor-pointer"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="text-xs font-medium text-[var(--text-body)] hover:text-[var(--text-primary)] px-3 py-2 rounded-xl hover:bg-[var(--bg-hover)] flex items-center gap-1.5 transition cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Advanced</span>
@@ -371,13 +418,8 @@ export const HeroInput: React.FC<HeroInputProps> = ({
 
           <button
             type="submit"
-            disabled={
-              isSubmitting ||
-              (inputMode === 'youtube' && !url.trim()) ||
-              (inputMode === 'upload' && !selectedFile) ||
-              (inputMode === 'playlist' && !playlistUrl.trim() && selectedPlaylistUrls.size === 0)
-            }
-            className="px-5 py-2.5 rounded-xl bg-[var(--ng-button)] hover:bg-[var(--ng-accent-hover)] disabled:opacity-40 text-white text-xs md:text-sm font-semibold flex items-center gap-2 transition cursor-pointer"
+            disabled={submitDisabled}
+            className="px-5 py-2.5 rounded-xl ng-generate-gradient hover:brightness-110 active:scale-[0.99] disabled:opacity-40 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-500/25 flex items-center gap-2 transition cursor-pointer"
           >
             {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             <span>
@@ -388,30 +430,30 @@ export const HeroInput: React.FC<HeroInputProps> = ({
           </button>
         </div>
 
-        {/* Collapsed Advanced Options */}
+        {/* Expandable Advanced Drawer */}
         {showAdvanced && (
-          <div className="ng-enter pt-3 border-t border-[var(--ng-border)] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="ng-enter mt-4 pt-4 border-t hairline grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div>
-              <label className="block text-[11px] font-semibold text-[var(--ng-muted)] mb-1">
-                Subject / Course (optional)
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+                Subject / Course
               </label>
               <input
                 type="text"
                 value={subjectHint}
                 onChange={(e) => setSubjectHint(e.target.value)}
                 placeholder="Auto-detected if blank"
-                className="w-full bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl px-3 py-2 outline-none"
+                className="w-full bg-[var(--bg-subtle)] border hairline focus:border-indigo-500 rounded-xl px-3 py-2 outline-none text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[var(--ng-muted)] mb-1">
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
                 Save to Folder
               </label>
               <select
                 value={folderId}
                 onChange={(e) => setFolderId(e.target.value)}
-                className="w-full bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl px-3 py-2 outline-none"
+                className="w-full bg-[var(--bg-subtle)] border hairline focus:border-indigo-500 rounded-xl px-3 py-2 outline-none text-[var(--text-primary)]"
               >
                 <option value="">Auto-assign by subject</option>
                 {folders.map((f) => (
@@ -424,14 +466,14 @@ export const HeroInput: React.FC<HeroInputProps> = ({
 
             {inputMode === 'youtube' && (
               <div>
-                <label className="block text-[11px] font-semibold text-[var(--ng-muted)] mb-1">
+                <label className="block font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
                   Timeline Range
                 </label>
                 <div className="flex items-center gap-2">
                   <select
                     value={timelineMode}
-                    onChange={(e) => setTimelineMode(e.target.value as any)}
-                    className="bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl px-2.5 py-2 outline-none"
+                    onChange={(e) => setTimelineMode(e.target.value as 'full' | 'custom')}
+                    className="bg-[var(--bg-subtle)] border hairline focus:border-indigo-500 rounded-xl px-2.5 py-2 outline-none text-[var(--text-primary)]"
                   >
                     <option value="full">Full video</option>
                     <option value="custom">Custom</option>
@@ -440,18 +482,20 @@ export const HeroInput: React.FC<HeroInputProps> = ({
                     <>
                       <input
                         type="text"
+                        aria-label="Start time"
                         value={startTime}
                         onChange={(e) => setStartTime(e.target.value)}
                         placeholder="00:00"
-                        className="w-16 bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl px-2 py-2 font-mono text-center"
+                        className="w-16 bg-[var(--bg-subtle)] border hairline rounded-xl px-2 py-2 font-mono text-center text-[var(--text-primary)]"
                       />
-                      <span>–</span>
+                      <span className="text-[var(--text-muted)]">–</span>
                       <input
                         type="text"
+                        aria-label="End time"
                         value={endTime}
                         onChange={(e) => setEndTime(e.target.value)}
                         placeholder="15:00"
-                        className="w-16 bg-[var(--ng-bg)] border border-[var(--ng-border)] rounded-xl px-2 py-2 font-mono text-center"
+                        className="w-16 bg-[var(--bg-subtle)] border hairline rounded-xl px-2 py-2 font-mono text-center text-[var(--text-primary)]"
                       />
                     </>
                   )}
@@ -462,33 +506,76 @@ export const HeroInput: React.FC<HeroInputProps> = ({
         )}
       </form>
 
+      {/* Metrics Strip */}
+      {recentChats.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+          <div className="elevated-card rounded-2xl p-4">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+              Lectures Studied
+            </div>
+            <div className="font-display text-2xl font-bold mt-1 tabular-nums">{metrics.lectures}</div>
+          </div>
+          <div className="elevated-card rounded-2xl p-4">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+              Chapters Understood
+            </div>
+            <div className="font-display text-2xl font-bold mt-1 tabular-nums">
+              {metrics.understood}{metrics.totalChapters > 0 ? ` / ${metrics.totalChapters}` : ''}
+            </div>
+          </div>
+          <div className="elevated-card rounded-2xl p-4">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+              Recall Accuracy
+            </div>
+            <div className="font-display text-2xl font-bold mt-1 tabular-nums">
+              {metrics.accuracy === null ? '—' : `${metrics.accuracy}%`}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Continue Learning */}
       {continueLearning.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-serif font-bold">Continue Learning</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {continueLearning.slice(0, 2).map((chat) => {
+        <section className="space-y-4 mb-10">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-bold tracking-tight">Continue Learning</h2>
+            <span className="font-mono text-xs text-[var(--text-muted)]">
+              {continueLearning.length} {continueLearning.length === 1 ? 'lecture' : 'lectures'}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {continueLearning.slice(0, 3).map((chat, idx) => {
               const done = chat.progress?.understood_chapters?.length || 0;
               const total = Math.max(done, chat.coverage_report?.chaptersCovered || 1);
+              const pct = Math.round((done / total) * 100);
+              const accent = SUBJECT_BADGES[idx % SUBJECT_BADGES.length];
               return (
                 <button
                   key={chat.id}
                   type="button"
                   onClick={() => onSelectChat(chat.id)}
-                  className="text-left p-4 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:border-[var(--ng-learning)] transition cursor-pointer flex items-center justify-between gap-3"
+                  className="elevated-card rounded-2xl p-5 text-left cursor-pointer hover:-translate-y-1 hover:border-indigo-500/40 transition-all flex flex-col justify-between min-h-[164px]"
                 >
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ng-learning)]">
+                  <div>
+                    <span className={`font-mono text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full border ${accent.cls}`}>
                       {chat.subject || 'Lecture'}
+                    </span>
+                    <h3 className="font-display text-base font-bold leading-snug mt-3 line-clamp-2">
+                      {getChatTitle(chat)}
+                    </h3>
+                  </div>
+                  <div className="pt-4 mt-2">
+                    <div className="h-1.5 w-full rounded-full bg-[var(--bg-hover)] overflow-hidden mb-2">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${pct}%`, background: '#10B981' }}
+                      />
                     </div>
-                    <div className="text-sm font-semibold truncate mt-0.5">{getChatTitle(chat)}</div>
-                    <div className="text-[11px] text-[var(--ng-muted)] mt-1">
-                      {done}/{total} chapters understood
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span className="text-[var(--text-muted)]">{done}/{total} chapters</span>
+                      <span className="font-semibold text-[var(--accent)]">Resume &rarr;</span>
                     </div>
                   </div>
-                  <span className="px-3 py-1.5 rounded-xl bg-[var(--ng-learning)]/12 text-[var(--ng-learning)] text-xs font-semibold shrink-0">
-                    Resume
-                  </span>
                 </button>
               );
             })}
@@ -498,19 +585,19 @@ export const HeroInput: React.FC<HeroInputProps> = ({
 
       {/* Subject Folders */}
       {folders.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-serif font-bold">Subject Folders</h2>
+        <section className="space-y-3 mb-10">
+          <h2 className="font-display text-xl font-bold tracking-tight">Subject Folders</h2>
           <div className="flex flex-wrap gap-2.5">
             {folders.map((folder) => (
               <button
                 key={folder.id}
                 type="button"
                 onClick={() => onSelectFolderFilter(folder.id)}
-                className="px-3.5 py-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:border-[var(--ng-accent)] text-xs font-medium flex items-center gap-2 cursor-pointer transition"
+                className="px-3.5 py-2 rounded-xl border hairline bg-[var(--bg-card)] hover:border-indigo-500/40 text-xs font-medium flex items-center gap-2 cursor-pointer transition"
               >
-                <FolderOpen className="w-3.5 h-3.5 text-[var(--ng-accent)]" />
+                <FolderOpen className="w-3.5 h-3.5 text-[var(--accent)]" />
                 <span>{folder.name}</span>
-                <span className="text-[11px] font-mono text-[var(--ng-muted)]">
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">
                   {folder.chat_count || 0}
                 </span>
               </button>
@@ -521,25 +608,30 @@ export const HeroInput: React.FC<HeroInputProps> = ({
 
       {/* Recent Notes */}
       {recentChats.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-serif font-bold">Recent Notes</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-bold tracking-tight">Recent Notes</h2>
+            <span className="font-mono text-xs text-[var(--text-muted)]">
+              {recentChats.length} total
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {recentChats.slice(0, 6).map((chat) => (
               <button
                 key={chat.id}
                 type="button"
                 onClick={() => onSelectChat(chat.id)}
-                className="text-left p-4 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:border-[var(--ng-accent)]/60 transition cursor-pointer flex flex-col justify-between min-h-[115px]"
+                className="elevated-card text-left p-5 rounded-2xl hover:-translate-y-0.5 hover:border-indigo-500/40 transition-all cursor-pointer flex flex-col justify-between min-h-[124px]"
               >
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ng-accent)]">
+                  <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
                     {chat.subject || 'General'}
                   </div>
-                  <div className="text-sm font-semibold line-clamp-2 mt-1">
+                  <div className="font-display text-sm font-bold line-clamp-2 mt-1.5">
                     {getChatTitle(chat)}
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-[var(--ng-muted)] mt-3">
+                <div className="flex items-center justify-between font-mono text-[11px] text-[var(--text-muted)] mt-4">
                   <span>{languageLabels[chat.language] || 'English'}</span>
                   <span>{new Date(chat.created_at).toLocaleDateString()}</span>
                 </div>

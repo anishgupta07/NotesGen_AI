@@ -79,14 +79,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return (
       <div className="ng-library max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
         <div>
-          <h1 className="text-2xl font-serif font-bold">Saved Concept Bookmarks</h1>
+          <h1 className="text-2xl font-display font-bold">Saved Concept Bookmarks</h1>
           <p className="text-xs text-[var(--ng-muted)] mt-1">
             Jump straight back to important concepts and lecture timestamps.
           </p>
         </div>
 
         {bookmarks.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-8 text-center text-sm text-[var(--ng-muted)]">
+          <div className="rounded-2xl elevated-card p-8 text-center text-sm text-[var(--text-muted)]">
             No bookmarks yet. Open any lecture and click the bookmark icon next to a concept.
           </div>
         ) : (
@@ -94,30 +94,31 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             {bookmarks.map((bm) => (
               <div
                 key={bm.id}
-                className="p-4 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] flex items-center justify-between gap-3"
+                className="elevated-card p-4 rounded-2xl flex items-center justify-between gap-3 hover:border-indigo-500/40 transition"
               >
                 <button
                   type="button"
                   onClick={() => onSelectChat(bm.chat_id, 'understand')}
                   className="text-left min-w-0 flex-1 cursor-pointer"
                 >
-                  <div className="flex items-center gap-2 text-[11px] text-[var(--ng-accent)] font-semibold">
+                  <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--accent)] font-semibold">
                     <Bookmark className="w-3.5 h-3.5" />
                     <span className="truncate">{bm.chat_title || 'Lecture'}</span>
                     {typeof bm.timestamp_sec === 'number' && (
-                      <span className="font-mono inline-flex items-center gap-0.5">
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-500/12">
                         <Clock className="w-3 h-3" />
                         {formatSeconds(bm.timestamp_sec)}
                       </span>
                     )}
                   </div>
-                  <div className="text-sm font-semibold mt-1">{bm.title}</div>
+                  <div className="font-display text-sm font-semibold mt-1">{bm.title}</div>
                 </button>
                 <button
                   type="button"
                   onClick={() => onDeleteBookmark(bm.id)}
-                  className="p-2 rounded-lg text-[var(--ng-muted)] hover:text-red-500 cursor-pointer"
+                  className="p-2 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
                   title="Delete bookmark"
+                  aria-label="Delete bookmark"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -133,7 +134,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return (
       <div className="ng-library max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
         <div>
-          <h1 className="text-2xl font-serif font-bold">Revision Hub</h1>
+          <h1 className="text-2xl font-display font-bold">Revision Hub</h1>
           <p className="text-xs text-[var(--ng-muted)] mt-1">
             Open any lecture directly in Revise mode for flashcards, formulas, and quick recall.
           </p>
@@ -145,16 +146,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               key={c.id}
               type="button"
               onClick={() => onSelectChat(c.id, 'revise')}
-              className="text-left p-4 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:border-[var(--ng-accent)] transition cursor-pointer flex items-center justify-between gap-3"
+              className="elevated-card text-left p-5 rounded-2xl hover:border-indigo-500/40 hover:-translate-y-0.5 transition-all cursor-pointer flex items-center justify-between gap-3"
             >
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ng-accent)]">
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
                   {c.subject || 'General'}
                 </div>
-                <div className="text-sm font-semibold truncate mt-0.5">{getChatTitle(c)}</div>
+                <div className="font-display text-sm font-bold truncate mt-1">{getChatTitle(c)}</div>
               </div>
-              <span className="px-3 py-1.5 rounded-xl bg-[var(--ng-surface-alt)] text-xs font-medium flex items-center gap-1.5 shrink-0">
-                <Layers className="w-3.5 h-3.5 text-[var(--ng-accent)]" />
+              <span className="px-3 py-1.5 rounded-lg bg-[var(--bg-subtle)] border hairline text-xs font-medium flex items-center gap-1.5 shrink-0">
+                <Layers className="w-3.5 h-3.5 text-[var(--accent)]" />
                 Revise
               </span>
             </button>
@@ -169,15 +170,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return (
       <div className="ng-library max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
         <div>
-          <h1 className="text-2xl font-serif font-bold">Practice & Weak Areas</h1>
+          <h1 className="text-2xl font-display font-bold">Practice & Weak Areas</h1>
           <p className="text-xs text-[var(--ng-muted)] mt-1">
             Review concepts you flagged for revision or jump into any lecture&apos;s Practice tab.
           </p>
         </div>
 
         {needsRevision.length > 0 && (
-          <div className="rounded-2xl border border-indigo-500/35 bg-indigo-500/8 p-4 space-y-2.5">
-            <div className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+          <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4 space-y-2.5">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-500 dark:text-amber-400">
               Flagged for Revision ({needsRevision.length})
             </div>
             <div className="ng-cards space-y-2">
@@ -186,12 +187,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectChat(item.chat_id, 'practice')}
-                  className="w-full text-left p-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] flex items-center justify-between text-xs cursor-pointer"
+                  className="w-full text-left p-3 rounded-xl border hairline bg-[var(--bg-card)] hover:border-indigo-500/40 flex items-center justify-between text-xs cursor-pointer transition"
                 >
                   <span className="font-medium truncate">
                     {item.chat_title || 'Lecture'} · Question {item.question_id}
                   </span>
-                  <span className="text-[var(--ng-accent)] font-semibold shrink-0">Practice →</span>
+                  <span className="text-[var(--accent)] font-semibold shrink-0">Practice →</span>
                 </button>
               ))}
             </div>
@@ -204,15 +205,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               key={c.id}
               type="button"
               onClick={() => onSelectChat(c.id, 'practice')}
-              className="text-left p-4 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:border-[var(--ng-learning)] transition cursor-pointer flex items-center justify-between gap-3"
+              className="elevated-card text-left p-5 rounded-2xl hover:border-emerald-500/40 hover:-translate-y-0.5 transition-all cursor-pointer flex items-center justify-between gap-3"
             >
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ng-learning)]">
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--emerald)]">
                   {c.subject || 'General'}
                 </div>
-                <div className="text-sm font-semibold truncate mt-0.5">{getChatTitle(c)}</div>
+                <div className="font-display text-sm font-bold truncate mt-1">{getChatTitle(c)}</div>
               </div>
-              <span className="px-3 py-1.5 rounded-xl bg-[var(--ng-learning)]/12 text-[var(--ng-learning)] text-xs font-medium flex items-center gap-1.5 shrink-0">
+              <span className="px-3 py-1.5 rounded-lg bg-emerald-500/12 border border-emerald-500/25 text-[var(--emerald)] text-xs font-medium flex items-center gap-1.5 shrink-0">
                 <HelpCircle className="w-3.5 h-3.5" />
                 Quiz
               </span>
@@ -230,7 +231,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     <div className="ng-library max-w-4xl mx-auto py-8 px-4 md:px-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-serif font-bold">
+          <h1 className="text-2xl font-display font-bold">
             {activeFolder ? activeFolder.name : 'My Lecture Library'}
           </h1>
           <p className="text-xs text-[var(--ng-muted)] mt-1">
@@ -276,7 +277,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onDeleteFolder(activeFolder.id)}
-                    className="px-2.5 py-1.5 rounded-lg border border-red-500/30 text-red-600 text-xs flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-rose-500/30 text-rose-500 dark:text-rose-400 hover:bg-rose-500/10 text-xs flex items-center gap-1 cursor-pointer transition"
                   >
                     <Trash2 className="w-3 h-3" />
                     Delete
@@ -302,8 +303,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           const count = id === 'all' ? matches.length : matches.filter(chat => chat.language === id).length;
           return <button key={id} type="button" aria-pressed={languageFolder === id}
             onClick={() => setLanguageFolder(id)}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] px-3 py-2 text-sm aria-pressed:border-[var(--ng-accent)] aria-pressed:text-[var(--ng-accent)]">
-            <FolderOpen size={16} />{label}<span className="text-xs tabular-nums">{count}</span>
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border hairline bg-[var(--bg-card)] px-3 py-2 text-xs font-medium aria-pressed:border-indigo-500 aria-pressed:bg-indigo-500/12 aria-pressed:text-[var(--accent)] transition">
+            <FolderOpen size={14} />{label}<span className="font-mono text-[11px] tabular-nums opacity-70">{count}</span>
           </button>;
         })}
       </nav>
@@ -358,7 +359,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           {new Date(chat.created_at).toLocaleDateString()}
                         </span>
                       </div>
-                      <div className="text-base font-serif font-bold mt-0.5 hover:text-[var(--ng-accent)] transition truncate">
+                      <div className="text-base font-display font-bold mt-0.5 hover:text-[var(--accent)] transition truncate">
                         {getChatTitle(chat)}
                       </div>
                     </button>
@@ -403,8 +404,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onDeleteChat(chat.id)}
-                    className="p-1.5 rounded-lg text-[var(--ng-muted)] hover:text-red-500 hover:bg-[var(--ng-surface-alt)] cursor-pointer"
+                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
                     title="Delete lecture"
+                    aria-label="Delete lecture"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

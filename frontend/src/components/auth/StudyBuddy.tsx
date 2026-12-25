@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileText, Mail, MailCheck, Play, Sparkles } from 'lucide-react';
+import { Check, FileText, Mail, MailCheck, Play } from 'lucide-react';
 
 type Props = {
   privateMode: boolean;
@@ -30,31 +30,64 @@ export default function StudyBuddy({ privateMode, mood }: Props) {
   return (
     <aside className="study-stage" data-mood={mood}>
       <div className="study-stars" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
+
+      <div className="relative z-10 self-start inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[11px] font-mono">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+        Multimodal AI Study Studio
+      </div>
+
       <div ref={scene} className={privateMode ? 'buddy shy' : 'buddy'}>
-        <span className="orbit-tile"><Play fill="currentColor" /></span>
-        <span className="orbit-tile"><Tile key={mood} /></span>
-        <Sparkles className="absolute top-4 right-16 text-cyan-200" />
+        <span className="orbit-tile">
+          <span className="w-5 h-5 rounded-md bg-rose-500/90 flex items-center justify-center">
+            <Play className="w-2.5 h-2.5 text-white ml-0.5" fill="currentColor" />
+          </span>
+          <span className="text-[10px] font-mono font-semibold">Video</span>
+        </span>
+        <span className="orbit-tile">
+          <Tile key={mood} className="w-3.5 h-3.5" />
+          <span className="text-[10px] font-mono font-semibold text-white">Notes</span>
+        </span>
+        <span className="orbit-tile orbit-tile-recall">
+          <Check className="w-3.5 h-3.5" />
+          <span className="text-[10px] font-mono font-semibold text-emerald-100">Recall</span>
+        </span>
+
         <div className="buddy-shadow" />
         <div className="bot">
           <div className="bot-body" />
           <div className="bot-head">
             <div className="antenna" />
-            <div className="ear" /><div className="ear right-ear" />
-            <div className="visor"><div className="eyes"><i /><i /></div><div className="smile" /></div>
+            <div className="ear" />
+            <div className="ear right-ear" />
+            <div className="visor">
+              <div className="eyes"><i /><i /></div>
+              <div className="smile" />
+            </div>
           </div>
           <div className="bot-book">
-            <div className="page" /><div className="page page-right" />
+            <div className="page" />
+            <div className="page page-right" />
             <div className="mitten" />
-            <div className={waving ? 'mitten right-hand waving' : 'mitten right-hand'}
-              onAnimationEnd={() => setWaving(false)} />
+            <div
+              className={waving ? 'mitten right-hand waving' : 'mitten right-hand'}
+              onAnimationEnd={() => setWaving(false)}
+            />
           </div>
         </div>
-        <button type="button" className="buddy-hello" aria-label="Wave to the study robot"
-          title="Say hello!" onClick={() => setWaving(true)} />
+        <button
+          type="button"
+          className="buddy-hello"
+          aria-label="Wave to the study robot"
+          title="Say hello!"
+          onClick={() => setWaving(true)}
+        />
       </div>
-      <div className="study-caption">
-        <p className="font-serif text-3xl font-bold">From video to notes.</p>
-        <p className="mt-3 text-blue-100">Explore chapters, follow diagrams and<br /> test yourself with practice questions.</p>
+
+      <div className="study-caption relative z-10">
+        <p className="font-display text-3xl font-bold tracking-tight">From video to notes.</p>
+        <p className="mt-2 text-sm text-indigo-100/90 max-w-sm">
+          Structured notes, clean diagrams, flashcards, and active recall — zero clutter.
+        </p>
       </div>
     </aside>
   );

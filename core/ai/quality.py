@@ -21,7 +21,7 @@ class QualityRepair(BaseModel):
 
 _HEADER = re.compile(
     r"^(?:(?:flowchart|graph)\s+(?:TD|TB|BT|LR|RL)|sequenceDiagram|classDiagram|"
-    r"stateDiagram(?:-v2)?|erDiagram|mindmap|xychart(?:-beta)?)\b"
+    r"stateDiagram(?:-v2)?|erDiagram|mindmap|xychart(?:-beta)?|architecture-beta)\b"
 )
 _UNSAFE = re.compile(r"%%|(?:^|\n)\s*(?:click|link|style|classDef|linkStyle)\s|https?://|<[/!]?[a-zA-Z][^>]*>", re.I)
 _PROSE = {"paragraph", "intuition", "definition", "example", "analogy", "observation",
@@ -45,12 +45,17 @@ def _key(value):
     return " ".join(value.split()).rstrip(".")
 
 
-_LIST_PREFIX = re.compile(r"^(?:\d{1,2}[.)]\s+|[•●◦▪]\s+|[-*]\s+(?=[A-Za-z]))")
+_LIST_PREFIX = re.compile(r"^(?:step\s*\d+\s*[:.\-–—]\s*|\d{1,2}[.)]\s+|[•●◦▪]\s+|[-*]\s+(?=[A-Za-z]))", re.I)
 
 
 def strip_list_prefix(text: str) -> str:
-    """Remove accidental leading '1. ', '2) ', '-', or '•' markers while keeping negative numbers."""
-    return _LIST_PREFIX.sub("", (text or "").strip()).strip()
+    """Remove accidental leading 'Step 1:', '1. ', '2) ', '-', or '•' markers while keeping negative numbers."""
+    value = (text or "").strip()
+    while True:
+        updated = _LIST_PREFIX.sub("", value).strip()
+        if updated == value:
+            return updated
+        value = updated
 
 
 def _unique(lines, *, strip_prefix: bool = False):

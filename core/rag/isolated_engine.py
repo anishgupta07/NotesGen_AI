@@ -104,7 +104,7 @@ def _document_chunks(chat_id, transcript, structured_doc, user_id):
                 end_t = concept.sourceReferences[0].endTime if concept.sourceReferences else ch.endTime
                 doc_data.append(
                     {
-                        "content": "\n".join(parts)[:1800],
+                        "content": re.sub(r"\*\*(.+?)\*\*|==(.+?)==|`([^`]+)`", lambda m: m.group(1) or m.group(2) or m.group(3), "\n".join(parts))[:1800],
                         "chunk_index": idx,
                         "chat_id": chat_id,
                         "user_id": user_id,

@@ -150,17 +150,40 @@ def test_clean_multi_sentence_explanation_stays_prose_in_detailed_mode():
 def test_list_prefixes_are_stripped_and_negative_numbers_kept():
     draft = payload(dict(type="step_list", items=[
         "1. Client sends the score request to the load balancer.",
+        "1. Step 1: Ingestion splits the file.",
         "2) Cache miss triggers a database lookup.",
         "-1 is returned when the key does not exist.",
         "• Cache stores the result with a TTL.",
     ]))
-    assert not inspect_chapter(draft, "score load balancer cache database TTL")
+    assert not inspect_chapter(draft, "score load balancer cache database TTL ingestion")
     assert draft.concepts[0].blocks[0].items == [
         "Client sends the score request to the load balancer.",
+        "Ingestion splits the file.",
         "Cache miss triggers a database lookup.",
         "-1 is returned when the key does not exist.",
         "Cache stores the result with a TTL.",
     ]
+
+
+def test_architecture_beta_and_flow_role_metadata_supported():
+    from core.ai.schemas import FlowDiagram
+
+    arch = "architecture-beta\nservice api(server)[API]\nservice db(database)[DB]\napi:R -- L:db"
+    assert mermaid_source(arch) == arch
+    assert not mermaid_source("flowchart TD\nclassDef bad fill:#000\nA --> B")
+    assert not mermaid_source("architecture-beta\nclick api bad\nservice api(server)[API]")
+
+    flow = FlowDiagram(
+        nodes=[
+            {"id": "c", "label": "Riya's Phone", "role": "mobile", "group": "Client", "badge": "2 MB", "edgeLabels": {"s": "POST /upload"}, "targets": ["s"]},
+            {"id": "s", "label": "Upload Server", "role": "server", "group": "Backend", "badge": "5x400KB", "targets": ["b"]},
+            {"id": "b", "label": "S3 Bucket", "role": "object_storage", "group": "Storage", "badge": "S3", "targets": []},
+        ],
+        steps=["**Upload:** Phone posts the photo."],
+    )
+    assert len(flow.layers()) == 3
+    assert flow.nodes[0].role == "mobile"
+    assert flow.nodes[0].edgeLabels == {"s": "POST /upload"}
 
 
 def test_thinking_config_matches_gemini_generation():

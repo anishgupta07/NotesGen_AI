@@ -60,10 +60,40 @@ class SourceReference(BaseModel):
     label: Optional[str] = Field(default=None, description="Context label for this timestamp span.")
 
 
+FlowRole = Literal[
+    "client",
+    "mobile",
+    "user",
+    "browser",
+    "load_balancer",
+    "gateway",
+    "cdn",
+    "server",
+    "worker",
+    "cache",
+    "database",
+    "object_storage",
+    "queue",
+    "lock",
+    "security",
+    "file",
+    "decision",
+    "warning",
+    "note",
+]
+
+
 class FlowNode(BaseModel):
     id: str = Field(description="Unique short ASCII id (e.g., client, lb, srv1, cache, db1).")
-    label: str = Field(description="Human label preserving explicit numbering in ascending order (e.g., Server 1, Server 2, Database 1).")
+    label: str = Field(description="Real component/actor label in ascending order (e.g., Riya's Phone, Server 1, Photos Table DB). Avoid generic Start/End labels.")
     detail: Optional[str] = Field(default=None, description="Mechanical role or latency detail (e.g., '<1ms HIT', 'Read replica').")
+    role: Optional[FlowRole] = Field(default=None, description="Semantic icon/color role for Excalidraw-style rendering.")
+    group: Optional[str] = Field(default=None, description="Optional architectural layer box name (e.g., 'Client Side', 'Backend Layer', 'Storage Layer').")
+    badge: Optional[str] = Field(default=None, description="Optional short mono pill badge (e.g., '2 MB', 'RAM', 'S3', 'SQL', 'TTL 5s').")
+    edgeLabels: Optional[dict[str, str]] = Field(
+        default=None,
+        description="Optional map of target node id -> short edge label (e.g., {'api': 'POST /upload', 's3': '5x400KB'}).",
+    )
     targets: List[str] = Field(
         default_factory=list,
         description="Next node ids in reading order; preserve ascending sibling order (e.g., ['srv1', 'srv2', 'srv3']).",

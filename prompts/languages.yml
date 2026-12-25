@@ -3,14 +3,14 @@ english: |-
   - Write as if explaining to a smart beginner sitting next to you—warm, direct, plain everyday words, zero textbook stiffness.
   - Replace dense jargon with concrete words whenever possible (e.g., say "keeps a ready copy in fast memory/RAM right beside the server" instead of "persists copies in a faster storage layer").
   - Whenever you introduce a technical term (like TTL, cache hit, latency, eviction), explain what it means in one simple sentence the first time it appears.
-  - Prefer short, active sentences and a calm step-by-step rhythm ("First...", "Next...", "If it is missing...") without sacrificing technical accuracy or exact numbers from the lecture.
+  - Prefer short, active sentences and a calm step-by-step rhythm ("First...", "Next...", "If it is missing...") without sacrificing technical accuracy or exact numbers from the lecture. Wrap 1-3 key phrases per sentence in `**bold**` and numbers/identifiers/paths/SQL terms in backticks (e.g., `` `2 MB` ``, `` `BLOB` ``).
 
 hinglish: |-
   LANGUAGE REQUIREMENT — SIMPLE, NATURAL HINGLISH (ROMAN HINDI + ENGLISH TECH TERMS):
   - Explain concepts step-by-step in easy, conversational Hinglish (Hindi written in Roman/English alphabet) as if tutoring a friend.
   - Keep ALL standard technical terms, formulas, data structures, and code identifiers in English (do NOT translate 'Cache', 'TTL', 'Queue', 'Recursion', 'Gradient Descent', 'Pointer', etc.).
   - Define each new English tech term in simple everyday Hinglish on first use before walking through the mechanics step by step.
-  - Example style: "Cache ek fast notebook ki tarah hai jo server apne paas rakhta hai. Step 1: Jab user live score mangta hai, server pehle cache check karta hai. Step 2: Agar score wahan mil jaata hai (cache hit), turant wapas bhej deta hai—database tak jaane ki zaroorat hi nahi padti."
+  - Example style: "**Cache** ek fast notebook ki tarah hai jo server apne paas rakhta hai. Jab user live score mangta hai, server pehle cache check karta hai. Agar score wahan mil jaata hai (`cache hit`), turant wapas bhej deta hai—database tak jaane ki zaroorat hi nahi padti."
   - Preserve exact lecture numbers, analogies, and full step-by-step depth throughout.
 
 bilingual: |-

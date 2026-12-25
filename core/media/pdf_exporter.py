@@ -27,26 +27,65 @@ from reportlab.platypus import (
 from core.ai.schemas import FlowDiagram, LectureDocument, format_seconds
 
 
+_ROLE_PDF_COLORS = {
+    "client": ("#0C4A6E", "#38BDF8", "#E0F2FE", "#0284C7"),
+    "mobile": ("#0C4A6E", "#38BDF8", "#E0F2FE", "#0284C7"),
+    "user": ("#0C4A6E", "#38BDF8", "#E0F2FE", "#0284C7"),
+    "browser": ("#0C4A6E", "#38BDF8", "#E0F2FE", "#0284C7"),
+    "cdn": ("#134E4A", "#2DD4BF", "#CCFBF1", "#0D9488"),
+    "gateway": ("#134E4A", "#2DD4BF", "#CCFBF1", "#0D9488"),
+    "load_balancer": ("#134E4A", "#2DD4BF", "#CCFBF1", "#0D9488"),
+    "server": ("#1E1B4B", "#818CF8", "#EEF2FF", "#4F46E5"),
+    "worker": ("#1E1B4B", "#818CF8", "#EEF2FF", "#4F46E5"),
+    "database": ("#064E3B", "#34D399", "#ECFDF5", "#059669"),
+    "object_storage": ("#2E1065", "#A78BFA", "#F5F3FF", "#7C3AED"),
+    "file": ("#2E1065", "#A78BFA", "#F5F3FF", "#7C3AED"),
+    "cache": ("#451A03", "#FBBF24", "#FEF3C7", "#D97706"),
+    "queue": ("#431407", "#FB923C", "#FFEDD5", "#EA580C"),
+    "warning": ("#4C0519", "#FB7185", "#FFE4E6", "#E11D48"),
+    "note": ("#422006", "#FDE047", "#FEF9C3", "#CA8A04"),
+}
+
+
+def _infer_pdf_role(label: str, explicit: Optional[str]) -> str:
+    if explicit and explicit in _ROLE_PDF_COLORS:
+        return explicit
+    low = (label or "").lower()
+    if any(k in low for k in ("db", "sql", "postgres", "mysql", "database", "table")):
+        return "database"
+    if any(k in low for k in ("s3", "bucket", "blob", "object", "storage", "disk")):
+        return "object_storage"
+    if any(k in low for k in ("cache", "redis", "memcache")):
+        return "cache"
+    if any(k in low for k in ("queue", "kafka", "sqs", "rabbit")):
+        return "queue"
+    if any(k in low for k in ("cdn", "gateway", "load balancer", "lb")):
+        return "load_balancer"
+    if any(k in low for k in ("phone", "client", "user", "browser", "riya")):
+        return "client"
+    return "server"
+
+
 def _flow_drawing(flow: FlowDiagram, dark: bool) -> Drawing:
     layers = flow.layers()
     width, gap = 468, 25
-    fills = ("#222326", "#142927", "#1b2638") if dark else ("#f1f5f9", "#e6faf6", "#eaf2ff")
-    ink = colors.HexColor("#f8fafc" if dark else "#152239")
-    line = colors.HexColor("#8493a7")
+    ink = colors.HexColor("#F4F4F5" if dark else "#18181B")
+    line = colors.HexColor("#A1A1AA" if dark else "#71717A")
     boxes, top = {}, 0
     for i, layer in enumerate(layers):
         cell = width / len(layer)
         w = min(cell - 8, 242)
         for j, node in enumerate(layer):
             lines = []
-            for text, font in [(node.label, "Helvetica-Bold"), (node.detail, "Helvetica")]:
+            for text, font in [(node.label, "Helvetica-Bold"), (node.badge or node.detail, "Helvetica")]:
                 for part in simpleSplit(text or "", font, 9, w - 12):
                     while len(part) > 1 and stringWidth(part, font, 9) > w - 12:
                         cut = max(1, int((w - 12) / 5.5))
                         lines.append((part[:cut], font))
                         part = part[cut:]
                     lines.append((part, font))
-            boxes[node.id] = ((j + .5) * cell, top, w, lines, 0 if not i else 2 if len(layer) == 1 and not node.targets else 1)
+            role = _infer_pdf_role(node.label, node.role)
+            boxes[node.id] = ((j + .5) * cell, top, w, lines, role)
         h = 14 + max(len(boxes[n.id][3]) for n in layer) * 11
         for node in layer:
             boxes[node.id] += (h,)
@@ -66,10 +105,12 @@ def _flow_drawing(flow: FlowDiagram, dark: bool) -> Drawing:
             drawing.add(Line(x, mid, tx, mid, strokeColor=line))
             drawing.add(Line(tx, mid, tx, end, strokeColor=line))
             drawing.add(Polygon([tx, end, tx - 3, end + 5, tx + 3, end + 5], fillColor=line, strokeColor=None))
-    for x, y, w, lines, tone, h in boxes.values():
+    for x, y, w, lines, role, h in boxes.values():
         base = height - y - h - 2
-        drawing.add(Rect(x - w / 2, base, w, h, rx=6, ry=6, fillColor=colors.HexColor(fills[tone]),
-                         strokeColor=colors.HexColor(("#64748b", "#0d9488", "#3982ed")[tone])))
+        df, ds, lf, ls = _ROLE_PDF_COLORS[role]
+        drawing.add(Rect(x - w / 2, base, w, h, rx=6, ry=6,
+                         fillColor=colors.HexColor(df if dark else lf),
+                         strokeColor=colors.HexColor(ds if dark else ls), strokeWidth=1.2))
         for i, (label, font) in enumerate(lines):
             drawing.add(String(x, base + (h + len(lines) * 11) / 2 - 9 - 11 * i, label,
                                textAnchor="middle", fontName=font, fontSize=9, fillColor=ink))
@@ -96,11 +137,21 @@ def _theme_palette(theme: str, style_mode: str) -> Dict[str, Any]:
     }
 
 
-def _safe_para_text(text: str) -> str:
+from core.ai.quality import strip_list_prefix
+
+
+def _safe_para_text(text: str, dark: bool = False) -> str:
     clean = (text or "").replace("\r\n", "\n")
-    # Remove unsupported emoji/surrogates gracefully for core PDF fonts
     clean = clean.encode("latin-1", "ignore").decode("latin-1")
-    return escape(clean).replace("\n", "<br/>")
+    escaped = escape(clean)
+    code_color = "#A5B4FC" if dark else "#4338CA"
+    hl_bg = "#451A03" if dark else "#FEF08A"
+    hl_fg = "#FDE68A" if dark else "#451A03"
+    # Render the lightweight inline markup subset safely into ReportLab XML tags.
+    escaped = re.sub(r"==(.+?)==", rf'<font backColor="{hl_bg}" color="{hl_fg}">\1</font>', escaped)
+    escaped = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escaped)
+    escaped = re.sub(r"`([^`]+)`", rf'<font name="Courier" color="{code_color}">\1</font>', escaped)
+    return escaped.replace("\n", "<br/>")
 
 
 def _draw_page_chrome(canvas, doc, palette: Dict[str, Any], title: str):
@@ -267,17 +318,17 @@ def generate_lecture_pdf_bytes(
                 if ch.objectives:
                     story.append(Paragraph("Learning Objectives", h2_style))
                     for obj in ch.objectives:
-                        story.append(Paragraph(_safe_para_text(f"• {obj}"), body_style))
+                        story.append(Paragraph(_safe_para_text(f"• {strip_list_prefix(obj)}", theme == "dark"), body_style))
 
                 for concept in ch.concepts:
-                    story.append(Paragraph(_safe_para_text(concept.title), h2_style))
+                    story.append(Paragraph(_safe_para_text(concept.title, theme == "dark"), h2_style))
                     if concept.summary:
-                        story.append(Paragraph(_safe_para_text(concept.summary), body_style))
+                        story.append(Paragraph(_safe_para_text(concept.summary, theme == "dark"), body_style))
 
                     for blk in concept.blocks:
                         source_label = "Instructor" if blk.sourceType == "instructor" else "AI Note"
                         if blk.title:
-                            story.append(Paragraph(_safe_para_text(f"{blk.title} [{source_label}]"), body_style))
+                            story.append(Paragraph(_safe_para_text(f"{blk.title} [{source_label}]", theme == "dark"), body_style))
 
                         if blk.type == "code" and blk.content:
                             safe_code = blk.content.encode("latin-1", "ignore").decode("latin-1")
@@ -288,21 +339,21 @@ def generate_lecture_pdf_bytes(
                             except ValueError:
                                 pass  # Keep the text explanation for incomplete graphs.
                             for number, step in enumerate(blk.flow.steps, 1):
-                                story.append(Paragraph(_safe_para_text(f"{number}. {step}"), body_style))
+                                story.append(Paragraph(_safe_para_text(f"{number}. {strip_list_prefix(step)}", theme == "dark"), body_style))
                         elif blk.type == "diagram" and blk.content:
                             story.append(Paragraph("Diagram Specification (Mermaid):", body_style))
                             safe_diag = blk.content.encode("latin-1", "ignore").decode("latin-1")
                             story.append(Preformatted(safe_diag, code_style))
                         elif blk.type == "formula" and blk.content:
-                            story.append(Paragraph(_safe_para_text(f"Formula: {blk.content}"), callout_style))
+                            story.append(Paragraph(_safe_para_text(f"Formula: {blk.content}", theme == "dark"), callout_style))
                         elif blk.items:
                             for i_idx, item in enumerate(blk.items, 1):
                                 marker = f"{i_idx}." if blk.type == "step_list" else "•"
-                                story.append(Paragraph(_safe_para_text(f"{marker} {item}"), body_style))
+                                story.append(Paragraph(_safe_para_text(f"{marker} {strip_list_prefix(item)}", theme == "dark"), body_style))
                         elif blk.headers and blk.rows:
-                            table_data = [[Paragraph(_safe_para_text(h), body_style) for h in blk.headers]]
+                            table_data = [[Paragraph(_safe_para_text(h, theme == "dark"), body_style) for h in blk.headers]]
                             for row in blk.rows:
-                                table_data.append([Paragraph(_safe_para_text(cell), body_style) for cell in row])
+                                table_data.append([Paragraph(_safe_para_text(cell, theme == "dark"), body_style) for cell in row])
                             col_count = max(len(blk.headers), max((len(r) for r in blk.rows), default=1))
                             col_w = (A4[0] - 36 * mm) / max(1, col_count)
                             tbl = Table(table_data, colWidths=[col_w] * col_count, repeatRows=1)
@@ -321,12 +372,12 @@ def generate_lecture_pdf_bytes(
                             story.append(Spacer(1, 5))
                         elif blk.content:
                             st_target = callout_style if blk.type in {"analogy", "intuition", "warning", "key_takeaway"} else body_style
-                            story.append(Paragraph(_safe_para_text(blk.content), st_target))
+                            story.append(Paragraph(_safe_para_text(blk.content, theme == "dark"), st_target))
 
                 if ch.takeaways:
                     story.append(Paragraph("Chapter Key Takeaways", h2_style))
                     for t in ch.takeaways:
-                        story.append(Paragraph(_safe_para_text(f"• {t}"), body_style))
+                        story.append(Paragraph(_safe_para_text(f"• {strip_list_prefix(t)}", theme == "dark"), body_style))
     else:
         # Legacy v1 Markdown fallback
         raw_md = chat.get("notes") or ""

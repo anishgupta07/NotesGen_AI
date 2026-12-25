@@ -175,7 +175,7 @@ def test_architecture_beta_and_flow_role_metadata_supported():
 
     flow = FlowDiagram(
         nodes=[
-            {"id": "c", "label": "Riya's Phone", "role": "mobile", "group": "Client", "badge": "2 MB", "edgeLabels": {"s": "POST /upload"}, "targets": ["s"]},
+            {"id": "c", "label": "Riya's Phone", "role": "mobile", "group": "Client", "badge": "2 MB", "edgeLabels": [{"target": "s", "label": "POST /upload"}], "targets": ["s"]},
             {"id": "s", "label": "Upload Server", "role": "server", "group": "Backend", "badge": "5x400KB", "targets": ["b"]},
             {"id": "b", "label": "S3 Bucket", "role": "object_storage", "group": "Storage", "badge": "S3", "targets": []},
         ],
@@ -183,7 +183,8 @@ def test_architecture_beta_and_flow_role_metadata_supported():
     )
     assert len(flow.layers()) == 3
     assert flow.nodes[0].role == "mobile"
-    assert flow.nodes[0].edgeLabels == {"s": "POST /upload"}
+    assert flow.nodes[0].edgeLabels[0].target == "s"
+    assert flow.nodes[0].edgeLabels[0].label == "POST /upload"
 
 
 def test_thinking_config_matches_gemini_generation():

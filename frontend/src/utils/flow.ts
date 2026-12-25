@@ -75,6 +75,23 @@ export interface FlowLayoutGraph {
   groups: FlowLayoutGroup[];
 }
 
+function getEdgeLabel(node: FlowNode, targetId: string): string {
+  const labels = node.edgeLabels;
+  if (!labels) return '';
+  if (Array.isArray(labels)) {
+    return labels.find((item) => item.target === targetId)?.label?.trim() || '';
+  }
+  return labels[targetId]?.trim() || '';
+}
+
+function hasAnyEdgeLabel(nodes: FlowNode[]): boolean {
+  return nodes.some((n) => {
+    const labels = n.edgeLabels;
+    if (!labels) return false;
+    return Array.isArray(labels) ? labels.some((item) => Boolean(item?.label?.trim())) : Object.values(labels).some(Boolean);
+  });
+}
+
 export async function layoutFlow(nodes: FlowNode[], measure: (text: string) => number): Promise<FlowLayoutGraph> {
   const { default: ELK } = await import('elkjs/lib/elk.bundled.js');
   const originalIndex = new Map(nodes.map((n, i) => [n.id, i]));
@@ -84,7 +101,7 @@ export async function layoutFlow(nodes: FlowNode[], measure: (text: string) => n
   const nodeById = new Map(orderedNodes.map((n) => [n.id, n]));
   const incomingTargets = new Set(orderedNodes.flatMap((n) => n.targets.filter((t) => validTargets.has(t))));
   const singleEnd = orderedNodes.filter((n) => !n.targets.some((t) => validTargets.has(t))).length === 1;
-  const hasEdgeLabels = orderedNodes.some((n) => n.edgeLabels && Object.values(n.edgeLabels).some(Boolean));
+  const hasEdgeLabels = hasAnyEdgeLabel(orderedNodes);
 
   const children = orderedNodes.map((n) => {
     const root = !incomingTargets.has(n.id);
@@ -124,7 +141,7 @@ export async function layoutFlow(nodes: FlowNode[], measure: (text: string) => n
       .sort((ta, tb) => compareNodeOrder(nodeById.get(ta)!, nodeById.get(tb)!, originalIndex));
     return sortedTargets.map((t, j) => {
       const id = 'edge' + i + '-' + j;
-      const edgeLabel = n.edgeLabels?.[t]?.trim();
+      const edgeLabel = getEdgeLabel(n, t);
       if (edgeLabel) edgeLabelsById.set(id, edgeLabel);
       return {
         id,

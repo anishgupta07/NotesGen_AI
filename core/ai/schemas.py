@@ -83,6 +83,11 @@ FlowRole = Literal[
 ]
 
 
+class FlowEdgeLabel(BaseModel):
+    target: str = Field(description="Target node id from targets.")
+    label: str = Field(description="Short edge label (e.g., 'POST /upload', '5x400KB', 'cache miss').")
+
+
 class FlowNode(BaseModel):
     id: str = Field(description="Unique short ASCII id (e.g., client, lb, srv1, cache, db1).")
     label: str = Field(description="Real component/actor label in ascending order (e.g., Riya's Phone, Server 1, Photos Table DB). Avoid generic Start/End labels.")
@@ -90,9 +95,9 @@ class FlowNode(BaseModel):
     role: Optional[FlowRole] = Field(default=None, description="Semantic icon/color role for Excalidraw-style rendering.")
     group: Optional[str] = Field(default=None, description="Optional architectural layer box name (e.g., 'Client Side', 'Backend Layer', 'Storage Layer').")
     badge: Optional[str] = Field(default=None, description="Optional short mono pill badge (e.g., '2 MB', 'RAM', 'S3', 'SQL', 'TTL 5s').")
-    edgeLabels: Optional[dict[str, str]] = Field(
+    edgeLabels: Optional[List[FlowEdgeLabel]] = Field(
         default=None,
-        description="Optional map of target node id -> short edge label (e.g., {'api': 'POST /upload', 's3': '5x400KB'}).",
+        description="Optional list of outgoing edge labels (e.g., [{'target': 'api', 'label': 'POST /upload'}]).",
     )
     targets: List[str] = Field(
         default_factory=list,

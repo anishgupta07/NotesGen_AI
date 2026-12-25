@@ -63,7 +63,7 @@ test('preserves explicit roles, badges, dashed groups, and edge labels', async (
       role: 'browser',
       group: 'Client Side',
       badge: '2 MB',
-      edgeLabels: { api: 'POST /upload' },
+      edgeLabels: [{ target: 'api', label: 'POST /upload' }],
       targets: ['api'],
     },
     {
@@ -72,7 +72,7 @@ test('preserves explicit roles, badges, dashed groups, and edge labels', async (
       role: 'server',
       group: 'Backend Layer',
       badge: '5x400KB',
-      edgeLabels: { s3: 'put chunk', db: 'save meta' },
+      edgeLabels: [{ target: 's3', label: 'put chunk' }, { target: 'db', label: 'save meta' }],
       targets: ['s3', 'db'],
     },
     { id: 's3', label: 'Object Store', role: 'object_storage', group: 'Storage Layer', badge: 'S3', targets: [] },

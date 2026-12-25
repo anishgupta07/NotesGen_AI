@@ -59,6 +59,11 @@ export type FlowRole =
   | 'warning'
   | 'note';
 
+export interface FlowEdgeLabel {
+  target: string;
+  label: string;
+}
+
 export interface FlowNode {
   id: string;
   label: string;
@@ -66,7 +71,7 @@ export interface FlowNode {
   role?: FlowRole | null;
   group?: string | null;
   badge?: string | null;
-  edgeLabels?: Record<string, string> | null;
+  edgeLabels?: FlowEdgeLabel[] | Record<string, string> | null;
   targets: string[];
 }
 

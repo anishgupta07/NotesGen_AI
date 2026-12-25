@@ -28,7 +28,7 @@ rules: |-
   - `role`: one of `client`, `mobile`, `user`, `browser`, `load_balancer`, `gateway`, `cdn`, `server`, `worker`, `cache`, `database`, `object_storage`, `queue`, `lock`, `security`, `file`, `decision`, `warning`, `note`.
   - `group`: layer/zone label (e.g., "Client Side", "Backend Layer", "Storage Layer").
   - `badge`: short mono tag (e.g., "2 MB", "400 KB x 5", "RAM", "S3", "SQL", "TTL 5s").
-  - `edgeLabels`: object mapping target node id to short edge label (e.g., {"api": "POST /upload", "db": "read key"}).
+  - `edgeLabels`: array of `{"target": "<node id>", "label": "<short edge label>"}` objects (e.g., `[{"target": "api", "label": "POST /upload"}, {"target": "db", "label": "read key"}]`).
   Keep edges between adjacent rows. Show parallel branches and shared destinations explicitly.
   Include 1-5 scannable reading-order `steps` using `**bold**` / `` `token` `` highlights when helpful—NEVER prefix steps with "Step 1:", "1. ", "-", or "•".
 

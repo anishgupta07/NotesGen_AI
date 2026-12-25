@@ -1,50 +1,113 @@
-# NotesGen AI
+<p align="center">
+  <img src="frontend/public/favicon.svg" alt="NotesGen AI" width="72" height="72" />
+</p>
 
-Turn a YouTube lecture, playlist, or media upload into timestamped study notes. Choose **English**, **Hinglish**, or **Hinglish + English**, then switch between detailed explanations, revision, and practice.
+<h1 align="center">NotesGen AI</h1>
 
-[Run locally](#run-locally) · [Architecture](#architecture) / [Learn LangGraph](#how-langgraph-runs-a-lecture) · [Edit prompts](#edit-prompts) · [Deploy on Render](#deploy-on-render) · [Tests](#tests)
+<p align="center">
+  Turn any YouTube lecture, playlist, or audio/video upload into structured, timestamped study notes with Excalidraw-style diagrams, revision checklists, 3D flashcards, practice MCQs, a grounded doubt tutor, and direct vector PDF export.
+</p>
 
-## Interface
+<p align="center">
+  <a href="#key-features">Key Features</a> &middot;
+  <a href="#interface-gallery">Screenshots</a> &middot;
+  <a href="#run-locally">Run Locally</a> &middot;
+  <a href="#architecture">Architecture</a> &middot;
+  <a href="#folder-structure">Folder Structure</a> &middot;
+  <a href="#edit-prompts">Edit Prompts</a> &middot;
+  <a href="#deploy-on-render--neon">Deploy</a> &middot;
+  <a href="#tests">Tests</a>
+</p>
 
-| Start a lecture or resume studying | Sign in or recover an account |
+---
+
+## Key Features
+
+- **Multimodal Ingestion** — Process public YouTube lectures (direct Gemini video understanding or caption fallback), full YouTube playlists (queued sequentially), or uploaded audio/video files via FFmpeg + Groq Whisper.
+- **3 Study Languages & 2 Depths** — Generate notes in **English**, **Hinglish**, or **Hinglish + English** (bilingual) as either **Detailed Study Notes** or compact **Cheat Sheets**.
+- **Teaching-Grade Structured Notes** — Single-pass safe `<RichInlineText />` renderer (no `dangerouslySetInnerHTML`) turns `**bold**`, `` `token` `` pills, and `==key line==` highlights into scannable cards: **Problem Context**, **Instructor Analogies**, **Connected Worked Example** timelines with highlighted `Result:` footers, **Comparisons/Tables**, **KaTeX Formulas**, **Code Blocks**, **Warnings**, and deduplicated **Chapter Key Takeaways**.
+- **Colorful Excalidraw-Style & Mermaid Diagrams** — Structured `flow` diagrams render with deterministic `roughjs` hand-drawn strokes, semantic engineering icons (`client`, `load_balancer`, `server`, `cache`, `database` cylinders, `object_storage`, `queue`, etc.), dashed architectural layer zones, pill-shaped edge labels, **Sketch | Clean** toggle, zoom, and **SVG / PNG** export. Also supports **Mermaid 12** (`flowchart`, `sequenceDiagram`, `classDiagram`, `stateDiagram-v2`, `erDiagram`, `xychart-beta`, `mindmap`, and `architecture-beta`) with `look: 'handDrawn'` and safe auto-injected class colors.
+- **Calm 2-Pane Study Workspace** — Collapsible left chapter navigation with emerald progress rings, centered reading canvas (`Understand`, `Revise`, `Practice`, `Source`), compact inline video strip + floating PiP mini-player, floating bottom action pill, `Cmd+K` / `Ctrl+K` command palette, and **Obsidian Dark** + **Warm Editorial Light** themes (plus optional **Patrick Hand** handwritten typography).
+- **Revise, Practice & Grounded Tutor** — Interactive **Key Points Checklist** with progress counter, **3D Flip Flashcards**, formula reference, graded **MCQ / short-answer Practice** bank with explanations and revision flags, searchable timestamped **Source** transcript, and a 3-tab slide-over **Study Companion** drawer (**Ask AI**, **Notes**, **Saved**) backed by lecture-isolated TF-IDF retrieval.
+- **Direct Vector PDF Export** — Uses Print Mode + `@media print` CSS + `window.print()` to export the exact rendered Understand/Revise UI in **Warm Editorial Light** theme with crisp selectable text, pills, callouts, full unclipped SVG diagrams, optional chapter page breaks, and `NotesGen AI · <Title>` running footers.
+- **Resumable Jobs & Production Persistence** — Background job runner with live SSE chapter drafts, DB-backed checkpoints for resuming interrupted lectures, multi-layer caching, rate limiting, circuit breakers, bcrypt + JWT auth, Resend password recovery, owner usage dashboard, and seamless **Neon PostgreSQL** (production) / **SQLite** (local) storage.
+
+---
+
+## Interface Gallery
+
+All screenshots below were captured at `1440×900` against an isolated local demo database using sample lecture data. Click any image to view it at full size.
+
+### Authentication (Obsidian Dark)
+
+| Sign In | Sign Up |
 | --- | --- |
-| [![NotesGen home with the lecture input and recent subjects](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Login form with the animated study companion](docs/screenshots/login.png)](docs/screenshots/login.png) |
+| [![NotesGen AI Sign In page](docs/screenshots/login.png)](docs/screenshots/login.png) | [![NotesGen AI Sign Up page](docs/screenshots/signup.png)](docs/screenshots/signup.png) |
 
-Screenshots use sample data. Select either image to view it at full size.
+### Dashboard, Library & Settings (Warm Editorial)
 
-- **Capture** a lecture from a link or file. Follow generation progress and read chapter drafts as they arrive.
-- **Understand** a concept with examples, flow diagrams, code and formulas. Jump back to the corresponding video timestamp.
-- **Ask** the tutor about the current lecture. It retrieves relevant passages from that lecture to answer the question.
-- **Review** saved lectures by subject and language, bookmark concepts, write personal notes, practice questions and export a PDF.
-
-## Run locally
-
-Use Python 3.11 or later (the project pins 3.13), Node.js 22.14 or later, npm and FFmpeg for uploads. Run commands from the repository root.
-
-### 1. Configure the environment
-
-Copy [.env.example](.env.example) to `.env` if you don't already have one. Replace the placeholder `JWT_SECRET` with a long random value. Keep secrets on the server and leave unused API keys blank.
-
-| Setting | Purpose |
+| Home / Generator Dashboard | My Lecture Library |
 | --- | --- |
-| `GEMINI_API_KEY` | Direct YouTube video analysis and optional text generation |
-| `GROQ_API_KEY` | Whisper transcription for uploads and preferred text generation |
-| `NOTES_TEXT_PROVIDER` | `groq` by default. Set `gemini` to try it first for structured notes. The other configured provider can retry failed requests. |
-| `YOUTUBE_DATA_API_KEY` | Optional YouTube metadata for checking video duration |
-| `DATABASE_URL` | Full PostgreSQL storage. Leave blank locally for SQLite under `DATA_DIR`. |
+| [![NotesGen AI Home Dashboard](docs/screenshots/home.png)](docs/screenshots/home.png) | [![NotesGen AI Lecture Library](docs/screenshots/library.png)](docs/screenshots/library.png) |
 
-Set both provider keys to exercise all input types. For direct YouTube analysis with one provider, set the Gemini key. When direct analysis is unavailable, generation depends on accessible captions or another usable source.
+| Workspace Settings & Daily Quota |
+| --- |
+| [![NotesGen AI Workspace Settings](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
 
-### 2. Install and start
+### Study Workspace — Understand & Excalidraw-Style Diagrams
 
-In PowerShell, create and activate the environment.
+| Understand Tab (Warm Editorial Light) | Understand Tab (Obsidian Dark) |
+| --- | --- |
+| [![Understand tab in Warm Editorial light mode](docs/screenshots/workspace-understand.png)](docs/screenshots/workspace-understand.png) | [![Understand tab in Obsidian dark mode](docs/screenshots/workspace-dark.png)](docs/screenshots/workspace-dark.png) |
+
+| Excalidraw-Style Flow Diagram & Analogy Card | Study Companion Slide-Over Drawer (3 Tabs) |
+| --- | --- |
+| [![Sketch flow diagram with semantic icons, dashed layers, and analogy card](docs/screenshots/workspace-understand-detail.png)](docs/screenshots/workspace-understand-detail.png) | [![Study Companion drawer with Ask AI, Notes, and Saved tabs](docs/screenshots/study-companion.png)](docs/screenshots/study-companion.png) |
+
+### Revise, Flashcards, Practice & Source Transcript
+
+| Revise — Key Points Checklist | Revise — 3D Flashcards |
+| --- | --- |
+| [![Revision key points checklist](docs/screenshots/workspace-revise.png)](docs/screenshots/workspace-revise.png) | [![Interactive flashcard view](docs/screenshots/workspace-flashcards.png)](docs/screenshots/workspace-flashcards.png) |
+
+| Practice — Graded MCQs & Explanations | Source — Searchable Timestamped Transcript |
+| --- | --- |
+| [![Practice MCQs with graded state and explanation](docs/screenshots/workspace-practice.png)](docs/screenshots/workspace-practice.png) | [![Searchable timestamped source transcript](docs/screenshots/workspace-source.png)](docs/screenshots/workspace-source.png) |
+
+---
+
+## Run Locally
+
+Requirements: **Python 3.11+** (pinned `3.13`), **Node.js 22.14+**, **npm**, and **FFmpeg** (for uploaded media transcription). Run commands from the repository root.
+
+### 1. Configure Environment Variables
+
+Copy [.env.example](.env.example) to `.env` and replace `JWT_SECRET` with a long random value. Leave unused keys blank.
+
+| Variable | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY` | Direct YouTube video analysis and optional structured text generation |
+| `GROQ_API_KEY` | Whisper transcription for uploads and default structured text provider |
+| `NOTES_TEXT_PROVIDER` | `groq` by default; set `gemini` to prefer Gemini for structured notes (the other provider acts as fallback) |
+| `YOUTUBE_DATA_API_KEY` | Optional YouTube metadata lookup for verifying duration |
+| `DATABASE_URL` | PostgreSQL connection URL (direct non-pooler URL for Neon with `sslmode=require`). Leave blank locally for SQLite under `DATA_DIR`. |
+| `ALLOW_PAID_USAGE` | Controls paid-tier API usage guardrails |
+| `DAILY_GENERATION_LIMIT` / `DAILY_CHAT_LIMIT` | Per-user daily quotas (exempted only for `NOTES_OWNER_USER_ID`) |
+| `RESEND_API_KEY` / `RESET_EMAIL_FROM` / `PUBLIC_APP_URL` | Optional password recovery emails via Resend |
+
+### 2. Install and Start
 
 ```powershell
+# PowerShell (Windows)
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-On macOS or Linux use `python3 -m venv .venv` followed by `source .venv/bin/activate`. Then run the same commands on either platform.
+```sh
+# macOS / Linux
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
 ```sh
 python -m pip install -r requirements.txt
@@ -53,170 +116,187 @@ npm run build --prefix frontend
 python server.py
 ```
 
-Open [NotesGen](http://localhost:8000), [API docs](http://localhost:8000/docs) or the [health check](http://localhost:8000/api/health). For live UI edits, keep the API running and start `npm run dev --prefix frontend` in another terminal. [Vite](http://localhost:5173) proxies `/api` to port 8000.
+Open [NotesGen AI](http://localhost:8000), [API Docs](http://localhost:8000/docs), or [Health Check](http://localhost:8000/api/health). For live frontend HMR, run `npm run dev --prefix frontend` in a second terminal ([Vite](http://localhost:5173) proxies `/api` to port `8000`).
 
-**Docker alternative** — After configuring `.env`, run `docker compose up --build`. [Compose](compose.yaml) mounts `./data` and serves the app on port 8000.
+**Docker alternative** — After configuring `.env`, run `docker compose up --build`. [compose.yaml](compose.yaml) mounts `./data` and exposes port `8000`.
+
+---
 
 ## Architecture
 
-[server.py](server.py) starts FastAPI and serves the built React app. [main.py](main.py) runs the command-line pipeline. Both use the same Python modules and YAML prompts.
+[server.py](server.py) starts FastAPI and serves the built React app. [main.py](main.py) runs the CLI pipeline. Both share the same Python core modules and YAML prompt catalog.
 
 ```mermaid
 flowchart TD
-    UI["React workspace"] --> API["FastAPI routes"]
-    API --> Jobs["Generation jobs"]
-    Jobs --> YT["YouTube video or captions"]
-    Jobs --> Upload["FFmpeg and Groq Whisper"]
-    YT --> Evidence["Timestamped evidence"]
+    UI["React + Vite Workspace"] --> API["FastAPI Routes"]
+    API --> Jobs["Job Manager & Checkpoints"]
+    Jobs --> YT["YouTube Video / Captions"]
+    Jobs --> Upload["FFmpeg + Groq Whisper"]
+    YT --> Evidence["Timestamped Evidence"]
     Upload --> Evidence
-    Evidence --> Check{"Educational content?"}
-    Check -->|Yes| Notes["Outline and chapter generation"]
-    Check -->|No| Stop["Explain why generation stopped"]
-    Prompts["YAML prompts"] --> Notes
-    Notes --> Validate["Check structure and timestamps"]
-    Validate --> DB[("PostgreSQL or SQLite")]
-    API --> Tutor["Lecture tutor"]
-    DB --> Retrieve["Retrieve relevant passages"]
+    Evidence --> Check{"Educational?"}
+    Check -->|Yes| Notes["LangGraph Outline & Chapter Pipeline"]
+    Check -->|No| Stop["Explain Rejection"]
+    Prompts["YAML Prompts (prompts/)"] --> Notes
+    Notes --> Quality["Schema, Loop & Repair Checks"]
+    Quality --> DB[("Neon PostgreSQL or SQLite")]
+    API --> Tutor["Lecture-Isolated Tutor"]
+    DB --> Retrieve["TF-IDF Retrieval"]
     Retrieve --> Tutor
     Prompts --> Tutor
 ```
 
-### How LangGraph runs a lecture
+### How LangGraph Runs a Lecture
 
-**LangChain** supplies model clients, messages and text-processing utilities. **LangGraph** decides which Python function runs next. NotesGen compiles three graphs, one each for lectures, chapters and tutor questions. Each request gets its own data. The graphs use explicit rules for routing, so choosing the next step costs no model tokens.
-
-| Term | Example in NotesGen |
-| --- | --- |
-| Node | A Python function such as `captions` that performs one task |
-| State | Small values used to route work, such as `cache_hit`, `attempt` and the current chapter `index` |
-| Context | An object for this run containing the transcript, draft, callbacks and other data the nodes need |
-| Edge | A fixed transition, such as metadata lookup followed by a cache check |
-| Conditional edge | A function that chooses the next node, such as `select_evidence` |
-| Checkpoint | A database record that lets a web job recover after interruption |
-
-#### Follow one request
-
-A student requests bilingual notes for a 33:14 lecture. Suppose Gemini times out on the first call and captions are available.
-
-1. [The worker](core/jobs/manager.py) claims the queued job. [The lecture graph](core/graphs/lecture.py) chooses YouTube or upload. The CLI uses the same graph without saving a web job.
-2. [Source nodes](core/graphs/sources.py) check metadata and caches. A valid notes hit goes straight to evaluation. A matching evidence hit skips extraction. Uploaded files bypass the shared YouTube cache.
-3. With a verified runtime, the first Gemini attempt can extract visual details. On failure the graph tries captions before another video model. In this example captions succeed, so the retry is skipped. When runtime is unknown, only captions are tried.
-4. The educational check can stop the graph before any chapter calls. Accepted evidence goes to [the chapter graph](core/graphs/chapters.py). The outline is bounded by the source, so a proposed chapter starting at 49:15 cannot enter a verified 33:14 lecture.
-5. Each chapter uses its evidence and the topics already covered. Bilingual runs check for missing English text. Visual processing keeps usable diagrams and can request one extra flow per chapter. After validation the worker saves progress.
-6. Revision and practice items are assembled from the chapters. The lecture graph checks structure, coverage and timestamps before publishing. These checks cannot guarantee that every generated claim is accurate.
+NotesGen compiles three deterministic **LangGraph** workflows (`lecture`, `chapters`, `tutor`). Routing uses explicit rules in Python—zero tokens spent on orchestration:
 
 ```mermaid
 flowchart TD
     A["Plan or restore outline"] --> B{"Unfinished chapter?"}
-    B -->|Yes| C["Draft next chapter"]
+    B -->|Yes| C["Draft next chapter (stream)"]
+    C -->|Loop detected| R1["Retry once (temp 0.45)"]
+    R1 --> D
     C --> D{"Bilingual?"}
-    D -->|Yes| E["Check and repair translations"]
+    D -->|Yes| E["Check & repair translations"]
     D -->|No| R{"Flagged blocks?"}
     E --> R
-    R -->|Yes| P["One targeted repair batch"]
-    R -->|No| F["Check diagrams"]
+    R -->|Yes| P["Targeted repair batch"]
+    R -->|No| F["Normalize & check diagrams"]
     P --> F
-    F --> G["Normalize and save chapter"]
+    F --> G["Save chapter checkpoint"]
     G --> B
-    B -->|No| H["Assemble revision and practice"]
-    H --> I["Return document for evaluation"]
+    B -->|No| H["Assemble revision & practice"]
+    H --> I["Evaluate & publish"]
 ```
 
-**Quality checks** — Notes use short explanations, bullets, worked examples and diagrams selected for the concept. If a chapter stream starts looping, the app clears the draft and retries that chapter once. [The review step](core/ai/quality.py) checks prose length, repeated material, direct quotes, selected measurements and diagram structure. Flagged blocks share one repair request with the relevant lecture excerpt. Invalid replacements are dropped. If no usable explanation remains, generation stops rather than saving an empty chapter. These checks cannot verify every factual claim.
+- **Resumable checkpoints** — If chapter 3 of 8 stops, completed chapters and the outline stay saved in `job_checkpoints` so resuming restores right at chapter 3. Double-clicks or restarts re-attach cleanly to active/completed jobs.
+- **Loop & quality protection** — `core/ai/live_notes.py` checks streaming JSON for repetition loops, logs `[LoopDetected]` snippets for diagnosis, clears the draft, and retries once at `temperature=0.45`. `core/ai/quality.py` strips accidental list prefixes (`Step 1:`, `1.`, `-`, `•`), checks measurements/diagrams, and batches flagged blocks into a single repair request.
+- **Gemini schema compatibility** — Structured `FlowNode.edgeLabels` uses a typed `FlowEdgeLabel(target, label)` list (avoiding OpenAPI `additional_properties` errors on Gemini's REST endpoint), while the frontend supports both array and dict shapes.
+- **Shared inline tokenizer** — Both TypeScript (`frontend/src/utils/noteQuality.ts`) and Python (`core/ai/quality.py`) run a deterministic single-pass recursive parser for `**bold**`, `` `code` ``, and `==highlight==`, normalizing legacy double-backtick echoes, preserving `x == y` / `2 * 3`, and dropping empty pills.
 
-Previously saved lectures keep their original data. The reader collapses obvious repeated prose behind **View original**. Regenerate a lecture to apply the new prompts. The cache version has changed so previous generated results cannot override new notes.
+For a deeper code walkthrough and offline practice lab, see [docs/LEARNING.md](docs/LEARNING.md).
 
-**Recovery example** — If chapter 4 of 8 fails, the web job can retain the evidence, outline and first three chapters. On resume, a matching plan restores `index = 3`. The next draft is chapter 4 because Python counts from zero. An incompatible plan is rebuilt. The existing application database owns recovery. There is no separate LangGraph checkpoint database or external graph server.
+---
 
-**Tutor** — [The tutor graph](core/graphs/tutor.py) screens the question, retrieves relevant passages from the authorized lecture and starts an answer only if retrieval finds support. The caller consumes the response stream directly.
+## Folder Structure
 
-**Try it offline** — Run `python -m pytest tests/integration/test_graphs.py -q` after installing the test dependencies. The tests exercise real graph transitions with simulated provider responses.
+```text
+.
+├── api/                         # FastAPI startup, schemas, deps, and route modules
+│   ├── app.py                   # App factory, CORS, health check, SPA serving
+│   ├── dependencies.py          # Auth dependencies
+│   ├── schemas.py               # API request/response Pydantic models
+│   └── routes/                  # auth, chats, jobs, library, tutor
+├── core/
+│   ├── config.py                # Env settings, model pools, limits, prompt_version
+│   ├── ai/                      # gemini_video, notes_generator, live_notes, quality,
+│   │                            # prompts, provider_router, schemas, evaluator
+│   ├── db/                      # connection, postgres (psycopg), schema, chats,
+│   │                            # library, users, usage, model_usage, migrate_postgres
+│   ├── graphs/                  # LangGraph workflows: lecture, sources, chapters, tutor
+│   ├── jobs/                    # manager (queue/checkpoints/resume) & cache
+│   ├── media/                   # youtube_helper, audio_processor, transcriber, pdf_exporter
+│   ├── rag/                     # isolated_engine & retrieval (TF-IDF)
+│   └── security/                # auth, accounts, recovery, guardrail, rate_limiter
+├── prompts/                     # 11 active YAML templates (chapter, diagrams, grounding,
+│                                # guardrail, languages, outline, quality, structured,
+│                                # subjects, tutor, video)
+├── frontend/
+│   ├── public/                  # Brand icons (favicon.svg, PNG sizes, webmanifest)
+│   ├── src/
+│   │   ├── api/                 # Typed HTTP & SSE clients
+│   │   ├── components/
+│   │   │   ├── auth/            # Login/Signup/Reset pages + StudyBuddy illustration
+│   │   │   ├── diagrams/        # FlowDiagram (roughjs), DiagramBlock (Mermaid), WebDiagrams
+│   │   │   ├── generation/      # HeroInput & GenerationProgress
+│   │   │   ├── layout/          # Sidebar, TopNav, CommandPalette, UsageButton
+│   │   │   ├── library/         # LibraryView (folders, bookmarks, revision, practice)
+│   │   │   ├── notes/           # NotesViewer, ContentBlock, RichInlineText, Code/Formula/Source
+│   │   │   ├── settings/        # ThemeSettings & OwnerUsage
+│   │   │   └── study/           # StudyCompanion, ChatBox, RevisionView, PracticeView, VideoPlayer
+│   │   ├── hooks/               # useActiveLecture, useJobStream, useThemePreferences, useWorkspaceSession
+│   │   ├── utils/               # noteQuality, flow, flowTheme, diagram, print, study, etc.
+│   │   ├── index.css            # Design tokens (Dark/Light) & @media print rules
+│   │   └── App.tsx              # App shell & Print Mode controller
+│   └── tests/                   # Node --experimental-strip-types unit tests
+├── tests/                       # pytest unit, integration, and evaluation suites
+├── docs/
+│   ├── LEARNING.md              # Architecture study guide & offline lab
+│   └── screenshots/             # README UI screenshots (excluded from Docker image)
+├── Dockerfile                   # Multi-stage Node 20 + Python 3.11 container
+├── compose.yaml                 # Local Docker Compose setup
+├── main.py                      # CLI entry point
+├── server.py                    # FastAPI / Uvicorn entry point
+├── pyproject.toml               # Python project config
+├── requirements.txt             # Python dependencies
+└── .env.example                 # Environment template
+```
 
-### Where to make changes
+*(Leftover empty root `rag/` `__pycache__` directory has been removed; all RAG code lives under `core/rag/`.)*
 
-| Directory | Responsibility |
+---
+
+## Edit Prompts
+
+Each file in [prompts/](prompts/) maps template names to text and is loaded once per process by [core/ai/prompts.py](core/ai/prompts.py).
+
+| File | Responsibility |
 | --- | --- |
-| [api/](api/) | App startup, request schemas, dependencies and routes for auth, jobs, library, chat and tutoring |
-| [core/media/](core/media/) | YouTube metadata and captions, upload processing and transcription |
-| [core/graphs/](core/graphs/) | LangGraph routing for sources, lecture generation, chapters and tutor questions |
-| [core/jobs/](core/jobs/) | Background work, progress, checkpoints and cached results |
-| [core/ai/](core/ai/) | Provider calls, video analysis, note generation, output schemas and evaluation |
-| [prompts/](prompts/) | Model instructions and message templates, grouped by task |
-| [core/rag/](core/rag/) | Lecture-specific retrieval and tutor responses |
-| [core/security/](core/security/) | Accounts, password recovery and content checks |
-| [core/db/](core/db/) | Storage initialization, database operations and PostgreSQL migration |
-| [core/config.py](core/config.py) | Server settings, model choices, limits and storage paths |
-| [frontend/src/](frontend/src/) | React entry point, app state, API client, hooks, shared types and utilities |
-| [tests/](tests/) and [frontend/tests/](frontend/tests/) | Backend unit and integration tests, browser-independent frontend tests |
-| [docs/screenshots/](docs/screenshots/) | README images excluded from the Docker build |
+| [video.yml](prompts/video.yml) | Extract video evidence, interval bounds, and JSON repair |
+| [guardrail.yml](prompts/guardrail.yml) | Educational content classifier |
+| [outline.yml](prompts/outline.yml) | Chapter transitions, subject hints, and timeline bounds |
+| [chapter.yml](prompts/chapter.yml) | Detailed teaching notes, cheat sheets, inline markup rules, and worked examples |
+| [languages.yml](prompts/languages.yml) | English, Hinglish, and bilingual instructions |
+| [subjects.yml](prompts/subjects.yml) | 8 subject profiles (`dsa`, `programming`, `mathematics`, `science_engineering`, `system_design_ai`, `lld`, `machine_learning`, `general_theory`) |
+| [grounding.yml](prompts/grounding.yml) | Two-tier video grounding & concept teaching attribution |
+| [quality.yml](prompts/quality.yml) | Targeted block repair & loop retry prompt |
+| [diagrams.yml](prompts/diagrams.yml) | Structured `flow` roles/groups/badges/`edgeLabels` & Mermaid/`architecture-beta` rules |
+| [structured.yml](prompts/structured.yml) | Raw JSON schema enforcement and syntax repair |
+| [tutor.yml](prompts/tutor.yml) | Grounded doubt tutor instructions & citations |
 
-Start in [App.tsx](frontend/src/App.tsx) for page navigation. The [component folders](frontend/src/components/) follow the user journey. `auth` and `layout` handle sign-in and navigation, `generation` and `library` handle creating and finding lectures, `notes` and `diagrams` display content, `study` contains revision, practice and chat, and `settings` contains appearance and owner usage.
+Preserve `$name` / `${name}` placeholders verbatim (use `$$` for a literal dollar sign). After editing, run `python -m pytest tests/unit/test_prompts.py -q`, restart the server, and bump `prompt_version` in [core/config.py](core/config.py) to bypass older cached generations.
 
-## Edit prompts
+---
 
-Each file in [prompts/](prompts/) is a mapping of template names to text. [The loader](core/ai/prompts.py) reads the files once per process. Python selects the template, supplies runtime data and validates the model response.
+## Deploy on Render & Neon
 
-| File | What to edit |
-| --- | --- |
-| [video.yml](prompts/video.yml) | Extract video evidence, select a time interval and repair invalid output |
-| [guardrail.yml](prompts/guardrail.yml) | Classify educational content |
-| [outline.yml](prompts/outline.yml) | Identify topics, subject hints and time limits |
-| [chapter.yml](prompts/chapter.yml) | Write detailed notes or cheat sheets, avoid repeated topics and repair missing translations |
-| [languages.yml](prompts/languages.yml) | English, Hinglish and bilingual instructions |
-| [subjects.yml](prompts/subjects.yml) | Eight subject profiles including low-level design and machine learning |
-| [grounding.yml](prompts/grounding.yml) | Lecture evidence, uncertainty and attribution of examples |
-| [quality.yml](prompts/quality.yml) | Targeted block repair and bounded retry after a repetition loop |
-| [diagrams.yml](prompts/diagrams.yml) | Select structured flows, UML, sequence, state, relationship diagrams, graphs or data charts |
-| [structured.yml](prompts/structured.yml) | Enforce JSON schemas and repair malformed output |
-| [tutor.yml](prompts/tutor.yml) | Ground answers in the active lecture and conversation history |
+1. Provision a **Neon PostgreSQL** project and copy the **direct** (non-`-pooler`) connection string with `sslmode=require`. The database role must be allowed to create the `notesgen_private` schema. *(The adapter explicitly rejects `-pooler.` URLs to keep advisory locks and transactions reliable.)*
+2. Create a Render **Docker** web service using the root [Dockerfile](Dockerfile) with **1 instance / 1 worker process** (background jobs run inside the app process).
+3. Configure `DATABASE_URL`, a stable `JWT_SECRET`, `GEMINI_API_KEY`, `GROQ_API_KEY`, and any optional settings from [.env.example](.env.example).
+4. Set the health check path to `/api/health`. Verify `storage` reports `"postgresql"`.
 
-For example, to change how the tutor handles follow-up questions, edit `system` in `tutor.yml`. Keep its placeholders intact. Use `$name` for a field, `${name}` next to letters and `$$` for one literal dollar sign. JSON braces need no escaping. Values are substituted once, so a lecture containing `$name` stays intact.
+### Password Recovery & Owner Dashboard
 
-After editing, run `python -m pytest tests/unit/test_prompts.py -q` and restart the server. When changing generated content, increment `prompt_version` in [core/config.py](core/config.py) so new requests bypass older cached results. Existing saved notes stay unchanged.
+- **Password recovery** — Set `RESEND_API_KEY`, `RESET_EMAIL_FROM`, and `PUBLIC_APP_URL`. Verify `password_recovery_configured` at `/api/health`. Reset links expire after 15 minutes and are single-use.
+- **Owner dashboard** — Set `NOTES_OWNER_USER_ID` to your Account ID (visible under **Settings → Account ID**) to exempt that account from daily caps while still tracking usage. Configure `GEMINI_MONTHLY_TOKEN_BUDGET`, `GROQ_MONTHLY_TOKEN_BUDGET`, and `GEMINI_DAILY_VIDEO_MINUTES` (default `480`) to track consumption under **Settings → Owner dashboard**.
 
-## Deploy on Render
+### Optional SQLite → PostgreSQL Import
 
-1. Create a Docker web service using the root [Dockerfile](Dockerfile). Use one instance with one server process because the job runner lives inside the app.
-2. Set `DATABASE_URL` to a direct PostgreSQL connection URL using `sslmode=require`. Use the internal URL when available. The database role needs permission to create the `notesgen_private` schema. Keep `JWT_SECRET` stable across deploys.
-3. Add the provider settings from the local setup. Review `ALLOW_PAID_USAGE`, `DAILY_GENERATION_LIMIT`, `DAILY_CHAT_LIMIT` and `MAX_UPLOAD_MB` in [.env.example](.env.example).
-4. Set the health check to `/api/health`. After deployment, verify `storage` is `postgresql`. Create a test account and lecture, restart the service and confirm both persist.
-
-Render requires full database storage. `ACCOUNT_DATABASE_URL` only supports legacy accounts. If upgrading from that setting, use the same database for `DATABASE_URL` and verify existing logins before removing the old setting.
-
-### Password recovery
-
-Set `RESEND_API_KEY`, `RESET_EMAIL_FROM` with a verified sender, and `PUBLIC_APP_URL` to your public HTTPS origin. Check `password_recovery_configured` at `/api/health`. This checks configuration only. Test delivery through **Forgot password?** using a test account. Only the newest link works, expires after 15 minutes and can be used once.
-
-### Owner dashboard
-
-Set `NOTES_OWNER_USER_ID` to the owner's account ID from Workspace Settings. This account can generate lectures and ask tutor questions without daily caps. Its usage is still recorded. Other accounts keep `DAILY_GENERATION_LIMIT` and `DAILY_CHAT_LIMIT`. The circular icon in the top bar shows remaining lecture capacity. Select it to see both daily counts and queued work. Daily counters reset at 00:00 UTC. Job concurrency, file and duration limits, and provider restrictions still apply to everyone. Configure `GEMINI_MONTHLY_TOKEN_BUDGET` and `GROQ_MONTHLY_TOKEN_BUDGET` to compare recorded usage against monthly targets. Remaining tokens are estimates against those targets. Check each provider for actual quotas and charges.
-
-Open **Settings → Owner dashboard** to see today's estimated Gemini YouTube usage across all users. The daily meter compares video time against `GEMINI_DAILY_VIDEO_MINUTES` (default 480). The counter starts at deployment and resets at midnight UTC (05:30 IST). It counts the requested duration of each direct video request that returns a response, even if the response needs repair. Clips count only their selected interval. Cached results, caption retrieval, uploads, failed requests without a response and text-only repairs add no video time. Usage outside this app and provider-side charges for timeouts may differ. This meter does not enforce a quota or change `DAILY_GENERATION_LIMIT`.
-
-### Optional SQLite import
-
-Skip this section for an empty PostgreSQL database. For an existing installation, stop writes, finish pending uploads and take a consistent backup of the source database outside the repository. Use the SQLite backup API if WAL is active. Set `DATABASE_URL` privately in the migration environment.
+For an empty PostgreSQL database, skip this step. To import an existing SQLite database:
 
 ```sh
 python -m core.db.migrate_postgres /private/notesgen.db --check-source
-python -m core.db.migrate_postgres /private/notesgen.db
+python -m core.db.migrate_postgres /private/notesgen.db          # dry-run rollback
+python -m core.db.migrate_postgres /private/notesgen.db --apply  # commit migration
 ```
 
-The second command rehearses the import and rolls it back. Verify counts and resolve conflicts before running `python -m core.db.migrate_postgres /private/notesgen.db --apply`. Keep the backup until you have checked account access, saved notes and tutor responses after a restart.
+---
 
 ## Tests
 
-Run these from the repository root with the Python environment active and frontend dependencies installed.
-
 ```sh
-python -m pip install pytest httpx
+# Backend unit, integration & evaluation tests
+python -m pytest tests/unit/ tests/evaluation/ -v
 python -m pytest -q
+
+# Frontend typecheck & production build
 npm run build --prefix frontend
-cd frontend
-node --experimental-strip-types --test tests/*.test.mjs
+
+# Frontend unit tests
+node --experimental-strip-types --test frontend/tests/*.test.mjs
 ```
 
-The PostgreSQL round-trip test requires `NOTESGEN_TEST_DATABASE_URL` pointing to a **disposable test database**. Keep production credentials out of the test environment.
+The PostgreSQL round-trip test requires `NOTESGEN_TEST_DATABASE_URL` pointing to a **disposable test database**.
 
 ## License
 

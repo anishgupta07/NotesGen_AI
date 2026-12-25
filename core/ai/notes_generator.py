@@ -67,8 +67,11 @@ def generate_concept_flow(concept: dict, language: str) -> FlowDiagram:
 
 def _clean_json(raw: str) -> str:
     cleaned = (raw or "").strip()
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.MULTILINE).strip()
-    return cleaned
+    if cleaned and not cleaned.startswith(("{", "[")):
+        fenced = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", cleaned, flags=re.IGNORECASE)
+        if fenced:
+            return fenced.group(1).strip()
+    return re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.MULTILINE | re.IGNORECASE).strip()
 
 
 def _invoke_structured_json(
@@ -112,10 +115,17 @@ def _invoke_structured_json(
         try:
             return schema_cls.model_validate_json(raw)
         except Exception as parse_err:
+            resp_meta = getattr(resp, "response_metadata", None) or {}
+            finish_reason = resp_meta.get("finish_reason") or resp_meta.get("stop_reason") or "-"
+            model_used = settings.groq_light_model if light else settings.groq_model
+            logger.warning(
+                "[StructuredRepair] step=%s provider=groq model=%s finishReason=%s error=%s",
+                step_name, model_used, finish_reason, str(parse_err)[:300],
+            )
             repair_llm = get_text_llm(
                 temperature=0.0,
                 light=True,
-                max_tokens=3200,
+                max_tokens=3200 if light else 4096,
                 prefer_provider="groq",
                 exclude_providers={"gemini"},
             )
@@ -157,7 +167,19 @@ def _invoke_structured_json(
                 log_gemini_generation_meta(resp, model_name=model_name, step_name=step_name)
                 extract_and_log_token_usage(resp, model_name=model_name, step_name=step_name, job_id=job_id)
                 raw = _clean_json(raw)
-                return schema_cls.model_validate_json(raw)
+                try:
+                    return schema_cls.model_validate_json(raw)
+                except Exception as parse_err:
+                    candidates = getattr(resp, "candidates", None)
+                    finish_reason = "-"
+                    if isinstance(candidates, (list, tuple)) and candidates:
+                        raw_reason = getattr(candidates[0], "finish_reason", None)
+                        finish_reason = getattr(raw_reason, "name", None) or str(raw_reason or "-")
+                    logger.warning(
+                        "[StructuredValidationFailed] step=%s provider=gemini model=%s finishReason=%s error=%s",
+                        step_name, model_name, finish_reason, str(parse_err)[:300],
+                    )
+                    raise
             except RepetitiveOutput:
                 raise
             except Exception as exc:

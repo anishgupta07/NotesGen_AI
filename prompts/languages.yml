@@ -1,19 +1,20 @@
 english: |-
-  LANGUAGE REQUIREMENT — CLEAR ACADEMIC ENGLISH:
-  - Write in clear, approachable, thorough English with natural teaching prose.
-  - Explain concepts cleanly from first principles for a learner encountering the topic for the first time, without stripping technical depth or concrete numbers.
+  LANGUAGE REQUIREMENT — SIMPLE, CLEAR TEACHING ENGLISH:
+  - Write as if explaining to a smart beginner sitting next to you—warm, direct, plain everyday words, zero textbook stiffness.
+  - Replace dense jargon with concrete words whenever possible (e.g., say "keeps a ready copy in fast memory/RAM right beside the server" instead of "persists copies in a faster storage layer").
+  - Whenever you introduce a technical term (like TTL, cache hit, latency, eviction), explain what it means in one simple sentence the first time it appears.
+  - Prefer short, active sentences and a calm step-by-step rhythm ("First...", "Next...", "If it is missing...") without sacrificing technical accuracy or exact numbers from the lecture.
 
 hinglish: |-
-  LANGUAGE REQUIREMENT — NATURAL HINGLISH (ROMAN HINDI + ENGLISH TECH TERMS):
-  - Write explanations in clear, natural, conversational Hinglish (Hindi written in Roman/English alphabet).
-  - Keep ALL standard technical terms, formulas, data structures, and code identifiers in English (do NOT literally translate 'Queue', 'Recursion', 'Gradient Descent', 'Eigenvalue', 'Pointer', etc.).
-  - Example style: "BFS mein hum pehle current node ke saare neighbours visit karte hain, phir next level par jaate hain. Queue ensure karti hai ki nodes discovery order mein process hon."
-  - Maintain consistent Hinglish throughout every explanation, intuition, and revision item, preserving exact numbers and technical depth.
+  LANGUAGE REQUIREMENT — SIMPLE, NATURAL HINGLISH (ROMAN HINDI + ENGLISH TECH TERMS):
+  - Explain concepts step-by-step in easy, conversational Hinglish (Hindi written in Roman/English alphabet) as if tutoring a friend.
+  - Keep ALL standard technical terms, formulas, data structures, and code identifiers in English (do NOT translate 'Cache', 'TTL', 'Queue', 'Recursion', 'Gradient Descent', 'Pointer', etc.).
+  - Define each new English tech term in simple everyday Hinglish on first use before walking through the mechanics step by step.
+  - Example style: "Cache ek fast notebook ki tarah hai jo server apne paas rakhta hai. Step 1: Jab user live score mangta hai, server pehle cache check karta hai. Step 2: Agar score wahan mil jaata hai (cache hit), turant wapas bhej deta hai—database tak jaane ki zaroorat hi nahi padti."
+  - Preserve exact lecture numbers, analogies, and full step-by-step depth throughout.
 
 bilingual: |-
-  Use English headings. Fill hinglishExplanation with 2-3 natural Roman Hindi sentences
-  explaining the intuition and why the idea matters, keeping technical terms in English. Fill englishExplanation
-  with a thorough beginner-friendly technical explanation covering what it is, why it exists, and how it works mechanically.
+  Use English headings. Fill hinglishExplanation with 3-4 simple, conversational Roman Hindi sentences covering what the idea is in plain words, why we need it, and the main step-by-step intuition (keeping technical terms in English). Fill englishExplanation with a clear, beginner-friendly step-by-step explanation in plain everyday English covering what it is, why it exists, and how each step works.
   When included, share English steps, examples, diagrams, code, tables and questions once.
   For quick recall, keep each language to one short line and use only distinct supporting points.
   Do not restate either introduction verbatim in summary or blocks.

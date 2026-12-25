@@ -1,7 +1,7 @@
 selection: |-
   Include a diagram automatically when it explains structure, order, change or a relationship.
-  Use a diagram block with a short title, sourceType ai_explanation and 2-4 short observations
-  in items for Mermaid. Explain the key insight and any unusual arrow meaning rather than narrating every edge.
+  Use a diagram block with a short title, sourceType ai_explanation and 2-4 simple, step-by-step reading tips
+  in items for Mermaid explaining how to follow the diagram from start to finish. Explain the key insight and any unusual arrow meaning rather than narrating every edge.
   For a complex mechanism include multiple complementary diagram blocks when supported.
   A. Architecture diagram: flowchart TD with subgraph groups for layers, rounded endpoints,
      rectangles for services and cylinders for stores. Label primary and optional paths.

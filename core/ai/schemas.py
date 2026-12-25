@@ -266,7 +266,9 @@ class ChapterOutlineItem(BaseModel):
     title: str = Field(description="Clear topic-transition chapter title.")
     startTime: int = Field(ge=0, description="Absolute start timestamp in integer seconds.")
     endTime: int = Field(ge=0, description="Absolute end timestamp in integer seconds.")
-    topicSummary: str = Field(description="One-sentence scope summary including key concepts and any diagram opportunity.")
+    topicSummary: str = Field(
+        description="1-2 clear, informative sentences naming the main concepts, mechanisms, analogies, exact numbers, and any diagram opportunity."
+    )
 
 
 class LectureOutlineResponse(BaseModel):

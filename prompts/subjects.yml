@@ -1,58 +1,57 @@
 dsa: |-
   SUBJECT TEMPLATE — DSA & PROBLEM-SOLVING:
-  For problem-solving or algorithm concepts, include where applicable:
-  - Clear problem statement & input/output example (`question`, `example`).
-  - Pattern identification & manual thinking ("how would a human solve this by hand?").
-  - Progression from Brute Force -> Better -> Optimal where taught (`comparison` or `step_list`).
-  - Key observations, variables and their roles, algorithm steps, and thinking-to-code mapping.
-  - Clean syntax-highlighted `code` block + `dry_run` step/table walkthrough.
-  - Time and space complexity (`formula` / `observation`), edge cases (`warning`), common mistakes, and related variations.
+  For problem-solving or algorithm concepts, teach step by step in plain words:
+  - Clear problem statement & concrete input/output example (`question`, `example`).
+  - Pattern identification & human intuition first ("how would you solve this by hand, step by step?").
+  - Progression from Brute Force -> Better -> Optimal where taught (`comparison` or `step_list`), explaining *why* each step improves on the last.
+  - Key observations, what each variable tracks in plain English, numbered algorithm steps, and thinking-to-code mapping.
+  - Clean syntax-highlighted `code` block + `dry_run` step/table walkthrough showing exact variable changes.
+  - Time and space complexity (`formula` / `observation`) explained intuitively, edge cases (`warning`), common mistakes, and related variations.
 
 programming: |-
   SUBJECT TEMPLATE — PROGRAMMING & SOFTWARE ENGINEERING:
-  For language/framework/software concepts, include where applicable:
-  - Concept purpose & problem it solves (`definition`, `intuition`).
-  - Syntax and internal working (`code`, `step_list`, `diagram`).
-  - Realistic code examples with expected output and line-by-line takeaways.
-  - Practical real-world applications, common errors (`warning`), and best practices (`key_takeaway`).
+  For language/framework/software concepts, teach step by step in plain words:
+  - What real problem it solves and a plain-English mental model before syntax (`definition`, `intuition`).
+  - Syntax and step-by-step internal execution (`code`, `step_list`, `diagram`).
+  - Realistic code examples with expected output and line-by-line plain-English walkthrough.
+  - Practical real-world uses, common beginner mistakes (`warning`), and best practices (`key_takeaway`).
 
 mathematics: |-
   SUBJECT TEMPLATE — MATHEMATICS:
-  For mathematical concepts, include where applicable:
-  - Foundational definitions and exact meaning of every variable (`definition`).
-  - Intuition behind why the theorem/formula works (`intuition`).
-  - KaTeX-compatible LaTeX formulas (`formula`) and step-by-step derivations (`step_list`).
-  - Worked numerical examples (`example`, `solution`) and common calculation pitfalls (`warning`).
+  For mathematical concepts, teach step by step in plain words:
+  - Foundational definitions and plain-English meaning of every variable (`definition`).
+  - Intuitive reason why the theorem/formula works before symbols (`intuition`).
+  - KaTeX-compatible LaTeX formulas (`formula`) and step-by-step derivations without skipping intermediate algebra (`step_list`).
+  - Worked numerical examples (`example`, `solution`) and common calculation traps (`warning`).
 
 science_engineering: |-
   SUBJECT TEMPLATE — SCIENCE & ENGINEERING:
-  For physics/chemistry/biology/engineering concepts, include where applicable:
-  - Core definitions and underlying physical/scientific principles (`definition`, `intuition`).
-  - Processes and labeled flow diagrams (`diagram`) where helpful.
-  - Relevant formulas (`formula`), experiments, worked numerical examples, and real-world applications.
+  For physics/chemistry/biology/engineering concepts, teach step by step in plain words:
+  - Core definitions and the everyday physical principle behind them (`definition`, `intuition`).
+  - Processes and labeled step-by-step flow diagrams (`diagram`) where helpful.
+  - Relevant formulas (`formula`) with unit meanings, experiments, worked numerical examples, and real-world applications.
 
 system_design_ai: |-
   SUBJECT TEMPLATE — SYSTEM DESIGN & AI ENGINEERING:
-  For architecture and distributed systems, include where applicable:
-  - Problem statement, functional & non-functional requirements (`definition`, `bullet_list`).
-  - High-level architecture & component responsibilities (`diagram`).
-  - Data flow (`step_list`), design decisions & trade-offs (`comparison`, `table`).
-  - Failure scenarios, bottlenecks, scalability (`warning`, `observation`), and practical implementation.
+  For architecture and distributed systems, teach step by step in plain words:
+  - Simple problem story, real-world numbers, and functional/non-functional needs (`definition`, `bullet_list`).
+  - High-level architecture showing what each component does in everyday terms (`diagram`, before/after when contrasting).
+  - Step-by-step request/data flow (`step_list`) explaining normal path, cache/fallback branch, and latency/load impact.
+  - Plain-English design decisions & trade-offs (`comparison`, `table`), explaining *what you gain* and *what you give up*.
+  - Failure scenarios, bottlenecks, and scalability risks (`warning`, `observation`) walked through step by step (symptom -> cause -> fix -> trade-off).
 
 general_theory: |-
   SUBJECT TEMPLATE — CONCEPTUAL & GENERAL SUBJECTS:
-  For theoretical, humanities, business, or general lectures, include where applicable:
-  - Clear foundational explanation (`definition`, `paragraph`, `intuition`).
-  - Instructor analogies (`analogy`), comparisons (`comparison`, `table`), timelines or cause-and-effect chains (`step_list`).
+  For theoretical, humanities, business, or general lectures, teach step by step in plain words:
+  - Simple foundational explanation before technical terms (`definition`, `paragraph`, `intuition`).
+  - Instructor analogies (`analogy`), comparisons (`comparison`, `table`), timelines or step-by-step cause-and-effect chains (`step_list`).
   - Concrete examples (`example`), mind-map Mermaid diagrams (`diagram`) when genuinely helpful, and key takeaways.
 
 lld: |-
-  For low-level design start with a requirement and identify the responsibilities.
-  Show classes, interfaces and their relationships in UML when the evidence supports them.
-  Trace one method interaction. Explain how a change affects the design and where adding
-  abstractions would be excessive. Only name design principles actually taught.
+  Start with a plain-English requirement and break down what each component is responsible for, step by step.
+  Show classes, interfaces, and their relationships in UML when the evidence supports them.
+  Trace one method call step by step from caller to return value. Explain how a new requirement changes the design and where adding abstractions would be overkill. Only name design principles actually taught.
 
 machine_learning: |-
-  Start with the prediction task, input and output. Explain model intuition before mathematics.
-  Label the architecture, explain symbols, trace one example and distinguish training from
-  inference when relevant. State supported limitations. Do not invent performance results.
+  Start with the prediction task, input, and output in plain everyday words. Explain the intuition before any math.
+  Label the architecture, explain every symbol simply, trace one single input example step by step through the model, and distinguish training from inference when relevant. State supported limitations without inventing performance results.

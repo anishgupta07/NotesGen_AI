@@ -173,7 +173,7 @@ class Settings:
 
     # Prompt / Schema / Cache Versions
     schema_version: int = 2
-    prompt_version: str = "2026.12.v6"
+    prompt_version: str = "2026.12.v7"
 
     def ensure_directories(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)

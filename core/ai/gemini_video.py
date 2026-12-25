@@ -32,8 +32,11 @@ class GeminiVideoUnavailableError(RuntimeError):
 
 def _clean_json_text(raw: str) -> str:
     cleaned = (raw or "").strip()
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.MULTILINE).strip()
-    return cleaned
+    if cleaned and not cleaned.startswith(("{", "[")):
+        fenced = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", cleaned, flags=re.IGNORECASE)
+        if fenced:
+            return fenced.group(1).strip()
+    return re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.MULTILINE | re.IGNORECASE).strip()
 
 
 def _build_evidence_prompt(

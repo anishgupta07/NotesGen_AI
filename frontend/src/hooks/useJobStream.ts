@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   cancelJob,
+  fetchJob,
   fetchUserJobs,
   getToken,
   resumeJob,
@@ -39,6 +40,8 @@ export function useJobStream({
   const [activeJob, setActiveJob] = useState<GenerationJob | null>(null);
   const [interrupted, setInterrupted] = useState<GenerationJob[]>([]);
   const [isSubmittingJob, setIsSubmittingJob] = useState(false);
+  const [isResumingJob, setIsResumingJob] = useState(false);
+  const resumingRef = useRef(false);
   const unsubJobRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => {
@@ -146,13 +149,38 @@ export function useJobStream({
     );
 
   const handleResumeJob = async () => {
-    if (!activeJob) return;
+    if (!activeJob || resumingRef.current) return;
+    const jobId = activeJob.id;
+    const sessionToken = getToken();
+    resumingRef.current = true;
+    setIsResumingJob(true);
+    setErrorMessage(null);
     try {
-      const resumed = await resumeJob(activeJob.id);
+      const resumed = await resumeJob(jobId);
+      if (getToken() !== sessionToken) return;
       setInterrupted((items) => items.filter((item) => item.id !== resumed.id));
       attachJobStream(resumed);
     } catch (err: unknown) {
+      if (getToken() !== sessionToken) return;
+      // Sync stale UI state from the server so the user isn't stuck on an outdated Resume card.
+      try {
+        const fresh = await fetchJob(jobId);
+        if (getToken() !== sessionToken) return;
+        if (!TERMINAL_JOB_STATUSES.includes(fresh.status)) {
+          attachJobStream(fresh);
+          return;
+        }
+        setActiveJob(fresh);
+        if (fresh.status !== 'PARTIALLY_COMPLETED') {
+          setInterrupted((items) => items.filter((item) => item.id !== fresh.id));
+        }
+      } catch {
+        // Keep the original resume error below.
+      }
       setErrorMessage(errorMessageOf(err, 'Could not resume lecture'));
+    } finally {
+      resumingRef.current = false;
+      setIsResumingJob(false);
     }
   };
 
@@ -173,6 +201,7 @@ export function useJobStream({
     activeJob,
     interrupted,
     isSubmittingJob,
+    isResumingJob,
     attachJobStream,
     syncLoadedJobs,
     resetJobs,

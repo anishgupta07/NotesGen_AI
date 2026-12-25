@@ -173,15 +173,26 @@ def _fail_job(job_id, exc):
 
 
 def resume_job(job_id, user_id):
+    should_start = False
     with _transaction() as conn:
-        row = conn.execute("SELECT id FROM generation_jobs WHERE id=? AND user_id=? "
-                           "AND status='PARTIALLY_COMPLETED'", (job_id, user_id)).fetchone()
+        row = conn.execute(
+            "SELECT id, status FROM generation_jobs WHERE id=? AND user_id=?",
+            (job_id, user_id),
+        ).fetchone()
         if not row:
+            raise ValueError("No interrupted lecture available to resume.")
+        status = row["status"]
+        # Re-attach seamlessly on double-clicks or if another tab/restart already resumed this job.
+        if status in ACTIVE_JOB_STATUSES or status == "COMPLETED":
+            return get_job(job_id, user_id)
+        if status != "PARTIALLY_COMPLETED":
             raise ValueError("No interrupted lecture available to resume.")
         _remaining(conn, user_id)
         conn.execute("UPDATE generation_jobs SET status='QUEUED', error_message=NULL, "
                      "current_step='Resuming lecture', updated_at=? WHERE id=?", (_utc_now(), job_id))
-    _EXECUTOR.submit(_run_job, job_id)
+        should_start = True
+    if should_start:
+        _EXECUTOR.submit(_run_job, job_id)
     return get_job(job_id, user_id)
 
 

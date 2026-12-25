@@ -7,6 +7,7 @@ import { GenerationJob, ThemeMode } from '../../types';
 interface GenerationProgressProps {
   job: GenerationJob;
   theme: ThemeMode;
+  resuming?: boolean;
   onResume: () => void;
   onCancel: () => void;
   onBackHome: () => void;
@@ -38,6 +39,7 @@ const STATUS_INDEX: Record<string, number> = {
 export const GenerationProgress: React.FC<GenerationProgressProps> = ({
   job,
   theme,
+  resuming = false,
   onResume,
   onCancel,
   onBackHome,
@@ -168,10 +170,11 @@ export const GenerationProgress: React.FC<GenerationProgressProps> = ({
               {job.status === 'PARTIALLY_COMPLETED' && (
                 <button
                   type="button"
+                  disabled={resuming}
                   onClick={onResume}
-                  className="my-2 px-3 py-1 rounded-lg bg-indigo-500 text-white font-semibold cursor-pointer"
+                  className="my-2 px-3 py-1 rounded-lg bg-indigo-500 text-white font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-default"
                 >
-                  Resume from last chapter
+                  {resuming ? 'Resuming…' : 'Resume from last chapter'}
                 </button>
               )}
               <p className="mt-1">{job.error_message || 'An unexpected error occurred.'}</p>

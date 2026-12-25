@@ -69,7 +69,7 @@ export function fetchUserJobs(): Promise<GenerationJob[]> {
   return apiRequest<GenerationJob[]>('/jobs', {}, 'Failed to load jobs');
 }
 
-function fetchJob(jobId: string): Promise<GenerationJob> {
+export function fetchJob(jobId: string): Promise<GenerationJob> {
   return apiRequest<GenerationJob>(`/jobs/${jobId}`, {}, 'Failed to fetch job status');
 }
 

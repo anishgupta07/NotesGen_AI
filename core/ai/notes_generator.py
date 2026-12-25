@@ -82,13 +82,14 @@ def _invoke_structured_json(
     light: bool = False,
     job_id: Optional[str] = None,
     draft_title: Optional[str] = None,
+    temperature: float = 0.15,
 ):
     """Call Gemini (with native response_schema) or Groq (with JSON repair) to produce a validated Pydantic object."""
     settings = get_settings()
 
     def groq_request():
         llm = get_text_llm(
-            temperature=0.15,
+            temperature=temperature,
             light=light,
             max_tokens=3200 if light else 4096,
             prefer_provider="groq",
@@ -153,7 +154,7 @@ def _invoke_structured_json(
                         model=model_name, contents=user_prompt,
                         config=types.GenerateContentConfig(
                             system_instruction=system_prompt, response_mime_type="application/json",
-                            response_schema=schema_cls, temperature=0.15, max_output_tokens=16384,
+                            response_schema=schema_cls, temperature=temperature, max_output_tokens=16384,
                             thinking_config=thinking,
                         ),
                     )

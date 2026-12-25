@@ -48,6 +48,8 @@ def test_stream_retries_only_current_chapter_once():
         with pytest.raises(RepetitiveOutput):
             notes.generate_structured_lecture("[00:00] A payment interface.")
     assert invoke.call_count == 3
+    assert invoke.call_args_list[1].kwargs["temperature"] == 0.15
+    assert invoke.call_args_list[2].kwargs["temperature"] == 0.45
     assert "previous stream" in invoke.call_args.kwargs["system_prompt"]
 
 
@@ -185,6 +187,25 @@ def test_architecture_beta_and_flow_role_metadata_supported():
     assert flow.nodes[0].role == "mobile"
     assert flow.nodes[0].edgeLabels[0].target == "s"
     assert flow.nodes[0].edgeLabels[0].label == "POST /upload"
+
+
+def test_inline_tokenizer_and_pdf_markup_exact_cases():
+    from core.ai.quality import strip_inline_markup
+    from core.media.pdf_exporter import _safe_para_text
+
+    legacy = "If `` `Samosa` `` and `` `Patties` `` were queried recently, `` `Chai` `` is removed."
+    assert strip_inline_markup(legacy) == "If Samosa and Patties were queried recently, Chai is removed."
+    pdf_legacy = _safe_para_text(legacy, dark=True)
+    assert "`" not in pdf_legacy
+    assert "Samosa</font> and <font" in pdf_legacy and "Patties</font> were queried recently," in pdf_legacy
+
+    nested = "4. **State Corruption:** The cache processes `Singer` first, and then overwrites it with `Dancer`. ==The cache now holds `Dancer` while the database correctly holds `Singer`.=="
+    pdf_nested = _safe_para_text(nested, dark=False)
+    assert "<b>State Corruption:</b>" in pdf_nested
+    assert "<font backColor=" in pdf_nested and "==" not in pdf_nested and "`" not in pdf_nested
+
+    assert strip_inline_markup("x == y and 2 * 3") == "x == y and 2 * 3"
+    assert _safe_para_text("x == y and 2 * 3") == "x == y and 2 * 3"
 
 
 def test_thinking_config_matches_gemini_generation():

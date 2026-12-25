@@ -1,4 +1,5 @@
 """Latest ephemeral draft per running job. Only authenticated job readers receive it."""
+import logging
 import re
 from threading import Lock
 from time import monotonic
@@ -77,6 +78,8 @@ class RepetitiveOutput(ValueError):
     """Stop a looping chapter before publishing more text or attempting JSON repair."""
 
 
+logger = logging.getLogger("notesgen.live_notes")
+
 # Stay inside a single prose string. Avoid repeated numbers in dry runs and formulas.
 _LOOP = re.compile(
     r"\b(?:([^\W\d_]{3,}\s+)\1{5,}|((?:[^\W\d_]+[ ,.?!;:\s-]+){4,32})\2{2,}"
@@ -84,8 +87,13 @@ _LOOP = re.compile(
 )
 
 
+def find_loop(text: str) -> str | None:
+    match = _LOOP.search(text + " ")
+    return match.group(0)[:240] if match else None
+
+
 def is_looping(text: str) -> bool:
-    return bool(_LOOP.search(text + " "))
+    return find_loop(text) is not None
 
 
 def collect_chapter(chunks, job_id, title, provider):
@@ -105,7 +113,8 @@ def collect_chapter(chunks, job_id, title, provider):
         raw += delta
         # Include overlap for phrases split across response chunks.
         if len(raw) - checked >= 96 or monotonic() >= next_update:
-            if is_looping(raw[max(0, checked - 1500):]):
+            if snippet := find_loop(raw[max(0, checked - 1500):]):
+                logger.warning("[LoopDetected] job=%s provider=%s title=%r snippet=%r", job_id, provider, title, snippet)
                 clear_draft(job_id)
                 close = getattr(chunks, "close", None)
                 if close:
@@ -118,7 +127,8 @@ def collect_chapter(chunks, job_id, title, provider):
                 with _lock:
                     _drafts[job_id] = {"title": title, "text": text}
             next_update = monotonic() + 0.08
-    if is_looping(raw[max(0, checked - 1500):]):
+    if snippet := find_loop(raw[max(0, checked - 1500):]):
+        logger.warning("[LoopDetected] job=%s provider=%s title=%r snippet=%r", job_id, provider, title, snippet)
         clear_draft(job_id)
         raise RepetitiveOutput("Repeated lecture text detected. Please retry this chapter.")
     if not raw.strip():

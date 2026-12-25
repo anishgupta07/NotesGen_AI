@@ -415,6 +415,7 @@ export const App: React.FC = () => {
               <GenerationProgress
                 job={jobs.activeJob}
                 theme={theme}
+                resuming={jobs.isResumingJob}
                 onResume={jobs.handleResumeJob}
                 onCancel={jobs.handleCancelJob}
                 onBackHome={() => {

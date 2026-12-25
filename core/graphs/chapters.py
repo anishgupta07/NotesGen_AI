@@ -145,6 +145,7 @@ def draft(state: ChapterState, runtime: Runtime[ChapterRun]):
             step_name=f"Chapter {idx + 1}/{total_chapters}",
             light=False,
             job_id=job_id,
+            temperature=0.45 if state.get("retry_stream") else 0.15,
         )
     except RepetitiveOutput:
         if state.get("retry_stream"):

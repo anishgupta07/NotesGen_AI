@@ -25,6 +25,7 @@ from core.ai.provider_router import (
     stream_text,
 )
 from core.security.rate_limiter import ProviderUnavailableError, QuotaExceededError, retry_with_backoff
+from core.ai.quality import strip_inline_markup
 from core.ai.schemas import LectureDocument, format_seconds
 
 
@@ -104,7 +105,7 @@ def _document_chunks(chat_id, transcript, structured_doc, user_id):
                 end_t = concept.sourceReferences[0].endTime if concept.sourceReferences else ch.endTime
                 doc_data.append(
                     {
-                        "content": re.sub(r"\*\*(.+?)\*\*|==(.+?)==|`([^`]+)`", lambda m: m.group(1) or m.group(2) or m.group(3), "\n".join(parts))[:1800],
+                        "content": strip_inline_markup("\n".join(parts))[:1800],
                         "chunk_index": idx,
                         "chat_id": chat_id,
                         "user_id": user_id,

@@ -15,7 +15,7 @@ import { CodeBlock } from './CodeBlock';
 import { FlowDiagram } from '../diagrams/FlowDiagram';
 import { DiagramBlock } from '../diagrams/DiagramBlock';
 import { FormulaBlock } from './FormulaBlock';
-import { hasProseLoop, stripInlineMarkup, stripListPrefix } from '../../utils/noteQuality';
+import { hasProseLoop, stripListPrefix } from '../../utils/noteQuality';
 import { RepeatedText } from './RepeatedText';
 import { RichInlineText } from './RichInlineText';
 import { formatSeconds } from '../../utils/formatTime';
@@ -266,7 +266,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
               <tr className="bg-[var(--bg-subtle)]">
                 {block.headers.map((h, i) => (
                   <th key={i} className="px-4 py-2.5 font-display font-semibold text-[var(--text-primary)] border-b hairline">
-                    {h}
+                    <RichInlineText text={h} allowHighlight={false} />
                   </th>
                 ))}
               </tr>
@@ -292,7 +292,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
     return (
       <div className="flex items-center justify-between gap-2 mt-6 mb-2">
         <h4 className="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">
-          {stripRawTags(block.content)}
+          <RichInlineText text={stripRawTags(block.content)} allowHighlight={false} />
         </h4>
         {renderMeta()}
       </div>
@@ -492,7 +492,10 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
         {resultLines.length > 0 && (
           <div className="px-4 sm:px-5 py-3 border-t border-amber-500/25 bg-amber-500/[0.08] space-y-1">
             {resultLines.map((res, idx) => {
-              const cleaned = stripInlineMarkup(res).replace(/^(?:result|outcome|final result|takeaway)\s*:\s*/i, '');
+              const cleaned = res
+                .trim()
+                .replace(/^==\s*([\s\S]*?)\s*==$/, '$1')
+                .replace(/^(?:\*\*)?(?:result|outcome|final result|takeaway)\s*:\s*(?:\*\*)?\s*/i, '');
               return (
                 <p key={idx} className="text-sm leading-relaxed text-[var(--text-primary)]">
                   <strong className="font-semibold text-amber-700 dark:text-amber-300 mr-1.5">Result:</strong>

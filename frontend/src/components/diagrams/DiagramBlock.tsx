@@ -4,6 +4,8 @@ import { ArrowDown, Minus, Pencil, Plus, Shapes } from 'lucide-react';
 import type { ThemeMode } from '../../types';
 import { cleanDiagram, diagramLabel, type Outline } from '../../utils/diagram';
 import { getMermaidClassDefs } from '../../utils/flowTheme';
+import { stripListPrefix } from '../../utils/noteQuality';
+import { RichInlineText } from '../notes/RichInlineText';
 
 export function VisualOutline({ outline }: { outline: Outline }) {
   const steps = outline.kind === 'steps';
@@ -13,7 +15,7 @@ export function VisualOutline({ outline }: { outline: Outline }) {
         {steps ? 'Step by step' : 'Concept map'} · From your notes
       </figcaption>
       <div className="mx-auto w-fit rounded-xl bg-indigo-500 px-4 py-2 text-center font-display text-sm font-semibold text-white">
-        {outline.title}
+        <RichInlineText text={outline.title} allowHighlight={false} />
       </div>
       <ol className={steps ? 'mx-auto max-w-lg' : 'ml-3 border-l-2 border-indigo-500/45 pt-1'}>
         {outline.nodes.map(({ label, detail }, i) => (
@@ -24,9 +26,13 @@ export function VisualOutline({ outline }: { outline: Outline }) {
               (steps ? 'flex items-start gap-3' : 'ml-5 mt-3')}>
               <span className={'font-display font-semibold text-[var(--accent)] ' + (steps
                 ? 'w-6 shrink-0 rounded-full bg-indigo-500/12 text-center font-mono text-xs' : 'block first-letter:uppercase')}>
-                {label}
+                {steps ? label : <RichInlineText text={stripListPrefix(label)} allowHighlight={false} />}
               </span>
-              {detail && <p className="min-w-0 whitespace-pre-line break-words text-[var(--text-body)]">{detail}</p>}
+              {detail && (
+                <p className="min-w-0 whitespace-pre-line break-words text-[var(--text-body)]">
+                  <RichInlineText text={steps ? stripListPrefix(detail) : detail} allowHighlight={false} />
+                </p>
+              )}
             </div>
           </li>
         ))}

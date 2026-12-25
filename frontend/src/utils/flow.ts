@@ -1,6 +1,7 @@
 import type { ElkEdgeSection, ElkNode } from 'elkjs/lib/elk-api';
 import type { FlowNode, FlowRole } from '../types';
 import { inferFlowRole, stableSeed } from './flowTheme.ts';
+import { stripInlineMarkup } from './noteQuality.ts';
 
 export function wrapLabel(text: string, width: number, measure: (value: string) => number) {
   const lines: string[] = [];
@@ -79,9 +80,9 @@ function getEdgeLabel(node: FlowNode, targetId: string): string {
   const labels = node.edgeLabels;
   if (!labels) return '';
   if (Array.isArray(labels)) {
-    return labels.find((item) => item.target === targetId)?.label?.trim() || '';
+    return stripInlineMarkup(labels.find((item) => item.target === targetId)?.label?.trim() || '');
   }
-  return labels[targetId]?.trim() || '';
+  return stripInlineMarkup(labels[targetId]?.trim() || '');
 }
 
 function hasAnyEdgeLabel(nodes: FlowNode[]): boolean {
@@ -108,12 +109,13 @@ export async function layoutFlow(nodes: FlowNode[], measure: (text: string) => n
     const hasOut = n.targets.some((t) => validTargets.has(t));
     const shared = !hasOut && orderedNodes.filter((v) => v.targets.includes(n.id)).length > 1;
     const role = inferFlowRole(n.label, n.role);
-    const badge = n.badge?.trim() || null;
-    const rawDetail = n.detail?.trim() || '';
+    const cleanLabel = stripInlineMarkup(n.label);
+    const badge = n.badge?.trim() ? stripInlineMarkup(n.badge.trim()) : null;
+    const rawDetail = n.detail?.trim() ? stripInlineMarkup(n.detail.trim()) : '';
     const hasDetail = Boolean(rawDetail);
     const width = root || shared ? 304 : hasBadgeOrDetail(badge, rawDetail) ? 196 : 172;
     const textWidth = width - 48; // Leave room for role icon chip + horizontal breathing room.
-    const title = wrapLabel(n.label, textWidth, measure);
+    const title = wrapLabel(cleanLabel, textWidth, measure);
     const detail = hasDetail ? wrapLabel(rawDetail, width - 28, (t) => measure(t) * 0.85) : [];
     const headerExtra = badge ? 20 : 0;
     const dbExtra = role === 'database' ? 14 : 0;
@@ -129,8 +131,8 @@ export async function layoutFlow(nodes: FlowNode[], measure: (text: string) => n
       tone: root ? 0 : !hasOut && (shared || singleEnd) ? 2 : 1,
       role,
       badge,
-      group: n.group?.trim() || null,
-      seed: stableSeed(n.id + ':' + n.label),
+      group: n.group?.trim() ? stripInlineMarkup(n.group.trim()) : null,
+      seed: stableSeed(n.id + ':' + cleanLabel),
     };
   });
 

@@ -26,5 +26,10 @@ test('stripInlineMarkup cleanly removes bold, code token, and highlight markers'
     stripInlineMarkup('**Upload starts:** Sends `2 MB` to `S3`. ==Result: `400 KB` x 5 chunks!=='),
     'Upload starts: Sends 2 MB to S3. Result: 400 KB x 5 chunks!'
   );
+  assert.equal(
+    stripInlineMarkup('If `` `Samosa` `` and `` `Patties` `` were queried recently, `` `Chai` `` is removed.'),
+    'If Samosa and Patties were queried recently, Chai is removed.'
+  );
+  assert.equal(stripInlineMarkup('x == y and 2 * 3 === 6'), 'x == y and 2 * 3 === 6');
   assert.equal(normalizeTextKey('**Result:** `2 MB` saved'), 'result 2 mb saved');
 });

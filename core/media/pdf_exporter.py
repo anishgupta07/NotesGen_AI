@@ -137,21 +137,31 @@ def _theme_palette(theme: str, style_mode: str) -> Dict[str, Any]:
     }
 
 
-from core.ai.quality import strip_list_prefix
+from core.ai.quality import strip_list_prefix, tokenize_inline
+
+
+def _render_pdf_tokens(tokens: list[tuple], *, dark: bool, in_highlight: bool = False) -> str:
+    code_color = "#FDE68A" if (dark and in_highlight) else ("#451A03" if in_highlight else ("#A5B4FC" if dark else "#4338CA"))
+    hl_bg = "#451A03" if dark else "#FEF08A"
+    hl_fg = "#FDE68A" if dark else "#451A03"
+    parts: list[str] = []
+    for kind, val in tokens:
+        if kind == "text":
+            parts.append(escape(val))
+        elif kind == "code":
+            parts.append(f'<font name="Courier" color="{code_color}">{escape(val)}</font>')
+        elif kind == "bold":
+            parts.append(f"<b>{_render_pdf_tokens(val, dark=dark, in_highlight=in_highlight)}</b>")
+        else:
+            inner = _render_pdf_tokens(val, dark=dark, in_highlight=True)
+            parts.append(f'<font backColor="{hl_bg}" color="{hl_fg}">{inner}</font>')
+    return "".join(parts)
 
 
 def _safe_para_text(text: str, dark: bool = False) -> str:
     clean = (text or "").replace("\r\n", "\n")
     clean = clean.encode("latin-1", "ignore").decode("latin-1")
-    escaped = escape(clean)
-    code_color = "#A5B4FC" if dark else "#4338CA"
-    hl_bg = "#451A03" if dark else "#FEF08A"
-    hl_fg = "#FDE68A" if dark else "#451A03"
-    # Render the lightweight inline markup subset safely into ReportLab XML tags.
-    escaped = re.sub(r"==(.+?)==", rf'<font backColor="{hl_bg}" color="{hl_fg}">\1</font>', escaped)
-    escaped = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escaped)
-    escaped = re.sub(r"`([^`]+)`", rf'<font name="Courier" color="{code_color}">\1</font>', escaped)
-    return escaped.replace("\n", "<br/>")
+    return _render_pdf_tokens(tokenize_inline(clean), dark=dark).replace("\n", "<br/>")
 
 
 def _draw_page_chrome(canvas, doc, palette: Dict[str, Any], title: str):

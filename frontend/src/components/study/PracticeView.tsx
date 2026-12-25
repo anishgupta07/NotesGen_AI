@@ -198,7 +198,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               </div>
 
               <h3 className="font-display text-base font-semibold leading-snug text-[var(--text-primary)]">
-                {q.question}
+                <RichInlineText text={q.question} allowHighlight={false} />
               </h3>
 
               {options.length > 0 ? (
@@ -233,7 +233,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         <span className={`font-mono text-xs font-semibold w-6 h-6 shrink-0 rounded-md flex items-center justify-center transition ${badgeCls}`}>
                           {LETTERS[optIdx] || optIdx + 1}
                         </span>
-                        <span className="text-sm text-[var(--text-primary)]">{opt}</span>
+                        <span className="text-sm text-[var(--text-primary)]">
+                          <RichInlineText text={opt} allowHighlight={false} />
+                        </span>
                       </button>
                     );
                   })}
@@ -266,7 +268,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               {isRevealed && (
                 <div className="p-4 rounded-xl border border-indigo-500/25 bg-indigo-500/[0.06] space-y-2 animate-enter">
                   <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] font-semibold">
-                    AI Explanation &middot; Answer: <span className="text-[var(--emerald)]">{q.correctAnswer}</span>
+                    AI Explanation &middot; Answer: <span className="text-[var(--emerald)]"><RichInlineText text={q.correctAnswer} allowHighlight={false} /></span>
                   </div>
                   <p className="text-xs sm:text-sm text-[var(--text-body)] leading-relaxed"><RichInlineText text={q.explanation} /></p>
                   {options.length === 0 && (

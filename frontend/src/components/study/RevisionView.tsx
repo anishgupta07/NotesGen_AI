@@ -80,7 +80,7 @@ function FlashcardDeck({ cards }: { cards: RevisionItem[] }) {
               Question
             </span>
             <h3 className="font-display text-lg sm:text-xl font-bold max-w-md text-[var(--text-primary)]">
-              {card.front || card.title}
+              <RichInlineText text={card.front || card.title} allowHighlight={false} />
             </h3>
           </div>
           <div className="flashcard-face flashcard-back rounded-2xl p-8 border border-emerald-500/30 bg-emerald-500/[0.08] flex flex-col items-center justify-center text-center">
@@ -142,18 +142,24 @@ function RevisionDetail({ item }: { item: RevisionItem }) {
       <div>
         <FormulaBlock formula={item.formula || item.content} title={item.title} />
         {item.formula && cleanContent && cleanContent !== cleanFormula && (
-          <p className="text-sm text-[var(--text-body)] leading-relaxed">{item.content}</p>
+          <p className="text-sm text-[var(--text-body)] leading-relaxed">
+            <RichInlineText text={item.content} allowHighlight={false} />
+          </p>
         )}
       </div>
     );
   }
   return (
     <div className="border-l-2 border-indigo-500 pl-3.5 py-0.5 space-y-1">
-      <h4 className="font-display text-sm font-semibold text-[var(--text-primary)]">{item.title}</h4>
+      <h4 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+        <RichInlineText text={item.title} allowHighlight={false} />
+      </h4>
       {hasProseLoop(item.content) ? (
         <RepeatedText text={item.content} />
       ) : (
-        <p className="text-sm text-[var(--text-body)] whitespace-pre-line leading-relaxed">{item.content}</p>
+        <p className="text-sm text-[var(--text-body)] whitespace-pre-line leading-relaxed">
+          <RichInlineText text={item.content} allowHighlight={false} />
+        </p>
       )}
       {!!item.rows?.length && item.headers && (
         <div className="mt-2 overflow-x-auto rounded-xl border hairline">
@@ -162,7 +168,7 @@ function RevisionDetail({ item }: { item: RevisionItem }) {
               <tr>
                 {item.headers.map((cell, i) => (
                   <th key={i} className="p-2.5 font-display font-semibold text-[var(--text-primary)] border-b hairline">
-                    {cell}
+                    <RichInlineText text={cell} allowHighlight={false} />
                   </th>
                 ))}
               </tr>
@@ -172,7 +178,7 @@ function RevisionDetail({ item }: { item: RevisionItem }) {
                 <tr key={i} className="border-t hairline">
                   {row.map((cell, j) => (
                     <td key={j} className="p-2.5 text-[var(--text-body)]">
-                      {cell}
+                      <RichInlineText text={cell} allowHighlight={false} />
                     </td>
                   ))}
                 </tr>

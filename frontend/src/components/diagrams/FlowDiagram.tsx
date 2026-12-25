@@ -66,23 +66,23 @@ export function FlowDiagram({ flow, title, theme, generate }: {
   function drawing(expanded: boolean) {
     if (!graph) return <p role="status">{failed ? 'Diagram unavailable. Follow the steps below.' : 'Drawing diagram…'}</p>;
     const { width, height } = graph;
-    const colors = dark ? ['#222326', '#142927', '#1b2638'] : ['#f1f5f9', '#e6faf6', '#eaf2ff'];
-    const ink = dark ? '#f8fafc' : '#152239';
-    const line = dark ? '#969ea9' : '#778599';
+    const colors = dark ? ['#18181E', '#064E3B', '#1E1B4B'] : ['#F3F1EC', '#ECFDF5', '#EEF2FF'];
+    const ink = dark ? '#F4F4F5' : '#18181B';
+    const line = dark ? '#A1A1AA' : '#71717A';
     return <>
-      <div className="mb-2 flex flex-wrap items-center justify-end gap-3 text-xs font-semibold text-[var(--ng-accent)]">
-        <button aria-label="Zoom out" disabled={zoom <= .5} onClick={() => setZoom((z) => z - .25)}><Minus size={16}/></button>
-        <button aria-label="Fit flow" onClick={() => setZoom(1)}>{zoom * 100}%</button>
-        <button aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((z) => z + .25)}><Plus size={16}/></button>
-        <button onClick={() => download(false)}>SVG</button>
-        <button onClick={() => download(true)}>PNG</button>
-        {!expanded && <button aria-label="Expand flow" onClick={() => dialog.current?.showModal()}><Maximize size={16}/></button>}
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-3 font-mono text-xs font-semibold text-[var(--accent)]">
+        <button type="button" aria-label="Zoom out" disabled={zoom <= .5} onClick={() => setZoom((z) => z - .25)} className="disabled:opacity-40 cursor-pointer"><Minus size={15}/></button>
+        <button type="button" aria-label="Fit flow" onClick={() => setZoom(1)} className="cursor-pointer">{Math.round(zoom * 100)}%</button>
+        <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((z) => z + .25)} className="disabled:opacity-40 cursor-pointer"><Plus size={15}/></button>
+        <button type="button" onClick={() => download(false)} className="cursor-pointer">SVG</button>
+        <button type="button" onClick={() => download(true)} className="cursor-pointer">PNG</button>
+        {!expanded && <button type="button" aria-label="Expand flow" onClick={() => dialog.current?.showModal()} className="cursor-pointer"><Maximize size={15}/></button>}
       </div>
-      <div className="overflow-auto rounded-xl" style={{ maxHeight: expanded ? '80vh' : '65vh' }}>
+      <div className="overflow-auto rounded-xl border hairline" style={{ maxHeight: expanded ? '80vh' : '65vh' }}>
         <div className="mx-auto" style={{ width: 'min(' + 100 * zoom + '%, ' + width! * zoom + 'px)', minWidth: width! * .75 * zoom }}>
           <svg ref={expanded ? undefined : svg} width={width} height={height} viewBox={'0 0 ' + width + ' ' + height}
-            className="h-auto w-full" role="img" aria-label={title} fontFamily="Arial, sans-serif">
-            <rect width={width} height={height} fill={dark ? '#18191b' : '#fafcff'} />
+            className="h-auto w-full" role="img" aria-label={title} fontFamily="Inter, sans-serif">
+            <rect width={width} height={height} fill={dark ? '#111115' : '#FAF9F6'} />
             {graph.edges?.map(e => e.sections?.map(s => {
               const points = [s.startPoint, ...(s.bendPoints || []), s.endPoint];
               const { x, y } = s.endPoint;
@@ -92,7 +92,7 @@ export function FlowDiagram({ flow, title, theme, generate }: {
               </g>;
             }))}
             {graph.children?.map(n => <g key={n.id} transform={'translate(' + n.x + ' ' + n.y + ')'}>
-              <rect width={n.width} height={n.height} rx="12" fill={colors[n.tone]} stroke={['#64748b','#0d9488','#3982ed'][n.tone]} strokeWidth="2"/>
+              <rect width={n.width} height={n.height} rx="12" fill={colors[n.tone]} stroke={['#71717A','#10B981','#6366F1'][n.tone]} strokeWidth="1.8"/>
               {[...n.title, ...n.detail].map((label, i) => <text key={i} x={n.width / 2} y={34 + i * 20}
                 fill={ink} textAnchor="middle" fontSize={i < n.title.length ? 16 : 14}
                 fontWeight={i < n.title.length ? 700 : 400}>{label}</text>)}
@@ -103,14 +103,14 @@ export function FlowDiagram({ flow, title, theme, generate }: {
     </>;
   }
 
-  return <figure className="my-4 min-w-0 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-4">
-    <figcaption className="mb-2 font-semibold">{title}</figcaption>
+  return <figure className="my-4 min-w-0 rounded-2xl elevated-card p-4 border-l-4 border-l-indigo-500">
+    <figcaption className="mb-2 font-display font-semibold text-sm">{title}</figcaption>
     {drawing(false)}
-    <dialog aria-label={title} ref={dialog} className="m-auto w-[96vw] rounded-2xl bg-[var(--ng-surface)] p-5 text-inherit backdrop:bg-black/70">
-      <button className="float-left" aria-label="Close expanded flow" onClick={() => dialog.current?.close()}><X size={18}/></button>
+    <dialog aria-label={title} ref={dialog} className="m-auto w-[96vw] rounded-2xl elevated-card bg-[var(--bg-card-solid)] p-5 text-inherit backdrop:bg-black/70">
+      <button type="button" className="float-left cursor-pointer" aria-label="Close expanded flow" onClick={() => dialog.current?.close()}><X size={18}/></button>
       {drawing(true)}
     </dialog>
-    <ol className="my-3 list-decimal space-y-1 pl-5 text-sm leading-6 marker:font-semibold marker:text-[var(--ng-accent)]">
+    <ol className="my-3 list-decimal space-y-1 pl-5 text-sm leading-6 text-[var(--text-body)] marker:font-semibold marker:text-[var(--accent)]">
       {flow.steps.map((s, i) => <li key={i}>{s}</li>)}
     </ol>
     {generate && <FlowAction generate={generate} redraw />}

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, Flag, HelpCircle } from 'lucide-react';
+import { Clock, Flag } from 'lucide-react';
 import { PracticeAttempt, PracticeQuestion } from '../../types';
 import { formatSeconds } from '../../utils/formatTime';
 
@@ -16,6 +16,21 @@ interface PracticeViewProps {
   onSeekTimestamp?: (seconds: number) => void;
 }
 
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+function matchesAnswer(selected: string, correct: string, options: string[]): boolean {
+  const s = selected.trim().toLowerCase();
+  const c = correct.trim().toLowerCase();
+  if (!s) return false;
+  if (s === c) return true;
+  // Support letter-only correctAnswer values (e.g. "B" matching option index 1)
+  if (/^[a-f]$/.test(c)) {
+    const idx = c.charCodeAt(0) - 97;
+    if (options[idx] && options[idx].trim().toLowerCase() === s) return true;
+  }
+  return false;
+}
+
 export const PracticeView: React.FC<PracticeViewProps> = ({
   questions,
   attempts,
@@ -25,8 +40,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [needsRev, setNeedsRev] = useState<Record<string, boolean>>({});
+  const [hideSaved, setHideSaved] = useState(false);
 
   const latestAttemptByQ = useMemo(() => {
+    if (hideSaved) return {};
     const map: Record<string, PracticeAttempt> = {};
     for (const a of attempts) {
       if (!map[a.question_id]) {
@@ -34,133 +51,188 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       }
     }
     return map;
-  }, [attempts]);
+  }, [attempts, hideSaved]);
 
   const stats = useMemo(() => {
     const attemptedCount = Object.keys(latestAttemptByQ).length;
     const correctCount = Object.values(latestAttemptByQ).filter((a) => a.is_correct).length;
-    const revisionCount = Object.values(latestAttemptByQ).filter((a) => a.needs_revision).length;
-    return { attemptedCount, correctCount, revisionCount };
+    const accuracy = attemptedCount ? Math.round((correctCount / attemptedCount) * 100) : 0;
+    return { attemptedCount, correctCount, accuracy };
   }, [latestAttemptByQ]);
 
   const handleCheckAnswer = async (q: PracticeQuestion, overrideCorrect?: boolean) => {
-    const userAns = (answers[q.id] || '').trim();
+    const past = latestAttemptByQ[q.id];
+    const options =
+      q.type === 'true_false' && (!q.options || q.options.length === 0)
+        ? ['True', 'False']
+        : q.options || [];
+    const userAns = (answers[q.id] ?? past?.selected_answer ?? '').trim();
     const isMcqOrTf = q.type === 'mcq' || q.type === 'true_false';
-    const isCorrect =
-      typeof overrideCorrect === 'boolean'
-        ? overrideCorrect
-        : isMcqOrTf
-        ? userAns.toLowerCase() === q.correctAnswer.trim().toLowerCase()
-        : userAns.length > 0;
 
-    await onSubmitAttempt({
-      question_id: q.id,
-      concept_id: q.conceptId || undefined,
-      selected_answer: userAns || undefined,
-      is_correct: isCorrect,
-      needs_revision: needsRev[q.id] ?? !isCorrect,
-    });
+    if (isMcqOrTf || typeof overrideCorrect === 'boolean') {
+      const isCorrect =
+        typeof overrideCorrect === 'boolean'
+          ? overrideCorrect
+          : matchesAnswer(userAns, q.correctAnswer, options);
+      setHideSaved(false);
+      await onSubmitAttempt({
+        question_id: q.id,
+        concept_id: q.conceptId || undefined,
+        selected_answer: userAns || undefined,
+        is_correct: isCorrect,
+        needs_revision: needsRev[q.id] ?? !isCorrect,
+      });
+    }
     setRevealed((prev) => ({ ...prev, [q.id]: true }));
+  };
+
+  const resetLocal = () => {
+    setAnswers({});
+    setRevealed({});
+    setNeedsRev({});
+    setHideSaved(true);
   };
 
   if (questions.length === 0) {
     return (
-      <div className="rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-8 text-center text-sm text-[var(--ng-muted)]">
-        No practice questions were attached to this lecture. Try asking the Doubt Tutor in the right panel to test yourself!
+      <div className="elevated-card rounded-2xl p-8 text-center text-sm text-[var(--text-muted)]">
+        No practice questions were attached to this lecture. Try asking AI in the Study Companion to quiz yourself!
       </div>
     );
   }
 
   return (
-    <div className="ng-enter space-y-5">
+    <div className="space-y-5 animate-enter text-[var(--text-primary)]">
+      {/* KPI Pills */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-serif font-bold text-[var(--ng-text)]">Active Recall & Practice</h2>
-          <p className="text-xs text-[var(--ng-muted)]">
-            Attempt each question before revealing the explanation. Weak areas are flagged for revision.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 text-xs bg-[var(--ng-surface)] border border-[var(--ng-border)] px-3.5 py-2 rounded-xl">
-          <span>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+          <span className="px-3 py-1.5 rounded-full elevated-card tabular-nums">
             Attempted: <strong>{stats.attemptedCount}/{questions.length}</strong>
           </span>
-          <span className="text-[var(--ng-learning)]">
+          <span className="px-3 py-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 text-[var(--emerald)] tabular-nums">
             Correct: <strong>{stats.correctCount}</strong>
           </span>
-          {stats.revisionCount > 0 && (
-            <span className="text-indigo-600">
-              Needs Revision: <strong>{stats.revisionCount}</strong>
-            </span>
-          )}
+          <span className="px-3 py-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 text-[var(--accent)] tabular-nums">
+            Accuracy: <strong>{stats.accuracy}%</strong>
+          </span>
         </div>
+
+        {(stats.attemptedCount > 0 || Object.keys(revealed).length > 0) && (
+          <button
+            type="button"
+            onClick={resetLocal}
+            className="px-3 py-1.5 rounded-lg border hairline text-xs font-medium text-[var(--text-body)] hover:bg-[var(--bg-hover)] transition cursor-pointer"
+          >
+            Reset Quiz
+          </button>
+        )}
       </div>
 
-      <div className="space-y-4">
+      {/* Question Cards */}
+      <div className="space-y-5">
         {questions.map((q, idx) => {
           const past = latestAttemptByQ[q.id];
-          const isRevealed = revealed[q.id] || !!past;
+          const isRevealed = Boolean(revealed[q.id] || past);
           const selected = answers[q.id] ?? past?.selected_answer ?? '';
           const options =
             q.type === 'true_false' && (!q.options || q.options.length === 0)
               ? ['True', 'False']
               : q.options || [];
+          const isFlagged = needsRev[q.id] ?? past?.needs_revision ?? false;
+          const glowClass = past
+            ? past.is_correct
+              ? 'glow-correct'
+              : 'glow-wrong'
+            : '';
 
           return (
             <div
               key={q.id}
-              className="rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-5 space-y-3"
+              className={`elevated-card rounded-2xl p-5 space-y-4 transition-all ${glowClass}`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    Q{idx + 1} · {q.type.replace('_', ' ')}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                  <span className="font-semibold text-[var(--accent)] uppercase">
+                    Q{idx + 1} &middot; {q.type.replace('_', ' ')}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--ng-surface-alt)] text-[var(--ng-muted)] capitalize">
+                  <span className="px-2 py-0.5 rounded-full border hairline capitalize text-[var(--text-body)]">
                     {q.difficulty}
                   </span>
-                  {q.conceptTitle && (
-                    <span className="text-[var(--ng-muted)]">· {q.conceptTitle}</span>
+                  {typeof q.timestamp === 'number' && onSeekTimestamp && (
+                    <button
+                      type="button"
+                      onClick={() => onSeekTimestamp(q.timestamp!)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-500/12 text-[var(--accent)] hover:bg-indigo-500/20 cursor-pointer transition"
+                    >
+                      <Clock className="w-3 h-3" />
+                      {formatSeconds(q.timestamp)}
+                    </button>
                   )}
                 </div>
 
-                {typeof q.timestamp === 'number' && onSeekTimestamp && (
-                  <button
-                    type="button"
-                    onClick={() => onSeekTimestamp(q.timestamp!)}
-                    className="inline-flex items-center gap-1 font-mono text-[var(--ng-accent)] hover:underline cursor-pointer"
-                  >
-                    <Clock className="w-3 h-3" />
-                    {formatSeconds(q.timestamp)}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextVal = !isFlagged;
+                    setNeedsRev((prev) => ({ ...prev, [q.id]: nextVal }));
+                    if (past) {
+                      void onSubmitAttempt({
+                        question_id: q.id,
+                        concept_id: q.conceptId || undefined,
+                        selected_answer: selected || undefined,
+                        is_correct: past.is_correct,
+                        needs_revision: nextVal,
+                      });
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                    isFlagged
+                      ? 'border-amber-500/40 bg-amber-500/12 text-[var(--amber)]'
+                      : 'hairline text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Flag className="w-3 h-3" />
+                  <span>{isFlagged ? 'Flagged' : 'Flag for Revision'}</span>
+                </button>
               </div>
 
-              <p className="text-sm md:text-[15px] font-medium text-[var(--ng-text)] leading-relaxed">
+              <h3 className="font-display text-base font-semibold leading-snug text-[var(--text-primary)]">
                 {q.question}
-              </p>
+              </h3>
 
               {options.length > 0 ? (
                 <div className="space-y-2">
-                  {options.map((opt) => {
+                  {options.map((opt, optIdx) => {
                     const isSelected = selected === opt;
-                    const isRightOpt = opt.trim().toLowerCase() === q.correctAnswer.trim().toLowerCase();
-                    let cls = 'border-[var(--ng-border)] bg-[var(--ng-bg)] hover:border-[var(--ng-accent)]/50';
+                    const isRightOpt = matchesAnswer(opt, q.correctAnswer, options);
+                    let cls = 'hairline bg-[var(--bg-subtle)] hover:border-indigo-500/50';
+                    let badgeCls = 'bg-[var(--bg-hover)] text-[var(--text-body)]';
+
                     if (isRevealed) {
-                      if (isRightOpt) cls = 'border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300';
-                      else if (isSelected) cls = 'border-red-500 bg-red-500/10 text-red-700 dark:text-red-300';
+                      if (isRightOpt) {
+                        cls = 'border-emerald-500 bg-emerald-500/12';
+                        badgeCls = 'bg-emerald-500 text-white';
+                      } else if (isSelected) {
+                        cls = 'border-rose-500 bg-rose-500/12';
+                        badgeCls = 'bg-rose-500 text-white';
+                      }
                     } else if (isSelected) {
-                      cls = 'border-[var(--ng-accent)] bg-[var(--ng-accent)]/10';
+                      cls = 'border-indigo-500 bg-indigo-500/10';
+                      badgeCls = 'bg-indigo-500 text-white';
                     }
 
                     return (
                       <button
-                        key={opt}
+                        key={optIdx}
                         type="button"
+                        disabled={isRevealed && Boolean(past)}
                         onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt }))}
-                        className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs md:text-sm transition cursor-pointer ${cls}`}
+                        className={`w-full flex items-center gap-3 text-left px-4 py-3 rounded-xl border transition cursor-pointer disabled:cursor-default ${cls}`}
                       >
-                        {opt}
+                        <span className={`font-mono text-xs font-semibold w-6 h-6 shrink-0 rounded-md flex items-center justify-center transition ${badgeCls}`}>
+                          {LETTERS[optIdx] || optIdx + 1}
+                        </span>
+                        <span className="text-sm text-[var(--text-primary)]">{opt}</span>
                       </button>
                     );
                   })}
@@ -170,82 +242,48 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   rows={3}
                   value={selected}
                   onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                  placeholder="Write your attempt in your own words before checking the answer..."
-                  className="w-full rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg)] p-3 text-xs md:text-sm outline-none focus:border-[var(--ng-accent)]"
+                  placeholder="Write your attempt in your own words before revealing the answer..."
+                  className="w-full rounded-xl border hairline bg-[var(--bg-subtle)] p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-indigo-500 transition"
                 />
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleCheckAnswer(q)}
-                    disabled={!selected.trim()}
-                    className="px-4 py-1.5 rounded-xl bg-[var(--ng-button)] hover:bg-[var(--ng-accent-hover)] disabled:opacity-40 text-white text-xs font-semibold transition cursor-pointer"
-                  >
-                    {isRevealed ? 'Save Attempt' : 'Check & Reveal'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextVal = !(needsRev[q.id] ?? past?.needs_revision ?? false);
-                      setNeedsRev((prev) => ({ ...prev, [q.id]: nextVal }));
-                      if (isRevealed) {
-                        onSubmitAttempt({
-                          question_id: q.id,
-                          concept_id: q.conceptId || undefined,
-                          selected_answer: selected || undefined,
-                          is_correct: past?.is_correct ?? false,
-                          needs_revision: nextVal,
-                        });
-                      }
-                    }}
-                    className={`px-3 py-1.5 rounded-xl border text-xs flex items-center gap-1 cursor-pointer transition ${
-                      needsRev[q.id] ?? past?.needs_revision
-                        ? 'border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
-                        : 'border-[var(--ng-border)] text-[var(--ng-muted)]'
-                    }`}
-                  >
-                    <Flag className="w-3 h-3" />
-                    <span>Needs Revision</span>
-                  </button>
-                </div>
-
-                {past && (
-                  <span
-                    className={`inline-flex items-center gap-1 text-xs font-medium ${
-                      past.is_correct ? 'text-[var(--ng-learning)]' : 'text-red-500'
-                    }`}
-                  >
-                    {past.is_correct ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {past.is_correct ? 'Marked Correct' : 'Review Recommended'}
-                  </span>
-                )}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleCheckAnswer(q)}
+                  disabled={!selected.trim() || (isRevealed && Boolean(past))}
+                  className={`px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:cursor-default ${
+                    isRevealed && past
+                      ? 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
+                      : 'bg-indigo-500 hover:bg-indigo-600 disabled:opacity-40 text-white'
+                  }`}
+                >
+                  {isRevealed && past ? 'Checked' : 'Check Answer'}
+                </button>
               </div>
 
               {isRevealed && (
-                <div className="ng-enter mt-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-1.5 text-xs md:text-sm">
-                  <div className="font-semibold text-emerald-800 dark:text-emerald-300">
-                    Answer: {q.correctAnswer}
+                <div className="p-4 rounded-xl border border-indigo-500/25 bg-indigo-500/[0.06] space-y-2 animate-enter">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] font-semibold">
+                    AI Explanation &middot; Answer: <span className="text-[var(--emerald)]">{q.correctAnswer}</span>
                   </div>
-                  <p className="text-[var(--ng-text)] leading-relaxed">{q.explanation}</p>
+                  <p className="text-xs sm:text-sm text-[var(--text-body)] leading-relaxed">{q.explanation}</p>
                   {options.length === 0 && (
                     <div className="flex items-center gap-2 pt-1.5">
-                      <span className="text-[11px] text-[var(--ng-muted)]">Self-grade:</span>
+                      <span className="font-mono text-[10px] text-[var(--text-muted)] uppercase">Self-grade:</span>
                       <button
                         type="button"
-                        onClick={() => handleCheckAnswer(q, true)}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] cursor-pointer"
+                        onClick={() => void handleCheckAnswer(q, true)}
+                        className="px-3 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/12 text-[var(--emerald)] text-xs font-semibold hover:bg-emerald-500/20 cursor-pointer transition"
                       >
                         Got it right
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleCheckAnswer(q, false)}
-                        className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] cursor-pointer"
+                        onClick={() => void handleCheckAnswer(q, false)}
+                        className="px-3 py-1 rounded-lg border border-amber-500/30 bg-amber-500/12 text-[var(--amber)] text-xs font-semibold hover:bg-amber-500/20 cursor-pointer transition"
                       >
-                        Need more practice
+                        Need practice
                       </button>
                     </div>
                   )}

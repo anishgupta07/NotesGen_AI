@@ -36,7 +36,7 @@ export function WebDiagrams({ title, saved, onSave }: Props) {
   const button = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--ng-accent)] hover:bg-[var(--ng-surface-alt)] cursor-pointer';
   return (
     <div className="min-w-0 space-y-2">
-      <figure className="overflow-hidden rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)]">
+      <figure className="overflow-hidden rounded-2xl elevated-card">
         {broken !== shown.image ? (
           <a href={shown.image} target="_blank" rel="noopener noreferrer" className="block bg-white p-2">
             <img src={shown.image} alt={shown.title} loading="lazy" referrerPolicy="no-referrer"

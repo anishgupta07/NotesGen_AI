@@ -7,25 +7,25 @@ import { cleanDiagram, diagramLabel, type Outline } from '../../utils/diagram';
 export function VisualOutline({ outline }: { outline: Outline }) {
   const steps = outline.kind === 'steps';
   return (
-    <figure className="my-4 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface-alt)] p-4">
-      <figcaption className="mb-3 text-center text-xs font-semibold tracking-wide text-[var(--ng-muted)]">
+    <figure className="my-4 rounded-2xl border hairline bg-[var(--bg-subtle)] p-4">
+      <figcaption className="mb-3 text-center font-mono text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
         {steps ? 'Step by step' : 'Concept map'} · From your notes
       </figcaption>
-      <div className="mx-auto w-fit rounded-xl bg-[var(--ng-button)] px-4 py-2 text-center text-sm font-semibold text-white">
+      <div className="mx-auto w-fit rounded-xl bg-indigo-500 px-4 py-2 text-center font-display text-sm font-semibold text-white">
         {outline.title}
       </div>
-      <ol className={steps ? 'mx-auto max-w-lg' : 'ml-3 border-l-2 border-[var(--ng-accent)]/50 pt-1'}>
+      <ol className={steps ? 'mx-auto max-w-lg' : 'ml-3 border-l-2 border-indigo-500/45 pt-1'}>
         {outline.nodes.map(({ label, detail }, i) => (
           <li key={i} className="relative">
-            {steps ? <ArrowDown aria-hidden className="mx-auto my-1 h-5 text-[var(--ng-accent)]" /> :
-              <span aria-hidden className="absolute top-5 w-5 border-t-2 border-[var(--ng-accent)]/50" />}
-            <div className={'rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-3 text-sm leading-6 ' +
+            {steps ? <ArrowDown aria-hidden className="mx-auto my-1 h-5 text-[var(--accent)]" /> :
+              <span aria-hidden className="absolute top-5 w-5 border-t-2 border-indigo-500/45" />}
+            <div className={'rounded-xl border hairline bg-[var(--bg-card)] p-3 text-sm leading-6 ' +
               (steps ? 'flex items-start gap-3' : 'ml-5 mt-3')}>
-              <span className={'font-semibold text-[var(--ng-accent)] ' + (steps
-                ? 'w-6 shrink-0 rounded-full bg-[var(--ng-surface-alt)] text-center' : 'block first-letter:uppercase')}>
+              <span className={'font-display font-semibold text-[var(--accent)] ' + (steps
+                ? 'w-6 shrink-0 rounded-full bg-indigo-500/12 text-center font-mono text-xs' : 'block first-letter:uppercase')}>
                 {label}
               </span>
-              {detail && <p className="min-w-0 whitespace-pre-line break-words">{detail}</p>}
+              {detail && <p className="min-w-0 whitespace-pre-line break-words text-[var(--text-body)]">{detail}</p>}
             </div>
           </li>
         ))}
@@ -67,19 +67,19 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
         sequence: { wrap: true, actorMargin: 36 },
         htmlLabels: false, theme: 'base',
         themeVariables: theme === 'dark' ? {
-          darkMode: true, background: '#111c2e', primaryColor: '#12385e',
-          primaryTextColor: '#e2efff', primaryBorderColor: '#599bda',
-          secondaryColor: '#12463f', tertiaryColor: '#202e47',
-          lineColor: '#99b3ce', textColor: '#e2efff', edgeLabelBackground: '#182941',
-          clusterBkg: '#1c2b41', clusterBorder: '#426084',
-          actorBkg: '#102945', actorTextColor: '#e2efff', actorBorder: '#599bda',
-          actorLineColor: '#748eab', signalColor: '#c9dcf5', signalTextColor: '#e2efff',
-          labelBoxBkgColor: '#18344f', labelTextColor: '#e2efff', loopTextColor: '#e2efff',
+          darkMode: true, background: '#111115', primaryColor: '#1E1B4B',
+          primaryTextColor: '#F4F4F5', primaryBorderColor: '#6366F1',
+          secondaryColor: '#064E3B', tertiaryColor: '#18181E',
+          lineColor: '#71717A', textColor: '#F4F4F5', edgeLabelBackground: '#18181E',
+          clusterBkg: '#18181E', clusterBorder: '#272732',
+          actorBkg: '#18181E', actorTextColor: '#F4F4F5', actorBorder: '#6366F1',
+          actorLineColor: '#52525B', signalColor: '#A1A1AA', signalTextColor: '#F4F4F5',
+          labelBoxBkgColor: '#1E1B4B', labelTextColor: '#F4F4F5', loopTextColor: '#F4F4F5',
         } : {
-          background: '#ffffff', primaryColor: '#e4efff', primaryTextColor: '#122643',
-          primaryBorderColor: '#4673b8', secondaryColor: '#dff7f2', tertiaryColor: '#f1f5fc',
-          lineColor: '#526889', edgeLabelBackground: '#f1f5fc', textColor: '#122643',
-          actorBkg: '#e4efff', actorTextColor: '#122643', actorBorder: '#4673b8',
+          background: '#FFFFFF', primaryColor: '#EEF2FF', primaryTextColor: '#18181B',
+          primaryBorderColor: '#4F46E5', secondaryColor: '#ECFDF5', tertiaryColor: '#F3F1EC',
+          lineColor: '#71717A', edgeLabelBackground: '#F3F1EC', textColor: '#18181B',
+          actorBkg: '#EEF2FF', actorTextColor: '#18181B', actorBorder: '#4F46E5',
         },
       });
       const { svg } = await mermaid.render('ng-diagram-' + id, source);
@@ -95,8 +95,8 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
       // Style by geometry locally, without allowing model-supplied CSS directives.
       if (/^(flowchart|graph)\b/.test(source)) {
         root.querySelectorAll<SVGElement>('.node polygon, .node path.label-container').forEach(shape => {
-          shape.style.stroke = shape.tagName === 'polygon' ? '#9874ed' : '#14b8a6';
-          shape.style.strokeWidth = '2px';
+          shape.style.stroke = shape.tagName === 'polygon' ? '#F59E0B' : '#10B981';
+          shape.style.strokeWidth = '1.8px';
         });
       }
       root.removeAttribute('width');
@@ -119,24 +119,24 @@ export const DiagramBlock: React.FC<DiagramBlockProps> = ({ code, title, theme =
   }
 
   return (
-    <figure className="my-4 min-w-0 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-4">
+    <figure className="my-4 min-w-0 rounded-2xl elevated-card p-4 border-l-4 border-l-indigo-500">
       <figcaption className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
-        <span className="min-w-0 break-words">
-          <span className="block text-[11px] uppercase tracking-wider text-[var(--ng-accent)]">{diagramLabel(source)}</span>
+        <span className="min-w-0 break-words font-display">
+          <span className="block font-mono text-[10px] uppercase tracking-wider text-[var(--accent)]">{diagramLabel(source)}</span>
           {title}
         </span>
-        {image && <div className="flex shrink-0 items-center gap-2 text-[var(--ng-accent)]">
-          <button type="button" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((z) => z - 0.25)}><Minus size={16} /></button>
-          <button type="button" aria-label="Reset zoom" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
-          <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((z) => z + 0.25)}><Plus size={16} /></button>
+        {image && <div className="flex shrink-0 items-center gap-2 font-mono text-xs text-[var(--accent)]">
+          <button type="button" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((z) => z - 0.25)} className="p-1 rounded hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer"><Minus size={14} /></button>
+          <button type="button" aria-label="Reset zoom" onClick={() => setZoom(1)} className="cursor-pointer">{Math.round(zoom * 100)}%</button>
+          <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((z) => z + 0.25)} className="p-1 rounded hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer"><Plus size={14} /></button>
         </div>}
       </figcaption>
       {image ? (
-        <div className="overflow-x-auto rounded-xl bg-[var(--ng-surface-alt)] p-3">
+        <div className="overflow-x-auto rounded-xl bg-[var(--bg-subtle)] border hairline p-3">
           <img src={image.url} alt={title || 'Lecture diagram'} onError={() => setFailed(true)}
             style={{ width: `min(${image.width * zoom}px, ${zoom * 100}%)`, maxWidth: 'none' }} className="mx-auto h-auto" />
         </div>
-      ) : <p role="status" className="text-sm text-[var(--ng-muted)]">Drawing diagram…</p>}
+      ) : <p role="status" className="text-sm text-[var(--text-muted)]">Drawing diagram…</p>}
     </figure>
   );
 };

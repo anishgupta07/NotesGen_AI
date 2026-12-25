@@ -445,7 +445,7 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
   const style = isProblemContext ? TONE_MAP.definition : (TONE_MAP[block.type] || TONE_MAP.observation);
   const isAnalogyCard = block.type === 'analogy' || block.type === 'intuition';
   const hasBody = Boolean(block.content?.trim() || block.items?.length);
-  if (!hasBody && !block.title) return null;
+  if (!hasBody) return null;
 
   return (
     <div

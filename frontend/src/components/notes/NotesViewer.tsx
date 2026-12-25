@@ -42,31 +42,51 @@ export type CenterTab = 'understand' | 'revise' | 'practice' | 'source';
  */
 function mergeConceptBlocks(blocks: ContentBlockType[]): { block: ContentBlockType; index: number }[] {
   const merged: { block: ContentBlockType; index: number }[] = [];
+  const shellTypes = new Set([
+    'definition', 'observation', 'intuition', 'analogy', 'example',
+    'warning', 'key_takeaway', 'solution', 'comparison',
+  ]);
+  const mergeTargets = new Set([
+    'paragraph', 'bullet_list', 'step_list', 'definition', 'observation', 'intuition', 'example',
+  ]);
+
   for (let i = 0; i < blocks.length; i++) {
     const curr = blocks[i];
-    const next = blocks[i + 1];
     const currEmpty = !curr.content?.trim() && !curr.items?.length && !curr.rows?.length && !curr.flow;
-    const isCardShell =
-      currEmpty &&
-      curr.title &&
-      ['definition', 'observation', 'intuition', 'analogy', 'example', 'warning', 'key_takeaway', 'solution', 'comparison'].includes(curr.type);
 
-    if (isCardShell && next && ['paragraph', 'bullet_list', 'step_list'].includes(next.type)) {
-      merged.push({
-        index: i + 1,
-        block: {
-          ...next,
-          type: curr.type,
-          title: curr.title,
-          sourceType: curr.sourceType !== 'instructor' ? curr.sourceType : next.sourceType,
-          startTime: curr.startTime ?? next.startTime,
-          endTime: curr.endTime ?? next.endTime,
-        },
-      });
-      i++;
+    if (currEmpty && curr.title && shellTypes.has(curr.type)) {
+      // Skip any intervening empty source_reference shell to find the matching prose/list body.
+      let targetIdx = i + 1;
+      let carrierTs = curr.startTime;
+      while (
+        targetIdx < blocks.length &&
+        blocks[targetIdx].type === 'source_reference' &&
+        !blocks[targetIdx].content?.trim()
+      ) {
+        carrierTs = carrierTs ?? blocks[targetIdx].startTime;
+        targetIdx++;
+      }
+      const next = blocks[targetIdx];
+      if (next && mergeTargets.has(next.type)) {
+        merged.push({
+          index: targetIdx,
+          block: {
+            ...next,
+            type: curr.type,
+            title: curr.title,
+            sourceType: curr.sourceType !== 'instructor' ? curr.sourceType : next.sourceType,
+            startTime: carrierTs ?? next.startTime,
+            endTime: curr.endTime ?? next.endTime,
+          },
+        });
+        i = targetIdx;
+        continue;
+      }
+      // Drop unattached empty titled card shells instead of rendering blank bordered boxes.
       continue;
     }
 
+    const next = blocks[i + 1];
     if (curr.type === 'source_reference' && currEmpty && typeof curr.startTime === 'number' && next) {
       merged.push({ index: i + 1, block: { ...next, startTime: next.startTime ?? curr.startTime } });
       i++;

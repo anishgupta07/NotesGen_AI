@@ -1,75 +1,236 @@
-.ng-home { position: relative; isolation: isolate; }
-.ng-home::before {
-  content: ""; position: absolute; inset: 0 0 auto; height: 360px; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse at 36% 36%, #5987ff18, transparent 56%),
-              radial-gradient(ellipse at 65% 40%, #31dac411, transparent 48%);
+/* Drifting Ambient Mesh Glow (from notesgen_ai.html) */
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
 }
-.ng-emphasis { position: relative; white-space: nowrap; }
-.ng-emphasis::after {
-  content: ""; position: absolute; inset: auto 2% -5% 1%; height: .16em;
-  border-top: .075em solid var(--ng-learning); border-radius: 55%; transform-origin: left;
-  rotate: -1deg; opacity: .8;
+
+.ambient-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(100px);
 }
-.ng-signal { display: inline-flex; gap: 2px; align-items: center; color: var(--ng-learning); }
-.ng-signal i { height: 13px; width: 2px; border-radius: 3px; background: currentColor; }
-.ng-signal i:nth-of-type(odd) { height: 7px; }
-.ng-signal i:nth-of-type(3n) { height: 10px; }
-.ng-signal svg:last-child { margin-left: 2px; }
+
+.orb-1 {
+  top: -14%;
+  left: 10%;
+  width: 520px;
+  height: 420px;
+  background: var(--glow-indigo);
+}
+
+.orb-2 {
+  top: 8%;
+  right: 6%;
+  width: 460px;
+  height: 380px;
+  background: var(--glow-cyan);
+}
+
+.orb-3 {
+  bottom: -12%;
+  left: 34%;
+  width: 480px;
+  height: 340px;
+  background: var(--glow-emerald);
+}
+
+/* Equalizer bars */
+.eq-bar {
+  transform-origin: bottom;
+}
+
+/* Slide-Over Companion Drawer */
+.drawer-panel {
+  transform: translateX(100%);
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.drawer-panel.is-open {
+  transform: translateX(0);
+}
+
+/* 3D Flashcard Flip */
+.perspective-1000 {
+  perspective: 1000px;
+}
+.flashcard-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+.flashcard-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
+/* Glow Feedback for Practice */
+.glow-correct {
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.55), 0 0 28px -8px rgba(16, 185, 129, 0.4);
+}
+.glow-wrong {
+  box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.55), 0 0 28px -8px rgba(244, 63, 94, 0.4);
+}
+
+/* Mascot floating badge motion */
+.animate-float-b1 {
+  animation: floatBadge1 3.6s ease-in-out infinite;
+}
+.animate-float-b2 {
+  animation: floatBadge2 4.1s ease-in-out infinite -1.2s;
+}
+.animate-float-b3 {
+  animation: floatBadge1 4.5s ease-in-out infinite -2.1s;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .ng-workspace { transition: background-color .25s, color .25s; }
-  .ng-enter, .ng-library > h2, .ng-home > :first-child > *, .ng-home > form, .ng-home > section,
-  .ng-cards > *, .ng-dialog > div, .ng-message:last-child {
-    animation: ng-arrive .32s cubic-bezier(.2,.72,.25,1) backwards;
+  .ambient-orb {
+    animation: drift 18s ease-in-out infinite alternate;
   }
-  .ng-home > :first-child > h1, .ng-cards > :nth-child(2) { animation-delay: 45ms; }
-  .ng-home > :first-child > p, .ng-cards > :nth-child(3) { animation-delay: 90ms; }
-  .ng-home > form, .ng-cards > :nth-child(n+4) { animation-delay: 135ms; }
-  .ng-home > section { animation-delay: 190ms; }
-  .ng-fade, .ng-dialog, .ng-library { animation: ng-fade .2s ease-out; }
-  .ng-pop, .ng-workspace :is([aria-pressed=true], [aria-current=page]) > svg {
-    animation: ng-pop .36s ease-out;
+  .orb-2 {
+    animation-delay: -6s;
   }
-  .ng-emphasis::after { animation: ng-draw .58s .32s ease-out backwards; }
-  .ng-home::before { animation: ng-glow 7s ease-in-out infinite alternate; }
-  .ng-signal i { animation: ng-wave 2.8s ease-in-out infinite; }
-  .ng-signal i:nth-child(3) { animation-delay: .09s; }
-  .ng-signal i:nth-child(4) { animation-delay: .18s; }
-  .ng-signal i:nth-child(5) { animation-delay: .27s; }
-  .ng-signal i:nth-child(6) { animation-delay: .36s; }
-  .ng-signal i:nth-child(7) { animation-delay: .45s; }
-  .ng-signal i:nth-child(8) { animation-delay: .54s; }
-  .ng-signal svg:last-child { animation: ng-note 2.8s .72s ease-in-out infinite; }
-  .ng-home > form, .ng-cards > *, .ng-workspace :where(button, input, textarea, select) {
-    transition: background-color .18s, border-color .18s, box-shadow .22s, color .18s, scale .15s, translate .18s;
+  .orb-3 {
+    animation-delay: -11s;
   }
-  .ng-home > form:focus-within {
-    border-color: var(--ng-accent);
-    box-shadow: 0 0 0 4px #528aff12, 0 12px 32px #081e480d;
+  .eq-bar {
+    animation: eqBar 1.1s ease-in-out infinite;
   }
-  .ng-workspace button:enabled:active { scale: .97; }
-  .ng-workspace nav button svg, .ng-workspace button .lucide-settings,
-  .ng-home button .lucide-sparkles { transition: rotate .32s ease, translate .22s; }
-  @media (hover: hover) {
-    .ng-workspace nav button:hover svg { translate: 3px; }
-    .ng-workspace button:hover .lucide-settings { rotate: 55deg; }
-    .ng-home button:enabled:hover .lucide-sparkles { rotate: -16deg; }
-    .ng-cards > :hover, .ng-home section button:hover, .ng-home button[type=submit]:enabled:hover {
-      translate: 0 -2px; box-shadow: 0 7px 18px #07163517;
-    }
+  .typing-dot {
+    animation: typingBounce 1.1s infinite ease-in-out;
+  }
+  .typing-dot:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+  .typing-dot:nth-child(3) {
+    animation-delay: 0.32s;
+  }
+  .ng-workspace {
+    transition: background-color 0.28s ease, color 0.28s ease;
+  }
+  .ng-enter,
+  .animate-enter,
+  .ng-library > h1,
+  .ng-home > section,
+  .ng-cards > *,
+  .ng-dialog > div,
+  .ng-message:last-child {
+    animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .ng-fade {
+    animation: ng-fade 0.2s ease-out;
+  }
+  .ng-pop,
+  .animate-pop {
+    animation: popScale 0.26s ease-out forwards;
+  }
+  .ng-workspace button:enabled:active {
+    scale: 0.98;
   }
 }
 
-@keyframes ng-arrive { from { opacity: 0; translate: 0 9px; } }
-@keyframes ng-fade { from { opacity: 0; } }
-@keyframes ng-pop { 0% { scale: .65; } 60% { scale: 1.18; } }
-@keyframes ng-draw { from { scale: 0 1; } }
-@keyframes ng-glow { to { opacity: .45; translate: 0 16px; } }
-@keyframes ng-wave { 0%, 42%, 100% { scale: 1 .45; } 20% { scale: 1 1.12; } }
-@keyframes ng-note { 12% { translate: 0 -2px; rotate: 9deg; } 28%, 100% { translate: 0; rotate: 0deg; } }
+@keyframes drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(26px, -16px) scale(1.05);
+  }
+  100% {
+    transform: translate(-20px, 22px) scale(0.96);
+  }
+}
+
+@keyframes eqBar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes popScale {
+  0% {
+    transform: scale(0.75);
+  }
+  65% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes typingBounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@keyframes floatBadge1 {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(1deg);
+  }
+}
+
+@keyframes floatBadge2 {
+  0%,
+  100% {
+    transform: translateY(0) rotate(2deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(-1deg);
+  }
+}
+
+@keyframes ng-fade {
+  from {
+    opacity: 0;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .ng-workspace *, .ng-workspace *::before, .ng-workspace *::after {
-    transition: none !important; animation: none !important; scroll-behavior: auto !important;
+  .ambient-orb,
+  .ng-workspace *,
+  .ng-workspace *::before,
+  .ng-workspace *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
   }
 }

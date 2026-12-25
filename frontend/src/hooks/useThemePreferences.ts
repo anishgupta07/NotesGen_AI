@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { updateUserPreferences } from '../api';
 import { NotesFontMode, ThemeMode, User } from '../types';
 
+const HANDWRITTEN_FONT_ID = 'ng-handwritten-font';
+
 export function useThemePreferences(currentUser: User | null) {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem('notesgen_theme');
-    return saved === 'dark' ? 'dark' : 'light';
+    return saved === 'light' ? 'light' : 'dark';
   });
   const [notesFont, setNotesFont] = useState<NotesFontMode>(() => {
     const saved = localStorage.getItem('notesgen_font');
@@ -19,6 +21,13 @@ export function useThemePreferences(currentUser: User | null) {
 
   useEffect(() => {
     localStorage.setItem('notesgen_font', notesFont);
+    if (notesFont === 'handwritten' && !document.getElementById(HANDWRITTEN_FONT_ID)) {
+      const link = document.createElement('link');
+      link.id = HANDWRITTEN_FONT_ID;
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap';
+      document.head.appendChild(link);
+    }
   }, [notesFont]);
 
   const applyUserPreferences = (user: User) => {
@@ -27,7 +36,7 @@ export function useThemePreferences(currentUser: User | null) {
   };
 
   const toggleTheme = async (nextTheme?: ThemeMode) => {
-    const target = nextTheme || (theme === 'light' ? 'dark' : 'light');
+    const target = nextTheme || (theme === 'dark' ? 'light' : 'dark');
     setTheme(target);
     if (currentUser) {
       updateUserPreferences({ theme_preference: target }).catch(() => {});

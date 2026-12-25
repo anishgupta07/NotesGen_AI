@@ -3,43 +3,130 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+@theme {
+  --font-display: "Space Grotesk", sans-serif;
+  --font-serif: "Space Grotesk", sans-serif;
+  --font-sans: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+/* =========================================
+   DESIGN TOKENS: DARK & WARM EDITORIAL
+   Source of truth: notesgen_ai.html
+   ========================================= */
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #09090B;
+  --bg-surface: #111115;
+  --bg-panel: rgba(17, 17, 21, 0.86);
+  --bg-card: rgba(24, 24, 30, 0.82);
+  --bg-card-solid: #18181E;
+  --bg-subtle: rgba(255, 255, 255, 0.035);
+  --bg-hover: rgba(255, 255, 255, 0.065);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text-primary: #F4F4F5;
+  --text-body: #A1A1AA;
+  --text-muted: #71717A;
+  --accent: #6366F1;
+  --accent-2: #06B6D4;
+  --accent-soft: rgba(99, 102, 241, 0.14);
+  --emerald: #10B981;
+  --emerald-soft: rgba(16, 185, 129, 0.12);
+  --amber: #F59E0B;
+  --amber-soft: rgba(245, 158, 11, 0.10);
+  --rose: #F43F5E;
+  --rose-soft: rgba(244, 63, 94, 0.12);
+  --dot-color: rgba(255, 255, 255, 0.05);
+  --shadow-card: 0 20px 50px -22px rgba(0, 0, 0, 0.78);
+  --glow-indigo: rgba(99, 102, 241, 0.12);
+  --glow-cyan: rgba(6, 182, 212, 0.09);
+  --glow-emerald: rgba(16, 185, 129, 0.06);
+
+  /* Semantic aliases for existing component bindings */
+  --ng-bg: var(--bg-canvas);
+  --ng-button: #4F46E5;
+  --ng-surface: var(--bg-card-solid);
+  --ng-surface-alt: var(--bg-subtle);
+  --ng-sidebar: var(--bg-surface);
+  --ng-border: var(--border);
+  --ng-text: var(--text-primary);
+  --ng-muted: var(--text-body);
+  --ng-accent: var(--accent);
+  --ng-accent-hover: #6366F1;
+  --ng-learning: var(--emerald);
+
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-serif: 'Space Grotesk', sans-serif;
+  --font-sans: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-hand: 'Patrick Hand', cursive, sans-serif;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg-canvas: #FAF9F6;
+  --bg-surface: #F3F1EC;
+  --bg-panel: rgba(243, 241, 236, 0.90);
+  --bg-card: #FFFFFF;
+  --bg-card-solid: #FFFFFF;
+  --bg-subtle: rgba(24, 24, 27, 0.03);
+  --bg-hover: rgba(24, 24, 27, 0.06);
+  --border: #E5E2D9;
+  --border-strong: #D4D0C5;
+  --text-primary: #18181B;
+  --text-body: #52525B;
+  --text-muted: #71717A;
+  --accent: #4F46E5;
+  --accent-2: #2563EB;
+  --accent-soft: rgba(79, 70, 229, 0.10);
+  --emerald: #059669;
+  --emerald-soft: rgba(5, 150, 105, 0.10);
+  --amber: #D97706;
+  --amber-soft: rgba(217, 119, 6, 0.09);
+  --rose: #E11D48;
+  --rose-soft: rgba(225, 29, 72, 0.09);
+  --dot-color: rgba(24, 24, 27, 0.055);
+  --shadow-card: 0 20px 50px -26px rgba(24, 24, 27, 0.16);
+  --glow-indigo: rgba(79, 70, 229, 0.07);
+  --glow-cyan: rgba(37, 99, 235, 0.055);
+  --glow-emerald: rgba(5, 150, 105, 0.045);
+
+  --ng-bg: var(--bg-canvas);
+  --ng-button: #4F46E5;
+  --ng-surface: var(--bg-card-solid);
+  --ng-surface-alt: var(--bg-subtle);
+  --ng-sidebar: var(--bg-surface);
+  --ng-border: var(--border);
+  --ng-text: var(--text-primary);
+  --ng-muted: var(--text-body);
+  --ng-accent: var(--accent);
+  --ng-accent-hover: #4338CA;
+  --ng-learning: var(--emerald);
+  color-scheme: light;
+}
+
 @layer base {
-  :root {
-    --ng-bg: #FCFDFF;
-    --ng-button: #2455CA;
-    --ng-surface: #FFFFFF;
-    --ng-surface-alt: #EEF3FB;
-    --ng-sidebar: #F3F6FB;
-    --ng-border: #D8E0ED;
-    --ng-text: #17233A;
-    --ng-muted: #52627A;
-    --ng-accent: #2455CA;
-    --ng-accent-hover: #1845AB;
-    --ng-learning: #107363;
-    --font-serif: 'Fraunces', Georgia, serif;
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-    --font-hand: 'Patrick Hand', cursive, sans-serif;
+  * {
+    box-sizing: border-box;
   }
 
-  [data-theme="dark"] {
-    --ng-bg: #0E1626;
-    --ng-button: #2D5CD7;
-    --ng-surface: #162237;
-    --ng-surface-alt: #1C2B43;
-    --ng-sidebar: #111C2E;
-    --ng-border: #30405B;
-    --ng-text: #EFF4FF;
-    --ng-muted: #A9B8D1;
-    --ng-accent: #93BAFF;
-    --ng-accent-hover: #2451C5;
-    --ng-learning: #60D6B3;
-  }
-
+  html,
   body {
-    font-family: var(--font-sans);
-    background-color: var(--ng-bg);
-    color: var(--ng-text);
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif;
+    transition: background-color 0.28s ease, color 0.28s ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display,
+  .font-serif {
+    font-family: 'Space Grotesk', sans-serif;
   }
 
   .font-handwritten {
@@ -47,11 +134,51 @@
     letter-spacing: 0.01em;
   }
 
-  code, pre {
-    font-family: var(--font-mono);
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', monospace;
   }
 }
 
+/* Reference surface utilities */
+.dot-grid {
+  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.glass-panel {
+  background: var(--bg-panel);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-color: var(--border);
+}
+
+.elevated-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.hairline {
+  border-color: var(--border);
+}
+
+.ng-brand-gradient {
+  background: linear-gradient(135deg, #4F46E5 0%, #6366F1 55%, #2563EB 100%);
+}
+
+.ng-generate-gradient {
+  background: linear-gradient(135deg, #4F46E5, #6366F1, #06B6D4);
+}
+
+/* Subtle selection override in light mode */
+[data-theme="light"] ::selection {
+  background-color: rgba(79, 70, 229, 0.16);
+  color: #18181B;
+}
+
+/* Scrollbar (from notesgen_ai.html) */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -60,11 +187,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--ng-border);
+  background: rgba(161, 161, 170, 0.25);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--ng-accent);
+  background: rgba(161, 161, 170, 0.45);
 }
 
 .live-cursor::after {
@@ -75,10 +202,16 @@
   vertical-align: -0.12em;
   margin-left: 0.25em;
   border-radius: 2px;
-  background: var(--ng-accent);
+  background: var(--accent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .live-cursor::after { animation: caret-pulse 1s ease-in-out infinite alternate; }
+  .live-cursor::after {
+    animation: caret-pulse 1s ease-in-out infinite alternate;
+  }
 }
-@keyframes caret-pulse { to { opacity: 0.25; } }
+@keyframes caret-pulse {
+  to {
+    opacity: 0.25;
+  }
+}

@@ -7,23 +7,27 @@ import {
   Eye,
   HelpCircle,
   Lightbulb,
+  Pin,
   Sparkles,
 } from 'lucide-react';
 import { conceptOutline, diagramSource, isDiagram } from '../../utils/diagram';
 import { ContentBlock as ContentBlockType, ThemeMode, Concept } from '../../types';
 import { CodeBlock } from './CodeBlock';
 import { FlowDiagram } from '../diagrams/FlowDiagram';
+import type { FlowLayoutGraph } from '../../utils/flow';
 import { DiagramBlock } from '../diagrams/DiagramBlock';
 import { AsciiTreeDiagram } from '../diagrams/AsciiTreeDiagram';
 import { FormulaBlock } from './FormulaBlock';
 import { splitExampleContent } from '../../utils/asciiTree';
-import { hasProseLoop, normalizeTextKey, stripListPrefix } from '../../utils/noteQuality';
+import { hasProseLoop, normalizeTextKey, stripInlineMarkup, stripListPrefix } from '../../utils/noteQuality';
 import { RepeatedText } from './RepeatedText';
 import { RichInlineText } from './RichInlineText';
 import { formatSeconds } from '../../utils/formatTime';
 
 interface ContentBlockProps {
   onFlow?: () => Promise<void>;
+  onEditOnBoard?: (graph: FlowLayoutGraph, title: string) => void;
+  onPinToBoard?: (title: string, text: string) => void;
   block: ContentBlockType;
   concept?: Concept;
   theme: ThemeMode;
@@ -159,6 +163,8 @@ const TONE_MAP: Record<
 
 export const ContentBlock: React.FC<ContentBlockProps> = ({
   onFlow,
+  onEditOnBoard,
+  onPinToBoard,
   block,
   concept,
   theme,
@@ -204,7 +210,13 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
     return (
       <div className="min-w-0 space-y-1">
         {(showBadge || showTimestamp) && <div className="flex justify-end">{renderMeta()}</div>}
-        <FlowDiagram flow={block.flow} title={block.title || concept?.title || 'Concept flow'} theme={theme} generate={onFlow} />
+        <FlowDiagram
+          flow={block.flow}
+          title={block.title || concept?.title || 'Concept flow'}
+          theme={theme}
+          generate={onFlow}
+          onEditOnBoard={onEditOnBoard}
+        />
       </div>
     );
   }
@@ -521,7 +533,20 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
               <Lightbulb className="w-3.5 h-3.5" />
               <span>{block.title || 'Worked Example'}</span>
             </span>
-            {renderMeta()}
+            <div className="flex items-center gap-1.5">
+              {onPinToBoard && (
+                <button
+                  type="button"
+                  onClick={() => onPinToBoard(block.title || 'Worked Example', stripInlineMarkup(rawCombined))}
+                  title="Pin card to Whiteboard"
+                  className="print:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-md border hairline text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--accent)] hover:border-indigo-500/40 transition cursor-pointer"
+                >
+                  <Pin className="w-2.5 h-2.5" />
+                  <span className="hidden sm:inline">Pin to Board</span>
+                </button>
+              )}
+              {renderMeta()}
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -530,6 +555,21 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
                 return <AsciiTreeDiagram key={sIdx} root={seg.root} theme={theme} label={block.title || 'Example tree'} />;
               }
               if (seg.kind === 'pre') {
+                if (!seg.language && /\*\*[^*]+:\*\*/.test(seg.text) && !/[/\\├└│]/.test(seg.text)) {
+                  return (
+                    <ol key={sIdx} className="relative ml-2 border-l-2 border-indigo-500/30 pl-4 space-y-2.5">
+                      {seg.text.split(/\n+/).map((line, i) => (
+                        <li key={i} className="ng-print-step relative text-sm leading-[1.7] text-[var(--text-body)]">
+                          <span
+                            aria-hidden="true"
+                            className="absolute -left-[21px] top-2 w-2.5 h-2.5 rounded-full bg-indigo-500 ring-4 ring-[var(--bg-canvas)]"
+                          />
+                          <RichInlineText text={stripListPrefix(line)} />
+                        </li>
+                      ))}
+                    </ol>
+                  );
+                }
                 return seg.language ? (
                   <CodeBlock key={sIdx} code={seg.text} language={seg.language} />
                 ) : (
@@ -614,7 +654,25 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             {!isAnalogyCard && style.icon}
             <span>{block.title || style.defaultLabel}</span>
           </span>
-          {renderMeta()}
+          <div className="flex items-center gap-1.5">
+            {onPinToBoard && (isProblemContext || block.type === 'analogy' || block.type === 'key_takeaway') && (
+              <button
+                type="button"
+                onClick={() =>
+                  onPinToBoard(
+                    block.title || style.defaultLabel,
+                    stripInlineMarkup(block.content || (block.items || []).join('\n'))
+                  )
+                }
+                title="Pin card to Whiteboard"
+                className="print:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-md border hairline text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--accent)] hover:border-indigo-500/40 transition cursor-pointer"
+              >
+                <Pin className="w-2.5 h-2.5" />
+                <span className="hidden sm:inline">Pin to Board</span>
+              </button>
+            )}
+            {renderMeta()}
+          </div>
         </div>
 
         {block.content?.trim() && (

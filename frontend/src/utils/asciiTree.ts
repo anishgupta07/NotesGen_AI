@@ -306,9 +306,12 @@ function isLikelyAsciiDiagram(lines: string[]): boolean {
   return connectorCount >= 1 && nonEmpty.every((l) => l.trim().length <= 80);
 }
 
+const PSEUDO_TEXT_LANGS = new Set(['', 'text', 'txt', 'plaintext', 'plain', 'md', 'markdown']);
+
 function looksLikeProseWalkthrough(lines: string[]): boolean {
   const nonEmpty = lines.map((l) => l.trim()).filter(Boolean);
   if (!nonEmpty.length || isLikelyAsciiDiagram(nonEmpty)) return false;
+  const boldLeadCount = nonEmpty.filter((l) => /^\*\*[^*]+:\*\*/.test(l)).length;
   const proseSignals = nonEmpty.filter(
     (l) =>
       /^\*\*[^*]+:\*\*/.test(l) ||
@@ -319,9 +322,10 @@ function looksLikeProseWalkthrough(lines: string[]): boolean {
     (l) =>
       /^(?:def |class |function |const |let |var |int |void |bool |return |if\s*\(|for\s*\(|while\s*\(|#include|SELECT |INSERT |UPDATE |DELETE )/i.test(
         l
-      ) || /[{};]\s*$/.test(l)
+      ) || /^[{}\[\]]\s*$/.test(l)
   ).length;
-  return proseSignals > 0 && codeSignals === 0;
+  if (boldLeadCount >= 2 && codeSignals === 0) return true;
+  return proseSignals >= Math.ceil(nonEmpty.length / 2) && codeSignals < proseSignals;
 }
 
 function flushText(segments: ExampleSegment[], buffer: string[]) {
@@ -343,7 +347,8 @@ function pushBlockSegment(segments: ExampleSegment[], blockLines: string[], cont
     segments.push({ kind: 'tree', root: tree, raw: trimmedLines.join('\n') });
     return;
   }
-  if (!language && looksLikeProseWalkthrough(trimmedLines)) {
+  const normLang = (language || '').trim().toLowerCase();
+  if (PSEUDO_TEXT_LANGS.has(normLang) && looksLikeProseWalkthrough(trimmedLines)) {
     segments.push({ kind: 'text', lines: trimmedLines.map((l) => l.trim()).filter(Boolean) });
     return;
   }

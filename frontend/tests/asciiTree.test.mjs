@@ -85,7 +85,7 @@ test('keeps prose walkthrough beats wrapped in backtick fences as formatted text
   const raw = [
     '`',
     '**Node 6:** left=0, right=0, self=0 → total=0 (return 0)',
-    '**Node 2:** left=1 (from 7), right=1 (from 4), self=0 → total=2 → first total==2, record node 2',
+    '**Node 2:** left=1 (from 7), right=1 (from 4), self=0 → total=2 → first total==2, record node 2;',
     '**Root 3:** left=2, right=0, self=0 → total=2 (answer stays node 2)',
     'Result: LCA = 2',
     '`',
@@ -95,4 +95,9 @@ test('keeps prose walkthrough beats wrapped in backtick fences as formatted text
   assert.equal(segments[0].kind, 'text');
   assert.equal(segments[0].lines.length, 4);
   assert.equal(segments[0].lines[3], 'Result: LCA = 2');
+
+  const textFenced = ['```text', '**Node 6:** left=0, right=0, self=0 → total=0', 'Result: LCA = 2', '```'].join('\n');
+  const seg2 = splitExampleContent(textFenced);
+  assert.equal(seg2.length, 1);
+  assert.equal(seg2[0].kind, 'text');
 });

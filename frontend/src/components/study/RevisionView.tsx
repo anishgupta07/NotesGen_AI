@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check } from 'lucide-react';
-import type { Chapter, RevisionItem } from '../../types';
+import { Check, Eye, EyeOff, PenTool } from 'lucide-react';
+import type { Chapter, ContentBlock as ContentBlockType, RevisionItem, ThemeMode } from '../../types';
 import { revisionGroups } from '../../utils/study';
+import { diagramSource, isDiagram } from '../../utils/diagram';
+import { FlowDiagram } from '../diagrams/FlowDiagram';
+import { DiagramBlock } from '../diagrams/DiagramBlock';
 import { FormulaBlock } from '../notes/FormulaBlock';
 import { hasProseLoop, stripListPrefix } from '../../utils/noteQuality';
 import { RepeatedText } from '../notes/RepeatedText';
@@ -11,6 +14,8 @@ interface RevisionViewProps {
   chapters: Chapter[];
   revisionSummary: RevisionItem[];
   activeChapterId: string;
+  theme?: ThemeMode;
+  onOpenBoard?: () => void;
 }
 
 function FlashcardDeck({ cards }: { cards: RevisionItem[] }) {
@@ -191,11 +196,86 @@ function RevisionDetail({ item }: { item: RevisionItem }) {
   );
 }
 
-export function RevisionView({ chapters, revisionSummary, activeChapterId }: RevisionViewProps) {
+function SketchFirstCard({
+  chapter,
+  block,
+  theme,
+  onOpenBoard,
+}: {
+  chapter: Chapter;
+  block: ContentBlockType;
+  theme: ThemeMode;
+  onOpenBoard?: () => void;
+}) {
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <div className="print:hidden rounded-2xl border border-indigo-500/25 bg-indigo-500/[0.04] p-4 sm:p-5 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1 min-w-0">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+            Sketch First · Active Recall
+          </div>
+          <h3 className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">
+            Draw {block.title || chapter.title} from memory
+          </h3>
+          <p className="text-xs text-[var(--text-body)]">
+            Open the whiteboard in split view and sketch the key components, flow, and bottlenecks before revealing the AI diagram.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenBoard && (
+            <button
+              type="button"
+              onClick={onOpenBoard}
+              className="px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer icon-draw-hover"
+            >
+              <PenTool className="w-3.5 h-3.5" />
+              Open Board
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setRevealed((v) => !v)}
+            className="px-3 py-1.5 rounded-lg border hairline text-xs font-medium text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition cursor-pointer"
+          >
+            {revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {revealed ? 'Hide AI Diagram' : 'Reveal AI Diagram'}
+          </button>
+        </div>
+      </div>
+      {revealed && (
+        <div className="pt-2 border-t hairline">
+          {block.flow ? (
+            <FlowDiagram flow={block.flow} title={block.title || chapter.title} theme={theme} />
+          ) : (
+            <DiagramBlock code={diagramSource(block)} title={block.title || chapter.title} theme={theme} />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function RevisionView({ chapters, revisionSummary, activeChapterId, theme = 'dark', onOpenBoard }: RevisionViewProps) {
   const [current, setCurrent] = useState(false);
   const [mode, setMode] = useState('Key Points Checklist');
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const groups = useMemo(() => revisionGroups(chapters, revisionSummary), [chapters, revisionSummary]);
+
+  const recallDiagrams = useMemo(() => {
+    const out: Array<{ chapter: Chapter; block: ContentBlockType }> = [];
+    for (const ch of chapters) {
+      if (current && ch.id !== activeChapterId) continue;
+      for (const concept of ch.concepts) {
+        const blk = concept.blocks.find((b) => (b.type === 'diagram' && b.flow) || (isDiagram(b) && Boolean(diagramSource(b))));
+        if (blk) {
+          out.push({ chapter: ch, block: blk });
+          break;
+        }
+      }
+    }
+    return out;
+  }, [chapters, current, activeChapterId]);
 
   const sections = useMemo(() => {
     const isCard = (r: RevisionItem) => r.type === 'flashcard' || Boolean(r.front && r.back);
@@ -276,9 +356,23 @@ export function RevisionView({ chapters, revisionSummary, activeChapterId }: Rev
         </div>
       </header>
 
-      {!selected && (
+      {!selected && recallDiagrams.length === 0 && (
         <div className="elevated-card rounded-2xl p-8 text-center text-sm text-[var(--text-muted)]">
           No revision items in this selection.
+        </div>
+      )}
+
+      {recallDiagrams.length > 0 && (
+        <div className="space-y-3">
+          {recallDiagrams.slice(0, current ? 1 : 2).map((item, idx) => (
+            <SketchFirstCard
+              key={`${item.chapter.id}-${idx}`}
+              chapter={item.chapter}
+              block={item.block}
+              theme={theme}
+              onOpenBoard={onOpenBoard}
+            />
+          ))}
         </div>
       )}
 

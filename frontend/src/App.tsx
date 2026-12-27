@@ -23,7 +23,15 @@ import { ThemeSettings } from './components/settings/ThemeSettings';
 import { BottomActionPill } from './components/study/BottomActionPill';
 import { CompanionTab, StudyCompanion } from './components/study/StudyCompanion';
 import { getLectureVideoId, PipMiniPlayer } from './components/study/VideoPlayer';
-import { WhiteboardModal } from './components/study/WhiteboardModal';
+import { type BoardAction, WhiteboardModal } from './components/study/WhiteboardModal';
+import {
+  type BoardViewMode,
+  SPLIT_WIDTH_KEY,
+  boardStorageKey,
+  renderBoardSnapshotDataUrl,
+  type StoredBoard,
+} from './utils/whiteboard';
+import type { FlowLayoutGraph } from './utils/flow';
 import { useActiveLecture } from './hooks/useActiveLecture';
 import { useJobStream } from './hooks/useJobStream';
 import { useThemePreferences } from './hooks/useThemePreferences';
@@ -54,7 +62,19 @@ export const App: React.FC = () => {
   const [companionTab, setCompanionTab] = useState<CompanionTab>('ask');
   const [prefillPrompt, setPrefillPrompt] = useState<string | undefined>(undefined);
   const [showMiniPlayer, setShowMiniPlayer] = useState(false);
-  const [showWhiteboard, setShowWhiteboard] = useState(false);
+  const [boardMode, setBoardMode] = useState<BoardViewMode>('notes');
+  const [splitPct, setSplitPct] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem(SPLIT_WIDTH_KEY));
+      return saved >= 30 && saved <= 70 ? saved : 50;
+    } catch {
+      return 50;
+    }
+  });
+  const [boardAction, setBoardAction] = useState<BoardAction | null>(null);
+  const actionSeqRef = useRef(0);
+  const splitContainerRef = useRef<HTMLDivElement>(null);
+  const [attachedSketch, setAttachedSketch] = useState<{ dataUrl: string; label: string } | null>(null);
   const leftBeforeBoardRef = useRef(false);
   const [focusMode, setFocusMode] = useState(false);
   const [printMode, setPrintMode] = useState<PrintExportOptions | null>(null);
@@ -141,11 +161,12 @@ export const App: React.FC = () => {
 
   const hasVideo = Boolean(lecture.activeChat && getLectureVideoId(lecture.activeChat));
 
-  // Keep drawer, mini-player & whiteboard closed when switching or clearing lectures
+  // Keep drawer, mini-player & board reset when switching or clearing lectures
   useEffect(() => {
     setShowDrawer(false);
     setShowMiniPlayer(false);
-    setShowWhiteboard(false);
+    setBoardMode('notes');
+    setAttachedSketch(null);
     leftBeforeBoardRef.current = false;
     setPrefillPrompt(undefined);
   }, [lecture.activeChat?.id]);
@@ -203,37 +224,77 @@ export const App: React.FC = () => {
     setErrorMessage(null);
   };
 
+  const setWorkspaceBoardMode = (next: BoardViewMode) => {
+    setBoardMode((prev) => {
+      if (prev === next) return prev;
+      if (prev === 'notes' && next !== 'notes') {
+        leftBeforeBoardRef.current = showLeftPanel;
+        setShowLeftPanel(false);
+      } else if (prev !== 'notes' && next === 'notes') {
+        if (leftBeforeBoardRef.current) {
+          setShowLeftPanel(true);
+          leftBeforeBoardRef.current = false;
+        }
+      }
+      return next;
+    });
+  };
+
   const openDrawer = (tab: CompanionTab = 'ask', prompt?: string) => {
-    setShowWhiteboard(false);
-    leftBeforeBoardRef.current = false;
     setCompanionTab(tab);
     setPrefillPrompt(prompt);
     setShowDrawer(true);
   };
 
-  const toggleWhiteboard = () => {
-    setShowWhiteboard((prev) => {
-      if (!prev) {
-        leftBeforeBoardRef.current = showLeftPanel;
-        setShowLeftPanel(false);
-        setShowDrawer(false);
-        return true;
-      }
-      if (leftBeforeBoardRef.current) {
-        setShowLeftPanel(true);
-        leftBeforeBoardRef.current = false;
-      }
-      return false;
-    });
-  };
-
-  const closeWhiteboard = () => {
-    setShowWhiteboard(false);
-    if (leftBeforeBoardRef.current) {
-      setShowLeftPanel(true);
-      leftBeforeBoardRef.current = false;
+  const handleToggleBoardFromPill = () => {
+    if (boardMode === 'notes') {
+      const mobile = window.innerWidth < 640;
+      setWorkspaceBoardMode(mobile ? 'full' : 'split');
+    } else {
+      setWorkspaceBoardMode('notes');
     }
   };
+
+  const handleEditDiagramOnBoard = (graph: FlowLayoutGraph, title: string) => {
+    if (boardMode === 'notes') setWorkspaceBoardMode(window.innerWidth < 640 ? 'full' : 'split');
+    setBoardAction({ id: ++actionSeqRef.current, kind: 'import_flow', graph, title });
+  };
+
+  const handlePinCardToBoard = (title: string, text: string) => {
+    if (boardMode === 'notes') setWorkspaceBoardMode(window.innerWidth < 640 ? 'full' : 'split');
+    setBoardAction({ id: ++actionSeqRef.current, kind: 'pin_sticky', title, text });
+  };
+
+  const handleReviewSketch = (dataUrl: string, scopeLabel: string) => {
+    setAttachedSketch({ dataUrl, label: scopeLabel });
+    openDrawer('ask', `Review my ${scopeLabel} sketch against the lecture concepts. Point out missing layers, edge cases, or mistakes.`);
+  };
+
+  const startSplitResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const container = splitContainerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const onMove = (ev: PointerEvent) => {
+      const pct = ((ev.clientX - rect.left) / rect.width) * 100;
+      const clamped = Math.max(30, Math.min(70, Math.round(pct * 10) / 10));
+      setSplitPct(clamped);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      try {
+        localStorage.setItem(SPLIT_WIDTH_KEY, String(splitPctRef.current));
+      } catch {
+        // Ignore storage errors
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const splitPctRef = useRef(splitPct);
+  splitPctRef.current = splitPct;
 
   const jumpToChapter = (chapterId: string) => {
     lecture.handleSelectChapter(chapterId);
@@ -247,7 +308,9 @@ export const App: React.FC = () => {
   const commandActions = useMemo<CommandAction[]>(() => {
     const items: CommandAction[] = [
       { id: 'home', label: 'Back to Home Dashboard', tag: 'Page', run: handleNewNotes },
-      { id: 'whiteboard', label: showWhiteboard ? 'Close Whiteboard Sidebar' : 'Open Whiteboard Sidebar', tag: 'Tool', run: toggleWhiteboard },
+      { id: 'board-split', label: 'Open Board (Split)', tag: 'Board', run: () => setWorkspaceBoardMode(window.innerWidth < 640 ? 'full' : 'split') },
+      { id: 'board-full', label: 'Expand Board (Full)', tag: 'Board', run: () => setWorkspaceBoardMode('full') },
+      { id: 'board-close', label: 'Close Board', tag: 'Board', run: () => setWorkspaceBoardMode('notes') },
       { id: 'library', label: 'Open My Library', tag: 'Page', run: () => { lecture.setActiveChat(null); setActiveNav('library'); } },
       { id: 'bookmarks', label: 'Open Bookmarks', tag: 'Page', run: () => { lecture.setActiveChat(null); setActiveNav('bookmarks'); } },
       { id: 'theme', label: 'Toggle Dark / Warm Editorial Theme', tag: 'Theme', run: () => void toggleTheme() },
@@ -256,6 +319,24 @@ export const App: React.FC = () => {
 
     if (lecture.activeChat) {
       items.unshift(
+        { id: 'review-sketch', label: 'Review Sketch with Ask AI', tag: 'AI', run: () => {
+          if (!lecture.activeChat) return;
+          const chId = lecture.activeChapter?.id;
+          const chRaw = chId ? localStorage.getItem(boardStorageKey(lecture.activeChat.id, 'chapter', chId)) : null;
+          const fullRaw = localStorage.getItem(boardStorageKey(lecture.activeChat.id, 'full'));
+          const chosen = chRaw || fullRaw;
+          if (chosen) {
+            try {
+              const parsed = JSON.parse(chosen) as Partial<StoredBoard>;
+              const url = parsed.elements?.length ? renderBoardSnapshotDataUrl(parsed.elements, parsed.bg || 'dots', theme, 1280) : null;
+              if (url) {
+                handleReviewSketch(url, chRaw ? (lecture.activeChapter?.title || 'Chapter') : 'Full Lecture');
+                return;
+              }
+            } catch { /* fall through */ }
+          }
+          setWorkspaceBoardMode(window.innerWidth < 640 ? 'full' : 'split');
+        }},
         { id: 'ask', label: 'Open Ask AI (Study Companion)', tag: 'Drawer', run: () => openDrawer('ask') },
         { id: 'notes', label: 'Open Notes (Study Companion)', tag: 'Drawer', run: () => openDrawer('notes') },
         { id: 'saved', label: 'Open Saved Bookmarks', tag: 'Drawer', run: () => openDrawer('saved') },
@@ -291,7 +372,7 @@ export const App: React.FC = () => {
     }
 
     return items;
-  }, [lecture.activeChat, lecture.chapters, focusMode, hasVideo, session.chats, theme, showWhiteboard, showLeftPanel]);
+  }, [lecture.activeChat, lecture.activeChapter, lecture.chapters, focusMode, hasVideo, session.chats, theme, boardMode, showLeftPanel]);
 
   if (!session.currentUser) {
     if (session.authPage === 'signup') {
@@ -355,15 +436,16 @@ export const App: React.FC = () => {
         onChangeNotesFont={changeNotesFont}
       />
 
-      {!lecture.activeChat && (
-        <WhiteboardModal
-          isOpen={showWhiteboard}
-          onClose={closeWhiteboard}
-          storageKey="global"
-          title="Quick Scratchpad"
-          appTheme={theme}
-          docked={false}
-        />
+      {!lecture.activeChat && boardMode !== 'notes' && (
+        <div className="print:hidden fixed inset-0 z-[140]">
+          <WhiteboardModal
+            lectureId="global"
+            lectureTitle="Quick Scratchpad"
+            appTheme={theme}
+            viewMode="full"
+            onModeChange={(next) => setBoardMode(next === 'notes' ? 'notes' : 'full')}
+          />
+        </div>
       )}
 
       {/* Home / Library Left Sidebar (hidden while inside a lecture workspace so workspace is a clean 2-pane layout) */}
@@ -429,7 +511,7 @@ export const App: React.FC = () => {
           hasChapters={lecture.chapters.length > 0}
           showRightPanel={showDrawer}
           showMiniPlayer={showMiniPlayer}
-          showWhiteboard={showWhiteboard}
+          boardMode={boardMode}
           hasVideo={hasVideo}
           onToggleLeftPanel={() => {
             leftBeforeBoardRef.current = false;
@@ -441,7 +523,7 @@ export const App: React.FC = () => {
             else openDrawer('ask');
           }}
           onToggleMiniPlayer={() => setShowMiniPlayer((v) => !v)}
-          onOpenWhiteboard={toggleWhiteboard}
+          onBoardModeChange={setWorkspaceBoardMode}
           onOpenCommandPalette={() => setIsCommandOpen(true)}
           focusMode={focusMode}
           onToggleFocusMode={() => setFocusMode((v) => !v)}
@@ -540,64 +622,105 @@ export const App: React.FC = () => {
                 </>
               )}
 
-              <div className="relative flex-1 min-w-0 h-full overflow-hidden">
-                <NotesViewer
-                  rebuilding={jobs.isSubmittingJob}
-                  onRebuild={(chat) =>
-                    jobs.handleStartYouTube({
-                      url: chat.structured_notes?.source.url || chat.video_url,
-                      style: chat.note_style,
-                      language: chat.language,
-                      timeline_mode: 'full',
-                      folder_id: chat.folder_id || undefined,
-                    })
+              <div ref={splitContainerRef} className="flex-1 min-w-0 h-full flex overflow-hidden relative">
+                {/* Reading Column (hidden in Full Board mode on desktop & mobile when Board active on narrow screens) */}
+                <div
+                  style={boardMode === 'split' ? ({ '--notes-pct': `${splitPct}%` } as React.CSSProperties) : undefined}
+                  className={
+                    boardMode === 'full' && !printMode
+                      ? 'hidden print:block print:w-full relative flex-1 min-w-0 h-full overflow-hidden'
+                      : boardMode === 'split' && !printMode
+                        ? 'hidden sm:block sm:w-[var(--notes-pct)] print:block print:w-full relative shrink-0 min-w-0 h-full overflow-hidden'
+                        : 'relative flex-1 min-w-0 h-full overflow-hidden'
                   }
-                  key={lecture.activeChat.id}
-                  chat={lecture.activeChat}
-                  theme={printMode ? 'light' : theme}
-                  notesFont={printMode ? printMode.style : notesFont}
-                  printMode={
-                    printMode
-                      ? { active: true, chapterOnly: printMode.chapterOnly, chapterPageBreak: printMode.chapterPageBreak }
-                      : null
-                  }
-                  activeTab={lecture.centerTab}
-                  onChangeTab={lecture.setCenterTab}
-                  activeChapterId={lecture.activeChapterId}
-                  onSelectChapter={lecture.handleSelectChapter}
-                  onSeekTimestamp={lecture.handleSeekTimestamp}
-                  onOpenPlayer={() => setShowMiniPlayer(true)}
-                  currentSeconds={lecture.seekSeconds ?? 0}
-                  onAskSection={(prompt) => openDrawer('ask', prompt)}
-                  onFlow={lecture.handleGenerateFlow}
-                  onDiagramChange={lecture.handleSaveDiagram}
-                  onBookmarkConcept={lecture.handleBookmarkConcept}
-                  onSubmitPracticeAttempt={lecture.handleSubmitPracticeAttempt}
-                  onToggleUnderstood={lecture.handleToggleUnderstood}
-                  understoodChapters={lecture.activeChat.progress?.understood_chapters || []}
-                  bookmarkedConceptIds={lecture.bookmarkedConceptIds}
-                />
+                >
+                  <NotesViewer
+                    rebuilding={jobs.isSubmittingJob}
+                    onRebuild={(chat) =>
+                      jobs.handleStartYouTube({
+                        url: chat.structured_notes?.source.url || chat.video_url,
+                        style: chat.note_style,
+                        language: chat.language,
+                        timeline_mode: 'full',
+                        folder_id: chat.folder_id || undefined,
+                      })
+                    }
+                    key={lecture.activeChat.id}
+                    chat={lecture.activeChat}
+                    theme={printMode ? 'light' : theme}
+                    notesFont={printMode ? printMode.style : notesFont}
+                    printMode={
+                      printMode
+                        ? { active: true, chapterOnly: printMode.chapterOnly, chapterPageBreak: printMode.chapterPageBreak }
+                        : null
+                    }
+                    activeTab={lecture.centerTab}
+                    onChangeTab={lecture.setCenterTab}
+                    activeChapterId={lecture.activeChapterId}
+                    onSelectChapter={lecture.handleSelectChapter}
+                    onSeekTimestamp={lecture.handleSeekTimestamp}
+                    onOpenPlayer={() => setShowMiniPlayer(true)}
+                    currentSeconds={lecture.seekSeconds ?? 0}
+                    onAskSection={(prompt) => openDrawer('ask', prompt)}
+                    onFlow={lecture.handleGenerateFlow}
+                    onDiagramChange={lecture.handleSaveDiagram}
+                    onEditOnBoard={handleEditDiagramOnBoard}
+                    onPinToBoard={handlePinCardToBoard}
+                    onOpenBoard={() => setWorkspaceBoardMode(window.innerWidth < 640 ? 'full' : 'split')}
+                    onBookmarkConcept={lecture.handleBookmarkConcept}
+                    onSubmitPracticeAttempt={lecture.handleSubmitPracticeAttempt}
+                    onToggleUnderstood={lecture.handleToggleUnderstood}
+                    understoodChapters={lecture.activeChat.progress?.understood_chapters || []}
+                    bookmarkedConceptIds={lecture.bookmarkedConceptIds}
+                  />
 
-                {/* Floating Bottom Action Pill (centered within reading column) */}
-                <BottomActionPill
-                  hasVideo={hasVideo}
-                  onAskAi={() => openDrawer('ask')}
-                  onOpenNotes={() => openDrawer('notes')}
-                  onOpenWhiteboard={toggleWhiteboard}
-                  onToggleWatch={() => setShowMiniPlayer((v) => !v)}
-                  onOpenCommandPalette={() => setIsCommandOpen(true)}
-                />
+                  {/* Floating Bottom Action Pill (centered within reading column) */}
+                  <BottomActionPill
+                    hasVideo={hasVideo}
+                    onAskAi={() => openDrawer('ask')}
+                    onOpenNotes={() => openDrawer('notes')}
+                    onOpenWhiteboard={handleToggleBoardFromPill}
+                    onToggleWatch={() => setShowMiniPlayer((v) => !v)}
+                    onOpenCommandPalette={() => setIsCommandOpen(true)}
+                  />
+                </div>
+
+                {/* Draggable Split Divider (double-click resets to 50/50) */}
+                {boardMode === 'split' && (
+                  <div
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label="Resize notes and whiteboard split"
+                    title="Drag to resize · Double-click to reset 50/50"
+                    onPointerDown={startSplitResize}
+                    onDoubleClick={() => {
+                      setSplitPct(50);
+                      try { localStorage.setItem(SPLIT_WIDTH_KEY, '50'); } catch { /* ignore */ }
+                    }}
+                    className="print:hidden hidden sm:flex w-2 shrink-0 items-center justify-center cursor-col-resize bg-[var(--border)]/30 hover:bg-indigo-500/35 active:bg-indigo-500/55 transition-colors z-20"
+                  >
+                    <span className="w-0.5 h-10 rounded-full bg-[var(--border-strong)]" />
+                  </div>
+                )}
+
+                {/* Progressive Whiteboard Pane (Split or Full) */}
+                {boardMode !== 'notes' && (
+                  <div className="print:hidden flex-1 min-w-0 h-full overflow-hidden">
+                    <WhiteboardModal
+                      lectureId={lecture.activeChat.id}
+                      chapterId={lecture.activeChapter?.id}
+                      chapterIndex={Math.max(0, lecture.chapters.findIndex((c) => c.id === lecture.activeChapter?.id))}
+                      lectureTitle={getChatTitle(lecture.activeChat)}
+                      appTheme={theme}
+                      viewMode={boardMode}
+                      onModeChange={setWorkspaceBoardMode}
+                      onReviewSketch={handleReviewSketch}
+                      pendingAction={boardAction}
+                      onActionHandled={(id) => setBoardAction((prev) => (prev?.id === id ? null : prev))}
+                    />
+                  </div>
+                )}
               </div>
-
-              {/* Docked Right-Sidebar Whiteboard (side-by-side with notes) */}
-              <WhiteboardModal
-                isOpen={showWhiteboard}
-                onClose={closeWhiteboard}
-                storageKey={lecture.activeChat.id}
-                title={getChatTitle(lecture.activeChat)}
-                appTheme={theme}
-                docked
-              />
 
               {/* Slide-Over 3-Tab Study Companion Drawer (closed by default) */}
               <StudyCompanion
@@ -614,6 +737,8 @@ export const App: React.FC = () => {
                 activeChapter={lecture.activeChapter}
                 currentSeconds={lecture.seekSeconds ?? 0}
                 prefillPrompt={prefillPrompt}
+                attachedSketch={attachedSketch}
+                onClearSketch={() => setAttachedSketch(null)}
                 onSendMessage={lecture.handleSendChatMessage}
                 isSendingChat={lecture.sendingChatId === lecture.activeChat.id}
                 onSavePersonalNote={lecture.handleSavePersonalNote}

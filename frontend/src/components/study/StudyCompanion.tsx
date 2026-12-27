@@ -17,7 +17,9 @@ interface StudyCompanionProps {
   activeChapter?: Chapter;
   currentSeconds: number;
   prefillPrompt?: string;
-  onSendMessage: (question: string) => Promise<void>;
+  attachedSketch?: { dataUrl: string; label: string } | null;
+  onClearSketch?: () => void;
+  onSendMessage: (question: string, options?: { imageBase64?: string; chapterTitle?: string }) => Promise<void>;
   isSendingChat: boolean;
   onSavePersonalNote: (chapterId: string, content: string) => Promise<void>;
   onDeleteBookmark: (bookmarkId: string) => Promise<void>;
@@ -35,6 +37,8 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
   activeChapter,
   currentSeconds,
   prefillPrompt,
+  attachedSketch,
+  onClearSketch,
   onSendMessage,
   isSendingChat,
   onSavePersonalNote,
@@ -173,6 +177,16 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
               language={chat.language}
               prefillPrompt={prefillPrompt}
               autoFocus={visible}
+              attachedSketch={attachedSketch}
+              onClearSketch={onClearSketch}
+              onSaveFeedbackToNotes={async (text) => {
+                const next = noteDraft.trim() ? `${noteDraft.trim()}\n\n--- AI Sketch Critique ---\n${text}` : text;
+                setNoteDraft(next);
+                await onSavePersonalNote(chapterKey, next);
+                setSavedNotice(true);
+                window.clearTimeout(noticeTimer.current);
+                noticeTimer.current = window.setTimeout(() => setSavedNotice(false), 1800);
+              }}
             />
           )}
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, BookmarkPlus, Check, Loader2, X } from 'lucide-react';
 import ReactMarkdown, { Components } from 'react-markdown';
 import { DiagramBlock } from '../diagrams/DiagramBlock';
 import { ChatMessage } from '../../types';
@@ -29,10 +29,15 @@ function makeMarkdownComponents(isDraft: boolean, theme?: 'light' | 'dark'): Com
   };
 }
 
-const ChatMessageBubble = React.memo<{ message: ChatMessage; theme?: 'light' | 'dark' }>(
-  ({ message, theme }) => {
+const ChatMessageBubble = React.memo<{
+  message: ChatMessage;
+  theme?: 'light' | 'dark';
+  onSaveToNotes?: (text: string) => void;
+}>(
+  ({ message, theme, onSaveToNotes }) => {
     const isUser = message.role === 'user';
     const isDraft = message.id.startsWith('draft-');
+    const [saved, setSaved] = useState(false);
     const components = useMemo(() => makeMarkdownComponents(isDraft, theme), [isDraft, theme]);
 
     return (
@@ -45,6 +50,22 @@ const ChatMessageBubble = React.memo<{ message: ChatMessage; theme?: 'light' | '
           <div className="mr-4 p-3 rounded-xl bg-[var(--bg-subtle)] border hairline text-[var(--text-body)] text-xs leading-relaxed break-words space-y-1.5">
             <ReactMarkdown components={components}>{message.content}</ReactMarkdown>
             {isDraft && <span className="live-cursor" aria-label="Writing" />}
+            {!isDraft && onSaveToNotes && (
+              <div className="pt-1.5 flex justify-end border-t hairline/60">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSaveToNotes(message.content);
+                    setSaved(true);
+                    window.setTimeout(() => setSaved(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium text-[var(--accent)] hover:bg-indigo-500/10 transition cursor-pointer"
+                >
+                  {saved ? <Check className="w-3 h-3 text-[var(--emerald)]" /> : <BookmarkPlus className="w-3 h-3" />}
+                  <span>{saved ? 'Saved to Notes' : 'Save to Notes'}</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -55,12 +76,15 @@ const ChatMessageBubble = React.memo<{ message: ChatMessage; theme?: 'light' | '
 interface ChatBoxProps {
   videoTitle: string;
   messages: ChatMessage[];
-  onSendMessage: (question: string) => Promise<void>;
+  onSendMessage: (question: string, options?: { imageBase64?: string; chapterTitle?: string }) => Promise<void>;
   isSending: boolean;
   language?: string;
   theme?: 'light' | 'dark';
   prefillPrompt?: string;
   autoFocus?: boolean;
+  attachedSketch?: { dataUrl: string; label: string } | null;
+  onClearSketch?: () => void;
+  onSaveFeedbackToNotes?: (text: string) => void;
 }
 
 export const ChatBox: React.FC<ChatBoxProps> = ({
@@ -72,6 +96,9 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
   language = 'english',
   prefillPrompt,
   autoFocus = false,
+  attachedSketch = null,
+  onClearSketch,
+  onSaveFeedbackToNotes,
 }) => {
   const [input, setInput] = useState('');
   const follow = useRef(true);
@@ -101,8 +128,13 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
     const q = input.trim();
     if (!q || isSending) return;
     follow.current = true;
+    const sketchToSend = attachedSketch;
     setInput('');
-    await onSendMessage(q);
+    onClearSketch?.();
+    await onSendMessage(
+      q,
+      sketchToSend ? { imageBase64: sketchToSend.dataUrl, chapterTitle: sketchToSend.label } : undefined
+    );
   };
 
   const suggestions =
@@ -148,7 +180,9 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
             ))}
           </div>
         ) : (
-          messages.map((m) => <ChatMessageBubble key={m.id} message={m} theme={theme} />)
+          messages.map((m) => (
+            <ChatMessageBubble key={m.id} message={m} theme={theme} onSaveToNotes={onSaveFeedbackToNotes} />
+          ))
         )}
 
         {isSending && messages[messages.length - 1]?.role !== 'assistant' && (
@@ -161,7 +195,32 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
         <div ref={endRef} />
       </div>
 
-      <form onSubmit={handleSubmit} className="p-3 border-t hairline shrink-0">
+      <form onSubmit={handleSubmit} className="p-3 border-t hairline shrink-0 space-y-2">
+        {attachedSketch && (
+          <div className="flex items-center gap-2.5 p-2 rounded-xl border border-indigo-500/30 bg-indigo-500/[0.06]">
+            <img
+              src={attachedSketch.dataUrl}
+              alt="Attached whiteboard sketch"
+              className="w-16 h-11 rounded-md object-cover border hairline shrink-0 bg-[#0A0A0C]"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="font-mono text-[10px] font-semibold text-[var(--accent)] truncate">
+                Sketch ready for critique
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] truncate">{attachedSketch.label}</div>
+            </div>
+            {onClearSketch && (
+              <button
+                type="button"
+                onClick={onClearSketch}
+                aria-label="Remove attached sketch"
+                className="p-1 rounded-md text-[var(--text-muted)] hover:text-rose-400 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex items-center gap-2 rounded-xl border hairline bg-[var(--bg-subtle)] px-3 py-2 focus-within:border-indigo-500 transition">
           <input
             ref={inputRef}

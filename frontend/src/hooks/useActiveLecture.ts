@@ -127,7 +127,10 @@ export function useActiveLecture({
     }
   };
 
-  const handleSendChatMessage = async (question: string) => {
+  const handleSendChatMessage = async (
+    question: string,
+    options?: { imageBase64?: string; chapterTitle?: string }
+  ) => {
     if (!currentUser) {
       showLogin();
       return;
@@ -138,11 +141,12 @@ export function useActiveLecture({
     chatRequest.current = controller;
     setSendingChatId(chatId);
 
+    const displayContent = options?.imageBase64 ? `[Sketch attached]\n${question}` : question;
     const tempMsg: ChatMessage = {
       id: `temp-${Date.now()}`,
       chat_id: chatId,
       role: 'user',
-      content: question,
+      content: displayContent,
       created_at: new Date().toISOString(),
     };
     setActiveChat((prev) => (prev?.id === chatId ? { ...prev, messages: [...prev.messages, tempMsg] } : prev));
@@ -162,7 +166,8 @@ export function useActiveLecture({
               : prev
           );
         },
-        controller.signal
+        controller.signal,
+        options
       );
       if (controller.signal.aborted) return;
       setActiveChat((prev) =>

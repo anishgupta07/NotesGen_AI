@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import rough from 'roughjs';
 import type { PathInfo } from 'roughjs/bin/core';
-import { Maximize, Minus, Pencil, Plus, RefreshCw, Shapes, Workflow, X } from 'lucide-react';
+import { Maximize, Minus, Pencil, PenTool, Plus, RefreshCw, Shapes, Workflow, X } from 'lucide-react';
 import type { ContentBlock, ThemeMode } from '../../types';
-import { layoutFlow, type FlowLayoutEdge, type FlowLayoutGroup, type FlowLayoutNode } from '../../utils/flow';
+import { layoutFlow, type FlowLayoutEdge, type FlowLayoutGraph, type FlowLayoutGroup, type FlowLayoutNode } from '../../utils/flow';
 import { ROLE_ICON_PATHS, ROLE_PALETTE, stableSeed } from '../../utils/flowTheme';
 import { stripListPrefix } from '../../utils/noteQuality';
 import { RichInlineText } from '../notes/RichInlineText';
@@ -98,8 +98,12 @@ function smoothPath(points: Array<{ x: number; y: number }>): string {
   return d;
 }
 
-export function FlowDiagram({ flow, title, theme, generate }: {
-  flow: NonNullable<ContentBlock['flow']>; title: string; theme: ThemeMode; generate?: () => Promise<void>;
+export function FlowDiagram({ flow, title, theme, generate, onEditOnBoard }: {
+  flow: NonNullable<ContentBlock['flow']>;
+  title: string;
+  theme: ThemeMode;
+  generate?: () => Promise<void>;
+  onEditOnBoard?: (graph: FlowLayoutGraph, title: string) => void;
 }) {
   const [graph, setGraph] = useState<Awaited<ReturnType<typeof layoutFlow>>>();
   const [failed, setFailed] = useState(false);
@@ -454,6 +458,16 @@ export function FlowDiagram({ flow, title, theme, generate }: {
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 font-mono font-semibold text-[var(--accent)]">
+          {onEditOnBoard && (
+            <button
+              type="button"
+              onClick={() => onEditOnBoard(graph, title)}
+              className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-2 py-0.5 text-[11px] font-sans font-semibold text-[var(--accent)] transition cursor-pointer icon-draw-hover"
+              title="Import nodes and arrows onto Whiteboard"
+            >
+              <PenTool size={11} />Edit on Board
+            </button>
+          )}
           <button type="button" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((z) => z - 0.25)} className="disabled:opacity-40 cursor-pointer"><Minus size={15} /></button>
           <button type="button" aria-label="Fit flow" onClick={() => setZoom(1)} className="cursor-pointer">{Math.round(zoom * 100)}%</button>
           <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((z) => z + 0.25)} className="disabled:opacity-40 cursor-pointer"><Plus size={15} /></button>

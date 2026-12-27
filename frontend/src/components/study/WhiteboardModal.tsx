@@ -1,100 +1,83 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
   Circle,
+  Cloud,
+  Database,
   Diamond,
   Download,
   Eraser,
+  GitBranch,
   Grid,
+  Hand,
+  Layers,
   Maximize2,
   Minimize2,
   Minus,
-  Moon,
+  MoreHorizontal,
+  MousePointer2,
   PenTool,
   Redo2,
+  RotateCcw,
   Rows3,
+  Server,
+  Sparkles,
   Square,
-  Sun,
+  StickyNote,
   Trash2,
   Type,
   Undo2,
+  User as UserIcon,
   X,
+  Zap,
 } from 'lucide-react';
-import type { ThemeMode } from '../../types';
+import type { FlowRole, ThemeMode } from '../../types';
+import {
+  type BgPattern,
+  type BoardElement,
+  type BoardScope,
+  type BoardViewMode,
+  ENGINEERING_STENCILS,
+  type Point,
+  type StoredBoard,
+  boardStorageKey,
+  createPinnedStickyElement,
+  createStencilElement,
+  drawBoardElement,
+  exportBoardToSvg,
+  getElementBounds,
+  getSceneBounds,
+  importFlowDiagramToElements,
+  loadAndMigrateBoard,
+  moveElement,
+  renderBoardSnapshotDataUrl,
+  uid,
+} from '../../utils/whiteboard';
+import type { FlowLayoutGraph } from '../../utils/flow';
 
-type Tool = 'pen' | 'line' | 'arrow' | 'rect' | 'circle' | 'diamond' | 'text' | 'eraser';
-type BgPattern = 'dots' | 'lines' | 'blank';
+type Tool = 'select' | 'hand' | 'pen' | 'rect' | 'circle' | 'diamond' | 'line' | 'arrow' | 'text' | 'eraser';
 
-interface Point {
-  x: number;
-  y: number;
-}
+export type BoardAction =
+  | { id: number; kind: 'import_flow'; graph: FlowLayoutGraph; title: string }
+  | { id: number; kind: 'pin_sticky'; title: string; text: string };
 
-interface BaseElement {
-  id: string;
-  color: string;
-  width: number;
-}
+const STENCIL_ICONS: Record<string, React.ReactNode> = {
+  client: <UserIcon className="w-4 h-4" />,
+  load_balancer: <GitBranch className="w-4 h-4" />,
+  server: <Server className="w-4 h-4" />,
+  cache: <Zap className="w-4 h-4" />,
+  database: <Database className="w-4 h-4" />,
+  object_storage: <Cloud className="w-4 h-4" />,
+  queue: <Layers className="w-4 h-4" />,
+  warning: <AlertTriangle className="w-4 h-4" />,
+  note: <StickyNote className="w-4 h-4" />,
+};
 
-interface PenElement extends BaseElement {
-  kind: 'pen';
-  points: Point[];
-}
-
-interface ShapeElement extends BaseElement {
-  kind: 'line' | 'arrow' | 'rect' | 'circle' | 'diamond';
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  filled: boolean;
-}
-
-interface TextElement extends BaseElement {
-  kind: 'text';
-  x: number;
-  y: number;
-  text: string;
-  fontSize: number;
-  handwritten: boolean;
-}
-
-type BoardElement = PenElement | ShapeElement | TextElement;
-
-interface StoredBoard {
-  elements: BoardElement[];
-  bg: BgPattern;
-  boardTheme: ThemeMode;
-}
-
-const DARK_COLORS = ['#F4F4F5', '#818CF8', '#34D399', '#FBBF24', '#FB7185', '#38BDF8', '#C084FC', '#FB923C'];
-const LIGHT_COLORS = ['#18181B', '#4F46E5', '#059669', '#D97706', '#E11D48', '#0284C7', '#7C3AED', '#EA580C'];
-
-const TOOLS: { id: Tool; label: string; shortcut: string; icon: React.ReactNode }[] = [
-  { id: 'pen', label: 'Pen (Freehand)', shortcut: 'P', icon: <PenTool className="w-4 h-4" /> },
-  { id: 'line', label: 'Line', shortcut: 'L', icon: <Minus className="w-4 h-4" /> },
-  { id: 'arrow', label: 'Arrow', shortcut: 'A', icon: <ArrowUpRight className="w-4 h-4" /> },
-  { id: 'rect', label: 'Rectangle / Square (Shift)', shortcut: 'R', icon: <Square className="w-4 h-4" /> },
-  { id: 'circle', label: 'Circle / Ellipse (Shift)', shortcut: 'O', icon: <Circle className="w-4 h-4" /> },
-  { id: 'diamond', label: 'Diamond', shortcut: 'D', icon: <Diamond className="w-4 h-4" /> },
-  { id: 'text', label: 'Text Note', shortcut: 'T', icon: <Type className="w-4 h-4" /> },
-  { id: 'eraser', label: 'Eraser', shortcut: 'E', icon: <Eraser className="w-4 h-4" /> },
-];
-
-const WIDTHS = [2, 4, 7];
-
-function uid() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function hexWithAlpha(hex: string, alpha: number): string {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return hex;
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
+const DARK_INKS = ['#F4F4F5', '#818CF8', '#34D399', '#FBBF24', '#FB7185', '#38BDF8'];
+const LIGHT_INKS = ['#18181B', '#4F46E5', '#059669', '#D97706', '#E11D48', '#0284C7'];
 
 function distToSegment(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
@@ -105,398 +88,368 @@ function distToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
-function hitTest(el: BoardElement, pt: Point, radius = 12): boolean {
+function hitElement(el: BoardElement, pt: Point, pad = 10): boolean {
   if (el.kind === 'pen') {
-    if (el.points.length === 1) {
-      return Math.hypot(pt.x - el.points[0].x, pt.y - el.points[0].y) <= radius + el.width;
-    }
+    if (el.points.length === 1) return Math.hypot(pt.x - el.points[0].x, pt.y - el.points[0].y) <= pad + el.width;
     for (let i = 1; i < el.points.length; i++) {
-      if (distToSegment(pt, el.points[i - 1], el.points[i]) <= radius + el.width) return true;
+      if (distToSegment(pt, el.points[i - 1], el.points[i]) <= pad + el.width) return true;
     }
     return false;
   }
-  if (el.kind === 'text') {
-    const lines = el.text.split('\n');
-    const maxChars = Math.max(...lines.map((l) => l.length), 1);
-    const w = maxChars * el.fontSize * 0.56 + 10;
-    const h = lines.length * el.fontSize * 1.3 + 8;
-    return pt.x >= el.x - 6 && pt.x <= el.x + w && pt.y >= el.y - 6 && pt.y <= el.y + h;
-  }
   if (el.kind === 'line' || el.kind === 'arrow') {
-    return distToSegment(pt, { x: el.x1, y: el.y1 }, { x: el.x2, y: el.y2 }) <= radius + el.width;
+    return distToSegment(pt, { x: el.x1, y: el.y1 }, { x: el.x2, y: el.y2 }) <= pad + el.width;
   }
-  const minX = Math.min(el.x1, el.x2) - radius;
-  const maxX = Math.max(el.x1, el.x2) + radius;
-  const minY = Math.min(el.y1, el.y2) - radius;
-  const maxY = Math.max(el.y1, el.y2) + radius;
-  if (pt.x < minX || pt.x > maxX || pt.y < minY || pt.y > maxY) return false;
-  if (el.filled) return true;
-  // Empty shape: match near perimeter or generously inside small shapes
-  const innerW = maxX - minX - 2 * radius;
-  const innerH = maxY - minY - 2 * radius;
-  if (innerW < 28 || innerH < 28) return true;
-  return !(
-    pt.x > minX + 2 * radius &&
-    pt.x < maxX - 2 * radius &&
-    pt.y > minY + 2 * radius &&
-    pt.y < maxY - 2 * radius
-  );
-}
-
-function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number, bg: BgPattern, boardTheme: ThemeMode) {
-  ctx.fillStyle = boardTheme === 'dark' ? '#0C0C12' : '#FAF9F6';
-  ctx.fillRect(0, 0, w, h);
-
-  if (bg === 'dots') {
-    ctx.fillStyle = boardTheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,27,0.12)';
-    const step = 24;
-    for (let x = step / 2; x < w; x += step) {
-      for (let y = step / 2; y < h; y += step) {
-        ctx.beginPath();
-        ctx.arc(x, y, 1.15, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  } else if (bg === 'lines') {
-    ctx.strokeStyle = boardTheme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(79,70,229,0.10)';
-    ctx.lineWidth = 1;
-    const step = 32;
-    ctx.beginPath();
-    for (let y = step; y < h; y += step) {
-      ctx.moveTo(0, y + 0.5);
-      ctx.lineTo(w, y + 0.5);
-    }
-    ctx.stroke();
-  }
-}
-
-function drawElement(ctx: CanvasRenderingContext2D, el: BoardElement, boardTheme: ThemeMode) {
-  // Flip pure white/black ink dynamically when user toggles board theme so notes stay readable.
-  let color = el.color;
-  if (boardTheme === 'light' && color.toUpperCase() === '#F4F4F5') color = '#18181B';
-  if (boardTheme === 'dark' && color.toUpperCase() === '#18181B') color = '#F4F4F5';
-
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineWidth = el.width;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  if (el.kind === 'pen') {
-    const pts = el.points;
-    if (pts.length === 1) {
-      ctx.beginPath();
-      ctx.arc(pts[0].x, pts[0].y, el.width * 0.55, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (pts.length > 1) {
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length - 1; i++) {
-        const mx = (pts[i].x + pts[i + 1].x) / 2;
-        const my = (pts[i].y + pts[i + 1].y) / 2;
-        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
-      }
-      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-      ctx.stroke();
-    }
-  } else if (el.kind === 'line' || el.kind === 'arrow') {
-    ctx.beginPath();
-    ctx.moveTo(el.x1, el.y1);
-    ctx.lineTo(el.x2, el.y2);
-    ctx.stroke();
-    if (el.kind === 'arrow') {
-      const angle = Math.atan2(el.y2 - el.y1, el.x2 - el.x1);
-      const headLen = Math.max(11, el.width * 3.8);
-      ctx.beginPath();
-      ctx.moveTo(el.x2, el.y2);
-      ctx.lineTo(el.x2 - headLen * Math.cos(angle - Math.PI / 6), el.y2 - headLen * Math.sin(angle - Math.PI / 6));
-      ctx.moveTo(el.x2, el.y2);
-      ctx.lineTo(el.x2 - headLen * Math.cos(angle + Math.PI / 6), el.y2 - headLen * Math.sin(angle + Math.PI / 6));
-      ctx.stroke();
-    }
-  } else if (el.kind === 'rect') {
-    const x = Math.min(el.x1, el.x2);
-    const y = Math.min(el.y1, el.y2);
-    const w = Math.abs(el.x2 - el.x1);
-    const h = Math.abs(el.y2 - el.y1);
-    const r = Math.min(10, w / 4, h / 4);
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-    if (el.filled) {
-      ctx.fillStyle = hexWithAlpha(color, boardTheme === 'dark' ? 0.16 : 0.12);
-      ctx.fill();
-    }
-    ctx.stroke();
-  } else if (el.kind === 'circle') {
-    const cx = (el.x1 + el.x2) / 2;
-    const cy = (el.y1 + el.y2) / 2;
-    const rx = Math.abs(el.x2 - el.x1) / 2;
-    const ry = Math.abs(el.y2 - el.y1) / 2;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
-    if (el.filled) {
-      ctx.fillStyle = hexWithAlpha(color, boardTheme === 'dark' ? 0.16 : 0.12);
-      ctx.fill();
-    }
-    ctx.stroke();
-  } else if (el.kind === 'diamond') {
-    const cx = (el.x1 + el.x2) / 2;
-    const cy = (el.y1 + el.y2) / 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, el.y1);
-    ctx.lineTo(el.x2, cy);
-    ctx.lineTo(cx, el.y2);
-    ctx.lineTo(el.x1, cy);
-    ctx.closePath();
-    if (el.filled) {
-      ctx.fillStyle = hexWithAlpha(color, boardTheme === 'dark' ? 0.16 : 0.12);
-      ctx.fill();
-    }
-    ctx.stroke();
-  } else if (el.kind === 'text') {
-    ctx.font = `${el.handwritten ? '' : '500 '}${el.fontSize}px ${
-      el.handwritten ? "'Patrick Hand', cursive, sans-serif" : "'Inter', sans-serif"
-    }`;
-    ctx.textBaseline = 'top';
-    const lines = el.text.split('\n');
-    const lh = el.fontSize * 1.3;
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, el.x, el.y + idx * lh);
-    });
-  }
-
-  ctx.restore();
-}
-
-function constrainShape(kind: ShapeElement['kind'], x1: number, y1: number, x2: number, y2: number, shift: boolean) {
-  if (!shift || (kind !== 'rect' && kind !== 'circle')) return { x2, y2 };
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const side = Math.max(Math.abs(dx), Math.abs(dy));
-  return {
-    x2: x1 + (dx >= 0 ? side : -side),
-    y2: y1 + (dy >= 0 ? side : -side),
-  };
+  const b = getElementBounds(el);
+  return pt.x >= b.minX - pad && pt.x <= b.maxX + pad && pt.y >= b.minY - pad && pt.y <= b.maxY + pad;
 }
 
 interface WhiteboardModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  storageKey: string;
-  title?: string;
+  lectureId: string;
+  chapterId?: string;
+  chapterIndex?: number;
+  lectureTitle?: string;
   appTheme: ThemeMode;
-  docked?: boolean;
+  viewMode: BoardViewMode;
+  onModeChange: (mode: BoardViewMode) => void;
+  onReviewSketch?: (dataUrl: string, scopeLabel: string) => void;
+  pendingAction?: BoardAction | null;
+  onActionHandled?: (id: number) => void;
 }
 
 export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
-  isOpen,
-  onClose,
-  storageKey,
-  title,
+  lectureId,
+  chapterId,
+  chapterIndex,
+  lectureTitle,
   appTheme,
-  docked = true,
+  viewMode,
+  onModeChange,
+  onReviewSketch,
+  pendingAction,
+  onActionHandled,
 }) => {
-  const fullKey = `notesgen_whiteboard:${storageKey}`;
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const textInputRef = useRef<HTMLTextAreaElement>(null);
+  const isOpen = viewMode !== 'notes';
+  const [scope, setScope] = useState<BoardScope>(chapterId ? 'chapter' : 'full');
+  const activeChapterId = scope === 'chapter' ? chapterId : undefined;
+  const storageKey = boardStorageKey(lectureId, scope, activeChapterId);
 
-  const [expanded, setExpanded] = useState(!docked);
-  const [panelWidth, setPanelWidth] = useState<number>(() =>
-    typeof window !== 'undefined' ? Math.max(400, Math.min(560, Math.round(window.innerWidth * 0.44))) : 480
-  );
-  const [tool, setTool] = useState<Tool>('pen');
-  const [boardTheme, setBoardTheme] = useState<ThemeMode>(appTheme);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<HTMLTextAreaElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+  const shapeMenuRef = useRef<HTMLDivElement>(null);
+  const saveTimerRef = useRef<number | undefined>(undefined);
+  const lastActionIdRef = useRef<number | null>(null);
+
+  const [tool, setTool] = useState<Tool>('select');
+  const [lastShape, setLastShape] = useState<'rect' | 'circle' | 'diamond' | 'line'>('rect');
+  const [shapeMenuOpen, setShapeMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [trayOpen, setTrayOpen] = useState(true);
   const [bg, setBg] = useState<BgPattern>('dots');
-  const [color, setColor] = useState<string>(appTheme === 'dark' ? DARK_COLORS[0] : LIGHT_COLORS[0]);
-  const [width, setWidth] = useState<number>(4);
-  const [filled, setFilled] = useState<boolean>(false);
-  const [handwritten, setHandwritten] = useState<boolean>(true);
+  const [ink, setInk] = useState(appTheme === 'dark' ? DARK_INKS[0] : LIGHT_INKS[0]);
+  const [strokeWidth, setStrokeWidth] = useState(2);
 
   const [history, setHistory] = useState<BoardElement[][]>([[]]);
-  const [historyIdx, setHistoryIdx] = useState<number>(0);
-  const [draft, setDraft] = useState<BoardElement | null>(null);
-  const [textPos, setTextPos] = useState<Point | null>(null);
-  const [textValue, setTextValue] = useState('');
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  const isDrawingRef = useRef(false);
-  const erasedInDragRef = useRef(false);
+  const [historyIdx, setHistoryIdx] = useState(0);
   const [hydratedKey, setHydratedKey] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('saved');
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<BoardElement | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
+
+  const [editing, setEditing] = useState<{
+    kind: 'new_text' | 'element';
+    id?: string;
+    x: number;
+    y: number;
+    value: string;
+  } | null>(null);
+
+  const dragRef = useRef<
+    | { mode: 'draw' }
+    | { mode: 'pan'; startClient: Point; startPan: Point }
+    | { mode: 'move'; id: string; lastWorld: Point; snapshot: BoardElement[] }
+    | { mode: 'erase'; dirty: boolean }
+    | null
+  >(null);
 
   const elements = history[historyIdx] || [];
-  const palette = boardTheme === 'dark' ? DARK_COLORS : LIGHT_COLORS;
+  const dark = appTheme === 'dark';
+  const inks = dark ? DARK_INKS : LIGHT_INKS;
 
-  // Load saved board for the current lecture when opened
+  // Keep ink readable automatically when switching app theme
+  useEffect(() => {
+    setInk((prev) => {
+      if (dark && prev.toUpperCase() === '#18181B') return '#F4F4F5';
+      if (!dark && prev.toUpperCase() === '#F4F4F5') return '#18181B';
+      return prev;
+    });
+  }, [dark]);
+
+  // If chapter disappears (e.g., Home scratchpad), stay in full scope
+  useEffect(() => {
+    if (!chapterId && scope === 'chapter') setScope('full');
+  }, [chapterId, scope]);
+
+  // Close popovers on outside click
+  useEffect(() => {
+    const onOutside = (e: PointerEvent) => {
+      if (moreMenuOpen && !moreMenuRef.current?.contains(e.target as Node)) setMoreMenuOpen(false);
+      if (shapeMenuOpen && !shapeMenuRef.current?.contains(e.target as Node)) setShapeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onOutside);
+    return () => document.removeEventListener('pointerdown', onOutside);
+  }, [moreMenuOpen, shapeMenuOpen]);
+
+  // Load & safely migrate board when opened or scope/chapter changes
   useEffect(() => {
     if (!isOpen) {
       setHydratedKey(null);
       return;
     }
-    try {
-      const raw = localStorage.getItem(fullKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<StoredBoard>;
-        setHistory([Array.isArray(parsed.elements) ? parsed.elements : []]);
-        setHistoryIdx(0);
-        setBg(parsed.bg || 'dots');
-        const nextTheme = parsed.boardTheme || appTheme;
-        setBoardTheme(nextTheme);
-        setColor(nextTheme === 'dark' ? DARK_COLORS[0] : LIGHT_COLORS[0]);
-      } else {
-        setHistory([[]]);
-        setHistoryIdx(0);
-        setBoardTheme(appTheme);
-        setColor(appTheme === 'dark' ? DARK_COLORS[0] : LIGHT_COLORS[0]);
-      }
-    } catch {
-      setHistory([[]]);
-      setHistoryIdx(0);
-    }
-    setHydratedKey(fullKey);
+    const { board, migratedFromLegacy } = loadAndMigrateBoard(
+      localStorage,
+      lectureId,
+      scope,
+      activeChapterId,
+      appTheme
+    );
+    setHistory([board.elements]);
+    setHistoryIdx(0);
+    setBg(board.bg);
+    setSelectedId(null);
     setDraft(null);
-    setTextPos(null);
-    setTextValue('');
-  }, [isOpen, fullKey, appTheme]);
-
-  // Persist changes only after the loaded state commit for this board key has rendered
-  useEffect(() => {
-    if (!isOpen || hydratedKey !== fullKey) return;
-    try {
-      const payload: StoredBoard = { elements, bg, boardTheme };
-      localStorage.setItem(fullKey, JSON.stringify(payload));
-    } catch {
-      // Ignore storage quota errors
+    setEditing(null);
+    setSaveState('saved');
+    setHydratedKey(storageKey);
+    if (migratedFromLegacy) {
+      setNotice('Existing board migrated into Full Lecture.');
+      window.setTimeout(() => setNotice(null), 4000);
     }
-  }, [isOpen, hydratedKey, elements, bg, boardTheme, fullKey]);
+  }, [isOpen, storageKey, lectureId, scope, activeChapterId, appTheme]);
 
-  const commitElements = useCallback((next: BoardElement[]) => {
+  // Debounced auto-save with subtle status indicator
+  useEffect(() => {
+    if (!isOpen || hydratedKey !== storageKey) return;
+    setSaveState('saving');
+    window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      try {
+        const payload: StoredBoard = {
+          elements,
+          bg,
+          boardTheme: appTheme,
+          updatedAt: new Date().toISOString(),
+        };
+        localStorage.setItem(storageKey, JSON.stringify(payload));
+        setSaveState('saved');
+      } catch {
+        setSaveState('idle');
+      }
+    }, 320);
+    return () => window.clearTimeout(saveTimerRef.current);
+  }, [isOpen, hydratedKey, storageKey, elements, bg, appTheme]);
+
+  const commit = useCallback((next: BoardElement[]) => {
     setHistory((prev) => {
-      const base = prev.slice(0, historyIdx + 1);
-      base.push(next);
-      return base.length > 60 ? base.slice(base.length - 60) : base;
+      const sliced = prev.slice(0, historyIdx + 1);
+      sliced.push(next);
+      return sliced.length > 60 ? sliced.slice(sliced.length - 60) : sliced;
     });
     setHistoryIdx((idx) => Math.min(idx + 1, 59));
   }, [historyIdx]);
 
-  const undo = useCallback(() => {
-    setHistoryIdx((idx) => Math.max(0, idx - 1));
-  }, []);
+  const undo = useCallback(() => setHistoryIdx((i) => Math.max(0, i - 1)), []);
+  const redo = useCallback(() => setHistoryIdx((i) => Math.min(history.length - 1, i + 1)), [history.length]);
 
-  const redo = useCallback(() => {
-    setHistoryIdx((idx) => Math.min(history.length - 1, idx + 1));
-  }, [history.length]);
+  const fitScene = useCallback((list: BoardElement[] = elements) => {
+    const b = getSceneBounds(list);
+    if (!b || !stageSize.w || !stageSize.h) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    const pad = 48;
+    const bw = Math.max(120, b.maxX - b.minX);
+    const bh = Math.max(100, b.maxY - b.minY);
+    const nextZoom = Math.max(0.4, Math.min(1.6, Math.min((stageSize.w - pad * 2) / bw, (stageSize.h - pad * 2) / bh)));
+    const cx = (b.minX + b.maxX) / 2;
+    const cy = (b.minY + b.maxY) / 2;
+    setZoom(nextZoom);
+    setPan({ x: stageSize.w / 2 - cx * nextZoom, y: stageSize.h / 2 - cy * nextZoom });
+  }, [elements, stageSize.w, stageSize.h]);
 
-  // Observe container dimensions cleanly for DPR rendering
+  // Handle Edit on Board / Pin to Board external commands once active board is hydrated
   useEffect(() => {
-    if (!isOpen || !containerRef.current) return;
-    const node = containerRef.current;
-    const update = () => setSize({ w: node.clientWidth, h: node.clientHeight });
+    if (!isOpen || hydratedKey !== storageKey || !pendingAction) return;
+    if (lastActionIdRef.current === pendingAction.id) return;
+    lastActionIdRef.current = pendingAction.id;
+
+    if (pendingAction.kind === 'import_flow') {
+      const imported = importFlowDiagramToElements(pendingAction.graph, elements, appTheme);
+      const next = [...elements, ...imported];
+      commit(next);
+      setTool('select');
+      setNotice(`Added "${pendingAction.title}" to board.`);
+      window.setTimeout(() => setNotice(null), 2600);
+      window.requestAnimationFrame(() => fitScene(next));
+    } else if (pendingAction.kind === 'pin_sticky') {
+      const sticky = createPinnedStickyElement(pendingAction.title, pendingAction.text, elements, appTheme);
+      const next = [...elements, sticky];
+      commit(next);
+      setSelectedId(sticky.id);
+      setTool('select');
+      setNotice('Pinned card to board.');
+      window.setTimeout(() => setNotice(null), 2400);
+      window.requestAnimationFrame(() => fitScene(next));
+    }
+    onActionHandled?.(pendingAction.id);
+  }, [isOpen, hydratedKey, storageKey, pendingAction, elements, appTheme, commit, fitScene, onActionHandled]);
+
+  // ResizeObserver for DPR-sharp canvas
+  useEffect(() => {
+    if (!isOpen || !stageRef.current) return;
+    const node = stageRef.current;
+    const update = () => setStageSize({ w: node.clientWidth, h: node.clientHeight });
     update();
     const ro = new ResizeObserver(update);
     ro.observe(node);
     return () => ro.disconnect();
   }, [isOpen]);
 
-  // Redraw canvas whenever scene, theme, background, or draft updates
+  // Render scene
   useEffect(() => {
-    if (!isOpen || !canvasRef.current || size.w === 0 || size.h === 0) return;
+    if (!isOpen || !canvasRef.current || !stageSize.w || !stageSize.h) return;
     const canvas = canvasRef.current;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(size.w * dpr);
-    canvas.height = Math.round(size.h * dpr);
+    canvas.width = Math.round(stageSize.w * dpr);
+    canvas.height = Math.round(stageSize.h * dpr);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawBackground(ctx, size.w, size.h, bg, boardTheme);
-    for (const el of elements) {
-      drawElement(ctx, el, boardTheme);
-    }
-    if (draft) {
-      drawElement(ctx, draft, boardTheme);
-    }
-  }, [isOpen, size, elements, draft, bg, boardTheme]);
+    ctx.fillStyle = dark ? '#0A0A0C' : '#FAF9F6';
+    ctx.fillRect(0, 0, stageSize.w, stageSize.h);
 
-  // Focus text input when opened
+    // Subtle pan/zoom-aware background grid
+    if (bg === 'dots') {
+      const step = 24 * zoom;
+      if (step >= 8) {
+        const ox = ((pan.x % step) + step) % step;
+        const oy = ((pan.y % step) + step) % step;
+        ctx.fillStyle = dark ? 'rgba(255,255,255,0.075)' : 'rgba(229,226,217,0.95)';
+        for (let x = ox; x < stageSize.w; x += step) {
+          for (let y = oy; y < stageSize.h; y += step) {
+            ctx.beginPath();
+            ctx.arc(x, y, 1.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    } else if (bg === 'lines') {
+      const step = 30 * zoom;
+      if (step >= 10) {
+        const oy = ((pan.y % step) + step) % step;
+        ctx.strokeStyle = dark ? 'rgba(255,255,255,0.05)' : 'rgba(79,70,229,0.09)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let y = oy; y < stageSize.h; y += step) {
+          ctx.moveTo(0, y + 0.5);
+          ctx.lineTo(stageSize.w, y + 0.5);
+        }
+        ctx.stroke();
+      }
+    }
+
+    ctx.save();
+    ctx.translate(pan.x, pan.y);
+    ctx.scale(zoom, zoom);
+
+    for (const el of elements) {
+      drawBoardElement(ctx, el, appTheme);
+      if (el.id === selectedId) {
+        const b = getElementBounds(el);
+        ctx.save();
+        ctx.strokeStyle = dark ? '#818CF8' : '#4F46E5';
+        ctx.lineWidth = 1.5 / zoom;
+        ctx.setLineDash([5 / zoom, 4 / zoom]);
+        ctx.strokeRect(b.minX - 5, b.minY - 5, b.maxX - b.minX + 10, b.maxY - b.minY + 10);
+        ctx.restore();
+      }
+    }
+    if (draft) drawBoardElement(ctx, draft, appTheme);
+    ctx.restore();
+  }, [isOpen, stageSize, elements, draft, selectedId, bg, appTheme, dark, pan, zoom]);
+
   useEffect(() => {
-    if (textPos) {
-      const t = window.setTimeout(() => textInputRef.current?.focus(), 10);
+    if (editing) {
+      const t = window.setTimeout(() => editorRef.current?.focus(), 12);
       return () => window.clearTimeout(t);
     }
-  }, [textPos]);
+  }, [editing]);
 
-  const commitText = useCallback(() => {
-    if (!textPos) return;
-    const val = textValue.trim();
-    if (val) {
-      const el: TextElement = {
-        id: uid(),
-        kind: 'text',
-        x: textPos.x,
-        y: textPos.y,
-        text: val,
-        color,
-        width,
-        fontSize: handwritten ? 26 : 20,
-        handwritten,
-      };
-      commitElements([...elements, el]);
+  const toWorld = (clientX: number, clientY: number): Point => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
+    return { x: (clientX - rect.left - pan.x) / zoom, y: (clientY - rect.top - pan.y) / zoom };
+  };
+
+  const commitEditor = useCallback(() => {
+    if (!editing) return;
+    const val = editing.value.trim();
+    if (editing.kind === 'new_text' && val) {
+      commit([
+        ...elements,
+        {
+          id: uid('txt'),
+          kind: 'text',
+          x: editing.x,
+          y: editing.y,
+          text: val,
+          color: ink,
+          width: 2,
+          fontSize: 22,
+          handwritten: true,
+        },
+      ]);
+    } else if (editing.kind === 'element' && editing.id && val) {
+      commit(
+        elements.map((el) => {
+          if (el.id !== editing.id) return el;
+          if (el.kind === 'stencil') return { ...el, label: val };
+          if (el.kind === 'sticky' || el.kind === 'text') return { ...el, text: val };
+          return el;
+        })
+      );
     }
-    setTextPos(null);
-    setTextValue('');
-  }, [textPos, textValue, color, width, handwritten, elements, commitElements]);
+    setEditing(null);
+  }, [editing, elements, ink, commit]);
 
-  // Reset fullscreen toggle when reopening
-  useEffect(() => {
-    if (isOpen) setExpanded(!docked);
-  }, [isOpen, docked]);
-
-  // Drag-resize handler for docked desktop right sidebar
-  const startResize = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startW = panelWidth;
-    const onMove = (ev: PointerEvent) => {
-      const maxW = Math.min(960, Math.round(window.innerWidth * 0.68));
-      const next = Math.max(320, Math.min(maxW, startW + (startX - ev.clientX)));
-      setPanelWidth(next);
-    };
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-  }, [panelWidth]);
-
-  // Keyboard shortcuts while whiteboard is open (skip when user types in inputs/notes/companion)
+  // Safe keyboard guard — suppress shortcuts whenever typing anywhere
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (textPos) {
+      if (editing) {
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
-          setTextPos(null);
-          setTextValue('');
+          setEditing(null);
         }
         return;
       }
       const target = e.target as HTMLElement | null;
-      const isEditable =
+      if (
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
-          target.isContentEditable);
-      if (isEditable) return;
-
-      if (e.key === 'Escape' && expanded) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (docked) setExpanded(false);
-        else onClose();
+          target.isContentEditable)
+      ) {
         return;
       }
       const mod = e.metaKey || e.ctrlKey;
@@ -510,79 +463,133 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
         redo();
         return;
       }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+        e.preventDefault();
+        commit(elements.filter((el) => el.id !== selectedId));
+        setSelectedId(null);
+        return;
+      }
+      if (e.key === 'Escape' && viewMode === 'full') {
+        e.preventDefault();
+        onModeChange('split');
+        return;
+      }
       if (mod || e.altKey) return;
-      const shortcutMap: Record<string, Tool> = {
+      const map: Record<string, Tool> = {
+        v: 'select',
+        h: 'hand',
         p: 'pen',
-        l: 'line',
-        a: 'arrow',
         r: 'rect',
         o: 'circle',
         d: 'diamond',
+        l: 'line',
+        a: 'arrow',
         t: 'text',
         e: 'eraser',
       };
-      const matched = shortcutMap[e.key.toLowerCase()];
+      const matched = map[e.key.toLowerCase()];
       if (matched) setTool(matched);
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [isOpen, textPos, onClose, undo, redo, expanded, docked]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, editing, selectedId, elements, commit, undo, redo, viewMode, onModeChange]);
 
-  const getPointerPos = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  };
-
-  const eraseAt = (pt: Point, current: BoardElement[]) => {
-    const hitIdx = [...current].reverse().findIndex((el) => hitTest(el, pt));
-    if (hitIdx === -1) return null;
-    const realIdx = current.length - 1 - hitIdx;
-    return current.filter((_, i) => i !== realIdx);
+  const handleInsertStencil = (role: FlowRole) => {
+    const cx = (stageSize.w / 2 - pan.x) / zoom;
+    const cy = (stageSize.h / 2 - pan.y) / zoom;
+    const jitter = (elements.length % 5) * 18 - 36;
+    const el = createStencilElement(role, cx + jitter, cy + jitter, appTheme);
+    commit([...elements, el]);
+    setSelectedId(el.id);
+    setTool('select');
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (editing) {
+      commitEditor();
+      return;
+    }
+    const world = toWorld(e.clientX, e.clientY);
+
+    if (e.button === 1 || tool === 'hand') {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      dragRef.current = { mode: 'pan', startClient: { x: e.clientX, y: e.clientY }, startPan: { ...pan } };
+      return;
+    }
     if (e.button !== 0) return;
-    if (textPos) {
-      commitText();
-      return;
-    }
-    const pt = getPointerPos(e);
+
     if (tool === 'text') {
-      setTextPos(pt);
-      setTextValue('');
+      setEditing({ kind: 'new_text', x: world.x, y: world.y, value: '' });
       return;
     }
 
-    e.currentTarget.setPointerCapture(e.pointerId);
-    isDrawingRef.current = true;
-    erasedInDragRef.current = false;
-
-    if (tool === 'eraser') {
-      const next = eraseAt(pt, elements);
-      if (next) {
-        commitElements(next);
-        erasedInDragRef.current = true;
+    if (tool === 'select') {
+      const hit = [...elements].reverse().find((el) => el.kind !== 'zone' && hitElement(el, world))
+        ?? [...elements].reverse().find((el) => hitElement(el, world));
+      setSelectedId(hit?.id || null);
+      if (hit) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragRef.current = { mode: 'move', id: hit.id, lastWorld: world, snapshot: elements };
       }
       return;
     }
 
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (tool === 'eraser') {
+      const hit = [...elements].reverse().find((el) => hitElement(el, world));
+      if (hit) {
+        commit(elements.filter((el) => el.id !== hit.id));
+        dragRef.current = { mode: 'erase', dirty: true };
+      } else {
+        dragRef.current = { mode: 'erase', dirty: false };
+      }
+      return;
+    }
+
+    dragRef.current = { mode: 'draw' };
     if (tool === 'pen') {
-      setDraft({ id: uid(), kind: 'pen', color, width, points: [pt] });
+      setDraft({ id: uid('pen'), kind: 'pen', color: ink, width: strokeWidth + 1, points: [world] });
     } else {
-      setDraft({ id: uid(), kind: tool, color, width, filled, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
+      setDraft({
+        id: uid('sh'),
+        kind: tool,
+        color: ink,
+        width: strokeWidth,
+        filled: false,
+        x1: world.x,
+        y1: world.y,
+        x2: world.x,
+        y2: world.y,
+      });
     }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current) return;
-    const pt = getPointerPos(e);
-
-    if (tool === 'eraser') {
-      const next = eraseAt(pt, elements);
-      if (next) {
+    const drag = dragRef.current;
+    if (!drag) return;
+    if (drag.mode === 'pan') {
+      setPan({ x: drag.startPan.x + (e.clientX - drag.startClient.x), y: drag.startPan.y + (e.clientY - drag.startClient.y) });
+      return;
+    }
+    const world = toWorld(e.clientX, e.clientY);
+    if (drag.mode === 'move') {
+      const dx = world.x - drag.lastWorld.x;
+      const dy = world.y - drag.lastWorld.y;
+      drag.lastWorld = world;
+      setHistory((prev) => {
+        const copy = [...prev];
+        copy[historyIdx] = (copy[historyIdx] || []).map((el) => (el.id === drag.id ? moveElement(el, dx, dy) : el));
+        return copy;
+      });
+      return;
+    }
+    if (drag.mode === 'erase') {
+      const hit = [...elements].reverse().find((el) => hitElement(el, world));
+      if (hit) {
+        const next = elements.filter((el) => el.id !== hit.id);
         setHistory((prev) => {
           const copy = [...prev];
-          if (!erasedInDragRef.current) {
+          if (!drag.dirty) {
             const sliced = copy.slice(0, historyIdx + 1);
             sliced.push(next);
             return sliced.length > 60 ? sliced.slice(sliced.length - 60) : sliced;
@@ -590,106 +597,392 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
           copy[historyIdx] = next;
           return copy;
         });
-        if (!erasedInDragRef.current) {
+        if (!drag.dirty) {
           setHistoryIdx((idx) => Math.min(idx + 1, 59));
-          erasedInDragRef.current = true;
+          drag.dirty = true;
         }
       }
       return;
     }
-
     setDraft((prev) => {
       if (!prev) return null;
-      if (prev.kind === 'pen') {
-        return { ...prev, points: [...prev.points, pt] };
+      if (prev.kind === 'pen') return { ...prev, points: [...prev.points, world] };
+      if (prev.kind === 'line' || prev.kind === 'arrow' || prev.kind === 'rect' || prev.kind === 'circle' || prev.kind === 'diamond') {
+        let x2 = world.x;
+        let y2 = world.y;
+        if (e.shiftKey && (prev.kind === 'rect' || prev.kind === 'circle')) {
+          const side = Math.max(Math.abs(x2 - prev.x1), Math.abs(y2 - prev.y1));
+          x2 = prev.x1 + (x2 >= prev.x1 ? side : -side);
+          y2 = prev.y1 + (y2 >= prev.y1 ? side : -side);
+        }
+        return { ...prev, x2, y2 };
       }
-      if (prev.kind === 'text') return prev;
-      const { x2, y2 } = constrainShape(prev.kind, prev.x1, prev.y1, pt.x, pt.y, e.shiftKey);
-      return { ...prev, x2, y2 };
+      return prev;
     });
   };
 
-  const finishStroke = () => {
-    if (!isDrawingRef.current) return;
-    isDrawingRef.current = false;
-    if (draft) {
-      const isTinyShape =
+  const handlePointerUp = () => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag) return;
+    if (drag.mode === 'draw' && draft) {
+      const tiny =
         draft.kind !== 'pen' &&
         draft.kind !== 'text' &&
-        Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) < 3;
-      if (!isTinyShape) {
-        commitElements([...elements, draft]);
-      }
+        draft.kind !== 'stencil' &&
+        draft.kind !== 'sticky' &&
+        draft.kind !== 'zone' &&
+        Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) < 4;
+      if (!tiny) commit([...elements, draft]);
       setDraft(null);
     }
   };
 
-  const handleClear = () => {
-    if (!elements.length) return;
-    commitElements([]);
+  const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const world = toWorld(e.clientX, e.clientY);
+    const hit = [...elements].reverse().find((el) => (el.kind === 'text' || el.kind === 'stencil' || el.kind === 'sticky') && hitElement(el, world));
+    if (hit && (hit.kind === 'text' || hit.kind === 'stencil' || hit.kind === 'sticky')) {
+      setEditing({
+        kind: 'element',
+        id: hit.id,
+        x: hit.x + 8,
+        y: hit.y + 8,
+        value: hit.kind === 'stencil' ? hit.label : hit.text,
+      });
+    } else {
+      setEditing({ kind: 'new_text', x: world.x, y: world.y, value: '' });
+    }
   };
 
-  const handleDownloadPng = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const url = canvas.toDataURL('image/png');
+  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      setZoom((z) => Math.max(0.4, Math.min(2.6, z * factor)));
+    } else {
+      setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
+    }
+  };
+
+  const handleExportPng = () => {
+    setMoreMenuOpen(false);
+    const url = renderBoardSnapshotDataUrl(elements, bg, appTheme, 1600) || canvasRef.current?.toDataURL('image/png');
+    if (!url) return;
     const a = document.createElement('a');
-    const safeTitle = (title || 'whiteboard').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 40);
     a.href = url;
-    a.download = `notesgen-${safeTitle}.png`;
+    a.download = `notesgen-board-${scope}.png`;
     a.click();
+  };
+
+  const handleExportSvg = () => {
+    setMoreMenuOpen(false);
+    const svg = exportBoardToSvg(elements, bg, appTheme);
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `notesgen-board-${scope}.svg`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleReviewClick = () => {
+    const dataUrl = renderBoardSnapshotDataUrl(elements, bg, appTheme, 1280);
+    if (!dataUrl) {
+      setNotice('Draw or pin something on the board first.');
+      window.setTimeout(() => setNotice(null), 2400);
+      return;
+    }
+    const label = scope === 'chapter' && chapterIndex !== undefined ? `Chapter ${chapterIndex + 1}` : lectureTitle || 'Full Lecture';
+    onReviewSketch?.(dataUrl, label);
   };
 
   if (!isOpen) return null;
 
-  const isDarkBoard = boardTheme === 'dark';
-  const isDocked = docked && !expanded;
+  const isShapeActive = tool === 'rect' || tool === 'circle' || tool === 'diamond' || tool === 'line';
+  const activeShapeIcon =
+    lastShape === 'circle' ? <Circle className="w-4 h-4" /> :
+    lastShape === 'diamond' ? <Diamond className="w-4 h-4" /> :
+    lastShape === 'line' ? <Minus className="w-4 h-4" /> :
+    <Square className="w-4 h-4" />;
 
   return (
     <aside
-      style={isDocked ? ({ '--wb-w': `${panelWidth}px` } as React.CSSProperties) : undefined}
-      className={
-        isDocked
-          ? 'print:hidden fixed inset-y-14 right-0 z-40 w-full sm:w-[460px] lg:static lg:z-10 lg:w-[var(--wb-w)] shrink-0 h-[calc(100vh-3.5rem)] lg:h-full flex flex-col border-l hairline bg-[var(--bg-canvas)] shadow-2xl lg:shadow-none select-none relative'
-          : 'print:hidden fixed inset-0 z-[140] flex flex-col bg-[var(--bg-canvas)] ng-fade select-none'
-      }
-      role={isDocked ? 'complementary' : 'dialog'}
-      aria-modal={isDocked ? undefined : 'true'}
       aria-label="Study Whiteboard"
+      className="print:hidden h-full w-full flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-hidden select-none"
     >
-      {isDocked && (
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize whiteboard panel"
-          onPointerDown={startResize}
-          className="hidden lg:block absolute -left-1 top-0 bottom-0 w-2 cursor-col-resize z-30 hover:bg-indigo-500/40 active:bg-indigo-500/60 transition-colors"
-        />
-      )}
-
-      {/* Top Toolbar */}
-      <div className="shrink-0 flex flex-col gap-2 px-3 py-2 border-b hairline glass-panel z-10">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-indigo-500/15 text-[var(--accent)] flex items-center justify-center shrink-0">
-              <PenTool className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-display text-sm font-bold leading-none text-[var(--text-primary)]">Whiteboard</div>
-              <div className="font-mono text-[10px] text-[var(--text-muted)] truncate max-w-[170px] mt-0.5">
-                {title || 'Quick Scratchpad'} · Auto-saved
-              </div>
-            </div>
+      {/* Clean Single-Row Board Header */}
+      <div className="shrink-0 h-12 px-3 border-b hairline glass-panel flex items-center justify-between gap-2 z-20">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="inline-flex p-0.5 rounded-lg border hairline bg-[var(--bg-subtle)] text-[11px] font-medium shrink-0">
+            {chapterId && (
+              <button
+                type="button"
+                onClick={() => setScope('chapter')}
+                className={`px-2.5 py-1 rounded-md transition cursor-pointer whitespace-nowrap ${
+                  scope === 'chapter'
+                    ? 'bg-indigo-500 text-white shadow-sm'
+                    : 'text-[var(--text-body)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                This Chapter{typeof chapterIndex === 'number' ? ` (Ch ${chapterIndex + 1})` : ''}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setScope('full')}
+              className={`px-2.5 py-1 rounded-md transition cursor-pointer whitespace-nowrap ${
+                scope === 'full'
+                  ? 'bg-indigo-500 text-white shadow-sm'
+                  : 'text-[var(--text-body)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Full Lecture
+            </button>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                saveState === 'saving' ? 'bg-amber-400 animate-pulse' : 'bg-emerald-500'
+              }`}
+            />
+            {saveState === 'saving' ? 'Saving…' : 'Saved'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onReviewSketch && (
+            <button
+              type="button"
+              onClick={handleReviewClick}
+              className="px-2.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white text-[11px] font-semibold flex items-center gap-1.5 transition cursor-pointer icon-spark-hover"
+              title="Send board snapshot to Ask AI for critique"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Review Sketch</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onModeChange(viewMode === 'full' ? 'split' : 'full')}
+            aria-label={viewMode === 'full' ? 'Return to split view' : 'Expand board fullscreen'}
+            title={viewMode === 'full' ? 'Back to Split' : 'Expand Full'}
+            className="p-1.5 rounded-lg border hairline text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition cursor-pointer"
+          >
+            {viewMode === 'full' ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => onModeChange('notes')}
+            aria-label="Close whiteboard"
+            title="Close Board"
+            className="p-1.5 rounded-lg bg-[var(--bg-hover)] text-[var(--text-primary)] hover:bg-rose-500/15 hover:text-rose-400 transition cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Canvas Stage */}
+      <div ref={stageRef} className="relative flex-1 overflow-hidden">
+        <canvas
+          ref={canvasRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onDoubleClick={handleDoubleClick}
+          onWheel={handleWheel}
+          className={`w-full h-full block touch-none ${
+            tool === 'hand' ? 'cursor-grab active:cursor-grabbing' :
+            tool === 'text' ? 'cursor-text' :
+            tool === 'eraser' ? 'cursor-cell' :
+            tool === 'select' ? 'cursor-default' :
+            'cursor-crosshair'
+          }`}
+        />
+
+        {/* Subtle toast notice */}
+        {notice && (
+          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3 py-1.5 rounded-full glass-panel border hairline shadow-lg text-[11px] font-medium text-[var(--text-primary)] animate-enter">
+            {notice}
+          </div>
+        )}
+
+        {/* Collapsible Engineering Stencil Tray */}
+        <div className="absolute left-3 top-1/2 -translate-y-1/2 z-20 flex items-center gap-1">
+          {trayOpen && (
+            <div className="p-1.5 rounded-2xl glass-panel border hairline shadow-xl flex flex-col gap-1">
+              {ENGINEERING_STENCILS.map((s) => {
+                const tint = dark ? s.colorDark : s.colorLight;
+                return (
+                  <button
+                    key={s.role}
+                    type="button"
+                    onClick={() => handleInsertStencil(s.role)}
+                    title={`Insert ${s.label}`}
+                    aria-label={`Insert ${s.label}`}
+                    style={{ color: tint }}
+                    className="w-8 h-8 rounded-xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition cursor-pointer"
+                  >
+                    {STENCIL_ICONS[s.role]}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setTrayOpen((v) => !v)}
+            aria-label={trayOpen ? 'Collapse stencils' : 'Show engineering stencils'}
+            title={trayOpen ? 'Hide Stencils' : 'Engineering Stencils'}
+            className="w-5 h-10 rounded-lg glass-panel border hairline text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center transition cursor-pointer"
+          >
+            {trayOpen ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+
+        {/* Empty-state hint */}
+        {elements.length === 0 && !draft && !editing && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-12">
+            <div className={`text-center ${dark ? 'text-zinc-500' : 'text-zinc-400'}`}>
+              <p className="font-sketch text-xl sm:text-2xl mb-1">Sketch ideas or drop a stencil</p>
+              <p className="font-mono text-[10px]">
+                Double-click to type · Click any card&apos;s Pin icon to bring notes here
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Inline text editor */}
+        {editing && (
+          <textarea
+            ref={editorRef}
+            value={editing.value}
+            onChange={(e) => setEditing((prev) => (prev ? { ...prev, value: e.target.value } : null))}
+            onBlur={commitEditor}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                commitEditor();
+              }
+            }}
+            rows={2}
+            placeholder="Type label… (Enter)"
+            style={{
+              left: Math.max(12, Math.min(editing.x * zoom + pan.x, Math.max(12, stageSize.w - 220))),
+              top: Math.max(12, Math.min(editing.y * zoom + pan.y, Math.max(12, stageSize.h - 80))),
+              color: dark ? '#F4F4F5' : '#18181B',
+            }}
+            className="absolute min-w-[180px] max-w-[300px] bg-[var(--bg-card-solid)] border border-indigo-500 rounded-lg px-2.5 py-1.5 font-sketch text-lg outline-none shadow-lg resize z-30"
+          />
+        )}
+
+        {/* Minimal Floating Bottom Pill Toolbar */}
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 max-w-[calc(100%-1rem)]">
+          <div className="flex items-center gap-0.5 px-2 py-1.5 rounded-full glass-panel border hairline shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setTool('select')}
+              title="Select (V)"
+              aria-label="Select"
+              aria-pressed={tool === 'select'}
+              className={`p-2 rounded-full transition cursor-pointer ${tool === 'select' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+            >
+              <MousePointer2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setTool('pen')}
+              title="Pen (P)"
+              aria-label="Pen"
+              aria-pressed={tool === 'pen'}
+              className={`p-2 rounded-full transition cursor-pointer ${tool === 'pen' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+            >
+              <PenTool className="w-3.5 h-3.5" />
+            </button>
+
+            <div ref={shapeMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setTool(lastShape);
+                  setShapeMenuOpen((v) => !v);
+                }}
+                title="Shapes (R/O/D/L)"
+                aria-label="Shapes"
+                aria-pressed={isShapeActive}
+                className={`p-2 rounded-full transition cursor-pointer ${isShapeActive ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+              >
+                {activeShapeIcon}
+              </button>
+              {shapeMenuOpen && (
+                <div className="absolute bottom-11 left-1/2 -translate-x-1/2 p-1.5 rounded-xl elevated-card flex items-center gap-1 z-30">
+                  {([
+                    { id: 'rect', label: 'Square / Rect', icon: <Square className="w-3.5 h-3.5" /> },
+                    { id: 'circle', label: 'Circle / Ellipse', icon: <Circle className="w-3.5 h-3.5" /> },
+                    { id: 'diamond', label: 'Diamond', icon: <Diamond className="w-3.5 h-3.5" /> },
+                    { id: 'line', label: 'Line', icon: <Minus className="w-3.5 h-3.5" /> },
+                  ] as const).map((sh) => (
+                    <button
+                      key={sh.id}
+                      type="button"
+                      onClick={() => {
+                        setLastShape(sh.id);
+                        setTool(sh.id);
+                        setShapeMenuOpen(false);
+                      }}
+                      title={sh.label}
+                      className={`p-1.5 rounded-lg cursor-pointer transition ${tool === sh.id ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+                    >
+                      {sh.icon}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setTool('arrow')}
+              title="Arrow (A)"
+              aria-label="Arrow"
+              aria-pressed={tool === 'arrow'}
+              className={`p-2 rounded-full transition cursor-pointer ${tool === 'arrow' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+            >
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setTool('text')}
+              title="Text (T)"
+              aria-label="Text"
+              aria-pressed={tool === 'text'}
+              className={`p-2 rounded-full transition cursor-pointer ${tool === 'text' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+            >
+              <Type className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setTool('eraser')}
+              title="Eraser (E)"
+              aria-label="Eraser"
+              aria-pressed={tool === 'eraser'}
+              className={`p-2 rounded-full transition cursor-pointer ${tool === 'eraser' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+            >
+              <Eraser className="w-3.5 h-3.5" />
+            </button>
+
+            <span className="w-px h-5 bg-[var(--border-strong)] mx-1" />
+
             <button
               type="button"
               onClick={undo}
               disabled={historyIdx === 0}
               title="Undo (Ctrl+Z)"
               aria-label="Undo"
-              className="p-1.5 rounded-lg border hairline text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
+              className="p-2 rounded-full text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
             >
               <Undo2 className="w-3.5 h-3.5" />
             </button>
@@ -699,244 +992,125 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
               disabled={historyIdx >= history.length - 1}
               title="Redo (Ctrl+Y)"
               aria-label="Redo"
-              className="p-1.5 rounded-lg border hairline text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
+              className="p-2 rounded-full text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
             >
               <Redo2 className="w-3.5 h-3.5" />
             </button>
-            <button
-              type="button"
-              onClick={handleClear}
-              disabled={!elements.length}
-              title="Clear board (undoable)"
-              aria-label="Clear board"
-              className="p-1.5 rounded-lg border hairline text-[var(--text-body)] hover:text-rose-400 hover:border-rose-500/35 disabled:opacity-35 transition cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadPng}
-              title="Download as PNG"
-              aria-label="Download PNG"
-              className="px-2 py-1.5 rounded-lg border hairline text-[11px] font-medium text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] flex items-center gap-1 transition cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">PNG</span>
-            </button>
-            {docked && (
+
+            <div ref={moreMenuRef} className="relative">
               <button
                 type="button"
-                onClick={() => setExpanded((v) => !v)}
-                aria-label={expanded ? 'Dock whiteboard to right sidebar' : 'Expand whiteboard fullscreen'}
-                title={expanded ? 'Dock to side' : 'Expand fullscreen'}
-                className="p-1.5 rounded-lg border hairline text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition cursor-pointer"
+                onClick={() => setMoreMenuOpen((v) => !v)}
+                aria-label="More board actions"
+                title="More actions"
+                className="p-2 rounded-full text-[var(--text-body)] hover:bg-[var(--bg-hover)] transition cursor-pointer"
               >
-                {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                <MoreHorizontal className="w-3.5 h-3.5" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close whiteboard"
-              title="Close Whiteboard"
-              className="p-1.5 rounded-lg bg-[var(--bg-hover)] text-[var(--text-primary)] hover:bg-rose-500/15 hover:text-rose-400 transition cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Drawing Tools Row */}
-        <div className="flex items-center justify-center gap-0.5 p-1 rounded-xl border hairline bg-[var(--bg-subtle)] overflow-x-auto">
-          {TOOLS.map((t) => {
-            const active = tool === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTool(t.id)}
-                title={`${t.label} (${t.shortcut})`}
-                aria-label={t.label}
-                aria-pressed={active}
-                className={`p-1.5 rounded-lg transition cursor-pointer shrink-0 ${
-                  active
-                    ? 'bg-indigo-500 text-white shadow-sm'
-                    : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {t.icon}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Canvas Stage */}
-      <div ref={containerRef} className="relative flex-1 overflow-hidden">
-        <canvas
-          ref={canvasRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={finishStroke}
-          onPointerCancel={finishStroke}
-          className={`w-full h-full block touch-none ${
-            tool === 'text' ? 'cursor-text' : tool === 'eraser' ? 'cursor-cell' : 'cursor-crosshair'
-          }`}
-        />
-
-        {elements.length === 0 && !draft && !textPos && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
-            <div className={`text-center ${isDarkBoard ? 'text-zinc-500' : 'text-zinc-400'}`}>
-              <p className="font-sketch text-xl sm:text-2xl mb-1">Sketch ideas alongside your notes</p>
-              <p className="font-mono text-[10px] leading-relaxed">
-                Pen (P) · Line (L) · Arrow (A) · Square (R) · Circle (O) · Text (T)
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Inline text input overlay */}
-        {textPos && (
-          <textarea
-            ref={textInputRef}
-            value={textValue}
-            onChange={(e) => setTextValue(e.target.value)}
-            onBlur={commitText}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                commitText();
-              }
-            }}
-            placeholder="Type note… (Enter)"
-            rows={2}
-            style={{
-              left: Math.max(8, Math.min(textPos.x, Math.max(8, size.w - 220))),
-              top: Math.max(8, Math.min(textPos.y, Math.max(8, size.h - 70))),
-              color:
-                boardTheme === 'light' && color.toUpperCase() === '#F4F4F5'
-                  ? '#18181B'
-                  : boardTheme === 'dark' && color.toUpperCase() === '#18181B'
-                    ? '#F4F4F5'
-                    : color,
-              fontFamily: handwritten ? "'Patrick Hand', cursive, sans-serif" : "'Inter', sans-serif",
-              fontSize: handwritten ? 26 : 20,
-            }}
-            className="absolute min-w-[200px] max-w-[360px] bg-transparent border border-dashed border-indigo-400/70 rounded-lg px-2 py-1 outline-none resize leading-[1.3]"
-          />
-        )}
-
-        {/* Floating Bottom Style Pill */}
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-1rem)] overflow-x-auto">
-          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-full glass-panel border hairline shadow-xl">
-            {/* Colors */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              {palette.map((c) => {
-                const active = color.toLowerCase() === c.toLowerCase();
-                return (
+              {moreMenuOpen && (
+                <div className="absolute bottom-11 right-0 w-52 p-2 rounded-2xl elevated-card space-y-1 text-xs z-30">
                   <button
-                    key={c}
                     type="button"
-                    onClick={() => setColor(c)}
-                    aria-label={`Ink color ${c}`}
-                    style={{ backgroundColor: c }}
-                    className={`w-5 h-5 rounded-full transition cursor-pointer ${
-                      active ? 'ring-2 ring-indigo-500 ring-offset-2 ring-offset-[var(--bg-surface)] scale-110' : 'opacity-80 hover:opacity-100'
-                    }`}
-                  />
-                );
-              })}
+                    onClick={() => { setTool('hand'); setMoreMenuOpen(false); }}
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer text-left"
+                  >
+                    <Hand className="w-3.5 h-3.5" /> Hand / Pan Tool (H)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { fitScene(); setMoreMenuOpen(false); }}
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer text-left"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reset Zoom / Fit
+                  </button>
+                  <div className="px-2.5 py-1.5 flex items-center justify-between border-y hairline my-1">
+                    <span className="text-[11px] text-[var(--text-muted)]">Grid</span>
+                    <div className="flex items-center gap-1">
+                      {([
+                        { id: 'dots', icon: <Grid className="w-3.5 h-3.5" /> },
+                        { id: 'lines', icon: <Rows3 className="w-3.5 h-3.5" /> },
+                        { id: 'blank', icon: <Square className="w-3.5 h-3.5" /> },
+                      ] as const).map((g) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => setBg(g.id)}
+                          aria-label={`Grid ${g.id}`}
+                          className={`p-1 rounded cursor-pointer ${bg === g.id ? 'bg-indigo-500/20 text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}
+                        >
+                          {g.icon}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1 flex items-center justify-between">
+                    <span className="text-[11px] text-[var(--text-muted)]">Ink</span>
+                    <div className="flex items-center gap-1">
+                      {inks.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setInk(c)}
+                          aria-label={`Ink ${c}`}
+                          style={{ backgroundColor: c }}
+                          className={`w-4 h-4 rounded-full cursor-pointer ${ink.toLowerCase() === c.toLowerCase() ? 'ring-2 ring-indigo-500' : ''}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1 flex items-center justify-between">
+                    <span className="text-[11px] text-[var(--text-muted)]">Stroke</span>
+                    <div className="flex items-center gap-1">
+                      {[1.5, 2, 4].map((w) => (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={() => setStrokeWidth(w)}
+                          className={`px-2 py-0.5 rounded font-mono text-[10px] cursor-pointer ${strokeWidth === w ? 'bg-indigo-500/20 text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}
+                        >
+                          {w}px
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="border-t hairline pt-1 space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={handleExportPng}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer text-left"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Export PNG
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportSvg}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer text-left"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Export SVG
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!elements.length}
+                      onClick={() => {
+                        commit([]);
+                        setSelectedId(null);
+                        setMoreMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-rose-500/12 text-rose-400 disabled:opacity-40 cursor-pointer text-left"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Clear Board
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
+          </div>
 
-            <span className="w-px h-5 bg-[var(--border-strong)] shrink-0" />
-
-            {/* Stroke Widths */}
-            <div className="flex items-center gap-1 shrink-0">
-              {WIDTHS.map((w) => (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => setWidth(w)}
-                  title={`Stroke ${w}px`}
-                  className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${
-                    width === w ? 'bg-indigo-500/20 text-[var(--accent)]' : 'hover:bg-[var(--bg-hover)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  <span
-                    className="rounded-full bg-current"
-                    style={{ width: w + 3, height: w + 3 }}
-                  />
-                </button>
-              ))}
-            </div>
-
-            {/* Shape fill toggle */}
-            {(tool === 'rect' || tool === 'circle' || tool === 'diamond') && (
-              <>
-                <span className="w-px h-5 bg-[var(--border-strong)] shrink-0" />
-                <button
-                  type="button"
-                  onClick={() => setFilled((v) => !v)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer shrink-0 ${
-                    filled ? 'bg-indigo-500/20 text-[var(--accent)]' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'
-                  }`}
-                >
-                  {filled ? 'Filled' : 'Outline'}
-                </button>
-              </>
-            )}
-
-            {/* Text font toggle */}
-            {tool === 'text' && (
-              <>
-                <span className="w-px h-5 bg-[var(--border-strong)] shrink-0" />
-                <button
-                  type="button"
-                  onClick={() => setHandwritten((v) => !v)}
-                  className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-indigo-500/15 text-[var(--accent)] transition cursor-pointer shrink-0"
-                >
-                  {handwritten ? 'Handwritten' : 'Clean Sans'}
-                </button>
-              </>
-            )}
-
-            <span className="w-px h-5 bg-[var(--border-strong)] shrink-0" />
-
-            {/* Background pattern */}
-            <div className="flex items-center gap-0.5 shrink-0">
-              {([
-                { id: 'dots', label: 'Dot grid', icon: <Grid className="w-3.5 h-3.5" /> },
-                { id: 'lines', label: 'Ruled lines', icon: <Rows3 className="w-3.5 h-3.5" /> },
-                { id: 'blank', label: 'Blank', icon: <Square className="w-3.5 h-3.5" /> },
-              ] as const).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setBg(item.id)}
-                  title={item.label}
-                  aria-label={item.label}
-                  className={`p-1.5 rounded-full transition cursor-pointer ${
-                    bg === item.id ? 'bg-indigo-500/20 text-[var(--accent)]' : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)]'
-                  }`}
-                >
-                  {item.icon}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                const next: ThemeMode = boardTheme === 'dark' ? 'light' : 'dark';
-                setBoardTheme(next);
-                setColor(next === 'dark' ? DARK_COLORS[0] : LIGHT_COLORS[0]);
-              }}
-              title="Toggle board light/dark"
-              aria-label="Toggle board light or dark"
-              className="p-1.5 rounded-full text-[var(--text-body)] hover:bg-[var(--bg-hover)] transition cursor-pointer shrink-0 icon-spin-hover"
-            >
-              {isDarkBoard ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            </button>
+          {/* Compact Zoom Pill */}
+          <div className="hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-full glass-panel border hairline shadow-xl font-mono text-[11px] text-[var(--text-body)]">
+            <button type="button" onClick={() => setZoom((z) => Math.max(0.4, z - 0.15))} aria-label="Zoom out" className="px-1 hover:text-[var(--text-primary)] cursor-pointer">−</button>
+            <button type="button" onClick={() => fitScene()} title="Fit to screen" className="w-10 text-center tabular-nums hover:text-[var(--text-primary)] cursor-pointer">{Math.round(zoom * 100)}%</button>
+            <button type="button" onClick={() => setZoom((z) => Math.min(2.6, z + 0.15))} aria-label="Zoom in" className="px-1 hover:text-[var(--text-primary)] cursor-pointer">+</button>
           </div>
         </div>
       </div>

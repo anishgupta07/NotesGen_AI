@@ -15,6 +15,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { ChatDetail, NotesFontMode, ThemeMode, User, UserQuota } from '../../types';
+import type { BoardViewMode } from '../../utils/whiteboard';
 import { UsageButton } from './UsageButton';
 import { getChatTitle } from '../../utils/chatTitle';
 
@@ -27,12 +28,12 @@ interface TopNavProps {
   hasChapters: boolean;
   showRightPanel: boolean;
   showMiniPlayer: boolean;
-  showWhiteboard: boolean;
+  boardMode: BoardViewMode;
   hasVideo: boolean;
   onToggleLeftPanel: () => void;
   onToggleRightPanel: () => void;
   onToggleMiniPlayer: () => void;
-  onOpenWhiteboard: () => void;
+  onBoardModeChange: (mode: BoardViewMode) => void;
   onOpenCommandPalette: () => void;
   focusMode: boolean;
   onToggleFocusMode: () => void;
@@ -62,12 +63,12 @@ export const TopNav: React.FC<TopNavProps> = ({
   hasChapters,
   showRightPanel,
   showMiniPlayer,
-  showWhiteboard,
+  boardMode,
   hasVideo,
   onToggleLeftPanel,
   onToggleRightPanel,
   onToggleMiniPlayer,
-  onOpenWhiteboard,
+  onBoardModeChange,
   onOpenCommandPalette,
   focusMode,
   onToggleFocusMode,
@@ -289,21 +290,58 @@ export const TopNav: React.FC<TopNavProps> = ({
           </>
         )}
 
-        <button
-          type="button"
-          onClick={onOpenWhiteboard}
-          aria-label={showWhiteboard ? 'Close Whiteboard' : 'Open Whiteboard'}
-          aria-pressed={showWhiteboard}
-          title="Whiteboard (handwriting & shapes)"
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer icon-draw-hover ${
-            showWhiteboard
-              ? 'border-indigo-500/45 bg-indigo-500/15 text-[var(--accent)]'
-              : 'hairline bg-transparent hover:bg-[var(--bg-hover)] text-[var(--text-body)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <PenTool className="w-3.5 h-3.5 text-[var(--accent)]" />
-          <span className="hidden lg:inline">Board</span>
-        </button>
+        {activeChat ? (
+          <>
+            <div
+              role="group"
+              aria-label="Workspace layout mode"
+              className="inline-flex p-0.5 rounded-lg border hairline bg-[var(--bg-subtle)] text-[11px] font-medium"
+            >
+              {(['notes', 'split', 'full'] as const).map((mode) => {
+                const active = boardMode === mode;
+                const hideOnMobile = mode === 'split';
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onBoardModeChange(mode)}
+                    className={`${hideOnMobile ? 'hidden sm:inline-flex' : 'inline-flex'} items-center px-2.5 py-1 rounded-md capitalize transition cursor-pointer ${
+                      active
+                        ? 'bg-indigo-500 text-white shadow-sm'
+                        : 'text-[var(--text-body)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {mode === 'full' ? (
+                      <>
+                        <span className="sm:hidden">Board</span>
+                        <span className="hidden sm:inline">Full</span>
+                      </>
+                    ) : (
+                      mode
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onBoardModeChange(boardMode === 'notes' ? 'full' : 'notes')}
+            aria-label={boardMode !== 'notes' ? 'Close Whiteboard' : 'Open Whiteboard'}
+            aria-pressed={boardMode !== 'notes'}
+            title="Whiteboard (handwriting & shapes)"
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer icon-draw-hover ${
+              boardMode !== 'notes'
+                ? 'border-indigo-500/45 bg-indigo-500/15 text-[var(--accent)]'
+                : 'hairline bg-transparent hover:bg-[var(--bg-hover)] text-[var(--text-body)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <PenTool className="w-3.5 h-3.5 text-[var(--accent)]" />
+            <span className="hidden lg:inline">Board</span>
+          </button>
+        )}
 
         <button
           type="button"

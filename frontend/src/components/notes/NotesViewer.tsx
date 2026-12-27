@@ -31,6 +31,8 @@ import { WebDiagrams } from '../diagrams/WebDiagrams';
 import { ContentBlock } from './ContentBlock';
 import { CodeBlock } from './CodeBlock';
 import { RichInlineText } from './RichInlineText';
+import type { FlowLayoutGraph } from '../../utils/flow';
+import { boardStorageKey, renderBoardSnapshotDataUrl, type StoredBoard } from '../../utils/whiteboard';
 import { PracticeView } from '../study/PracticeView';
 import { RevisionView } from '../study/RevisionView';
 import { getLectureVideoId, VideoStrip } from '../study/VideoPlayer';
@@ -132,6 +134,9 @@ interface NotesViewerProps {
   rebuilding: boolean;
   onFlow: (conceptId: string, index?: number) => Promise<void>;
   onDiagramChange: (conceptId: string, diagram: import('../../utils/webDiagrams').WebDiagram | null) => Promise<void>;
+  onEditOnBoard?: (graph: FlowLayoutGraph, title: string) => void;
+  onPinToBoard?: (title: string, text: string) => void;
+  onOpenBoard?: () => void;
   theme: ThemeMode;
   notesFont: NotesFontMode;
   activeTab: CenterTab;
@@ -167,6 +172,9 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
   rebuilding,
   onFlow,
   onDiagramChange,
+  onEditOnBoard,
+  onPinToBoard,
+  onOpenBoard,
   theme,
   notesFont,
   activeTab,
@@ -619,6 +627,8 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                                         <ContentBlock
                                           key={bIdx}
                                           onFlow={() => onFlow(concept.id, index)}
+                                          onEditOnBoard={onEditOnBoard}
+                                          onPinToBoard={onPinToBoard}
                                           block={block}
                                           concept={concept}
                                           theme={theme}
@@ -656,6 +666,27 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                             </ul>
                           </div>
                         )}
+
+                        {printMode?.active && (() => {
+                          try {
+                            const raw = localStorage.getItem(boardStorageKey(chat.id, 'chapter', ch.id));
+                            if (!raw) return null;
+                            const parsed = JSON.parse(raw) as Partial<StoredBoard>;
+                            if (!Array.isArray(parsed.elements) || !parsed.elements.length) return null;
+                            const url = renderBoardSnapshotDataUrl(parsed.elements, parsed.bg || 'dots', 'light', 1200);
+                            if (!url) return null;
+                            return (
+                              <figure className="ng-print-card rounded-xl border hairline bg-[#FAF9F6] p-3 space-y-2">
+                                <figcaption className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                                  Your Whiteboard Sketch · Ch {chIdx + 1}
+                                </figcaption>
+                                <img src={url} alt={`Whiteboard sketch for ${ch.title}`} className="w-full h-auto rounded-lg" />
+                              </figure>
+                            );
+                          } catch {
+                            return null;
+                          }
+                        })()}
                       </section>
                     );
                   })}
@@ -673,6 +704,8 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
               chapters={chapters}
               revisionSummary={revisionSummary}
               activeChapterId={activeChapterId}
+              theme={theme}
+              onOpenBoard={onOpenBoard}
             />
           )}
 

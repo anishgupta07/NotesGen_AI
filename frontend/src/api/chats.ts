@@ -36,13 +36,18 @@ export async function sendChatMessage(
   chatId: string,
   question: string,
   onDelta: (text: string) => void,
-  signal: AbortSignal
+  signal: AbortSignal,
+  options?: { imageBase64?: string; chapterTitle?: string }
 ): Promise<{ user_message: ChatMessage; assistant_message: ChatMessage }> {
+  const payload: Record<string, string> = { question };
+  if (options?.imageBase64) payload.image_base64 = options.imageBase64;
+  if (options?.chapterTitle) payload.chapter_title = options.chapterTitle;
+
   const res = await fetch(`${API_BASE}/chats/${chatId}/chat`, {
     method: 'POST',
     headers: { ...getAuthHeaders(), Accept: 'text/event-stream' },
     signal,
-    body: JSON.stringify({ question }),
+    body: JSON.stringify(payload),
   });
   if (!res.ok) {
     const message = await parseError(res, 'Failed to send question');

@@ -282,6 +282,21 @@ python -m core.db.migrate_postgres /private/notesgen.db --apply  # commit migrat
 
 ---
 
+## CI/CD Pipeline
+
+[.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) runs automatically on every push and pull request to `main` (plus manual **Run workflow** dispatch):
+
+1. **Backend job** — Python `3.13` + FFmpeg + full `pytest` suite (`unit`, `integration`, `evaluation`).
+2. **Frontend job** — Node `22` + `node --experimental-strip-types --test` + `tsc && vite build`.
+3. **Docker job** — Verifies the multi-stage production [Dockerfile](Dockerfile) builds cleanly with Buildx layer caching.
+4. **Deploy job** *(on `main` pushes / manual dispatch only)* — Calls your Render Deploy Hook (`RENDER_DEPLOY_HOOK_URL`) after all checks pass, then optionally polls `$PUBLIC_APP_URL/api/health`.
+
+To enable automatic deploys:
+1. In **Render Dashboard → your web service → Settings → Build & Deploy**, set **Auto-Deploy** to **Off** (so broken commits never deploy) and copy the **Deploy Hook** URL.
+2. In **GitHub → Settings → Secrets and variables → Actions**, add:
+   - Secret `RENDER_DEPLOY_HOOK_URL` (required for auto-deploy)
+   - Secret or Variable `PUBLIC_APP_URL` (optional, e.g., `https://your-app.onrender.com`, for post-deploy health polling)
+
 ## Tests
 
 ```sh

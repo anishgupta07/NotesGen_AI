@@ -306,6 +306,24 @@ function isLikelyAsciiDiagram(lines: string[]): boolean {
   return connectorCount >= 1 && nonEmpty.every((l) => l.trim().length <= 80);
 }
 
+function looksLikeProseWalkthrough(lines: string[]): boolean {
+  const nonEmpty = lines.map((l) => l.trim()).filter(Boolean);
+  if (!nonEmpty.length || isLikelyAsciiDiagram(nonEmpty)) return false;
+  const proseSignals = nonEmpty.filter(
+    (l) =>
+      /^\*\*[^*]+:\*\*/.test(l) ||
+      /^(?:result|outcome|final result|takeaway)\s*:/i.test(l) ||
+      /(?:→|\*\*|==)/.test(l)
+  ).length;
+  const codeSignals = nonEmpty.filter(
+    (l) =>
+      /^(?:def |class |function |const |let |var |int |void |bool |return |if\s*\(|for\s*\(|while\s*\(|#include|SELECT |INSERT |UPDATE |DELETE )/i.test(
+        l
+      ) || /[{};]\s*$/.test(l)
+  ).length;
+  return proseSignals > 0 && codeSignals === 0;
+}
+
 function flushText(segments: ExampleSegment[], buffer: string[]) {
   const cleaned = buffer.map((l) => l.trim()).filter(Boolean);
   if (cleaned.length > 0) {
@@ -323,6 +341,10 @@ function pushBlockSegment(segments: ExampleSegment[], blockLines: string[], cont
   const tree = parseAsciiTree(trimmedLines, contextText);
   if (tree) {
     segments.push({ kind: 'tree', root: tree, raw: trimmedLines.join('\n') });
+    return;
+  }
+  if (!language && looksLikeProseWalkthrough(trimmedLines)) {
+    segments.push({ kind: 'text', lines: trimmedLines.map((l) => l.trim()).filter(Boolean) });
     return;
   }
   segments.push({ kind: 'pre', text: trimmedLines.join('\n'), language });

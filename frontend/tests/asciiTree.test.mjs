@@ -80,3 +80,19 @@ test('parses box-drawing tree', () => {
   assert.equal(root.children?.length, 2);
   assert.equal(root.children?.[0].children?.map((c) => c.label).join(','), 'leafA,leafB');
 });
+
+test('keeps prose walkthrough beats wrapped in backtick fences as formatted text instead of clipped pre', () => {
+  const raw = [
+    '`',
+    '**Node 6:** left=0, right=0, self=0 → total=0 (return 0)',
+    '**Node 2:** left=1 (from 7), right=1 (from 4), self=0 → total=2 → first total==2, record node 2',
+    '**Root 3:** left=2, right=0, self=0 → total=2 (answer stays node 2)',
+    'Result: LCA = 2',
+    '`',
+  ].join('\n');
+  const segments = splitExampleContent(raw);
+  assert.equal(segments.length, 1);
+  assert.equal(segments[0].kind, 'text');
+  assert.equal(segments[0].lines.length, 4);
+  assert.equal(segments[0].lines[3], 'Result: LCA = 2');
+});

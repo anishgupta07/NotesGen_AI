@@ -6,6 +6,8 @@ import {
   Download,
   Eraser,
   Grid,
+  Maximize2,
+  Minimize2,
   Minus,
   Moon,
   PenTool,
@@ -284,6 +286,7 @@ interface WhiteboardModalProps {
   storageKey: string;
   title?: string;
   appTheme: ThemeMode;
+  docked?: boolean;
 }
 
 export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
@@ -292,12 +295,17 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
   storageKey,
   title,
   appTheme,
+  docked = true,
 }) => {
   const fullKey = `notesgen_whiteboard:${storageKey}`;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const textInputRef = useRef<HTMLTextAreaElement>(null);
 
+  const [expanded, setExpanded] = useState(!docked);
+  const [panelWidth, setPanelWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? Math.max(400, Math.min(560, Math.round(window.innerWidth * 0.44))) : 480
+  );
   const [tool, setTool] = useState<Tool>('pen');
   const [boardTheme, setBoardTheme] = useState<ThemeMode>(appTheme);
   const [bg, setBg] = useState<BgPattern>('dots');
@@ -439,7 +447,30 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
     setTextValue('');
   }, [textPos, textValue, color, width, handwritten, elements, commitElements]);
 
-  // Keyboard shortcuts while whiteboard is open
+  // Reset fullscreen toggle when reopening
+  useEffect(() => {
+    if (isOpen) setExpanded(!docked);
+  }, [isOpen, docked]);
+
+  // Drag-resize handler for docked desktop right sidebar
+  const startResize = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = panelWidth;
+    const onMove = (ev: PointerEvent) => {
+      const maxW = Math.min(960, Math.round(window.innerWidth * 0.68));
+      const next = Math.max(320, Math.min(maxW, startW + (startX - ev.clientX)));
+      setPanelWidth(next);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }, [panelWidth]);
+
+  // Keyboard shortcuts while whiteboard is open (skip when user types in inputs/notes/companion)
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -452,10 +483,20 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
         }
         return;
       }
-      if (e.key === 'Escape') {
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isEditable) return;
+
+      if (e.key === 'Escape' && expanded) {
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        if (docked) setExpanded(false);
+        else onClose();
         return;
       }
       const mod = e.metaKey || e.ctrlKey;
@@ -485,7 +526,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [isOpen, textPos, onClose, undo, redo]);
+  }, [isOpen, textPos, onClose, undo, redo, expanded, docked]);
 
   const getPointerPos = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -602,30 +643,111 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
   if (!isOpen) return null;
 
   const isDarkBoard = boardTheme === 'dark';
+  const isDocked = docked && !expanded;
 
   return (
-    <div
-      className="print:hidden fixed inset-0 z-[140] flex flex-col bg-[var(--bg-canvas)] ng-fade select-none"
-      role="dialog"
-      aria-modal="true"
+    <aside
+      style={isDocked ? ({ '--wb-w': `${panelWidth}px` } as React.CSSProperties) : undefined}
+      className={
+        isDocked
+          ? 'print:hidden fixed inset-y-14 right-0 z-40 w-full sm:w-[460px] lg:static lg:z-10 lg:w-[var(--wb-w)] shrink-0 h-[calc(100vh-3.5rem)] lg:h-full flex flex-col border-l hairline bg-[var(--bg-canvas)] shadow-2xl lg:shadow-none select-none relative'
+          : 'print:hidden fixed inset-0 z-[140] flex flex-col bg-[var(--bg-canvas)] ng-fade select-none'
+      }
+      role={isDocked ? 'complementary' : 'dialog'}
+      aria-modal={isDocked ? undefined : 'true'}
       aria-label="Study Whiteboard"
     >
+      {isDocked && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize whiteboard panel"
+          onPointerDown={startResize}
+          className="hidden lg:block absolute -left-1 top-0 bottom-0 w-2 cursor-col-resize z-30 hover:bg-indigo-500/40 active:bg-indigo-500/60 transition-colors"
+        />
+      )}
+
       {/* Top Toolbar */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b hairline glass-panel z-10">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-indigo-500/15 text-[var(--accent)] flex items-center justify-center shrink-0">
-            <PenTool className="w-4 h-4" />
-          </div>
-          <div className="min-w-0 hidden md:block">
-            <div className="font-display text-sm font-bold leading-none text-[var(--text-primary)]">Whiteboard</div>
-            <div className="font-mono text-[10px] text-[var(--text-muted)] truncate max-w-[180px] mt-0.5">
-              {title || 'Quick Scratchpad'} · Auto-saved
+      <div className="shrink-0 flex flex-col gap-2 px-3 py-2 border-b hairline glass-panel z-10">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-indigo-500/15 text-[var(--accent)] flex items-center justify-center shrink-0">
+              <PenTool className="w-4 h-4" />
             </div>
+            <div className="min-w-0">
+              <div className="font-display text-sm font-bold leading-none text-[var(--text-primary)]">Whiteboard</div>
+              <div className="font-mono text-[10px] text-[var(--text-muted)] truncate max-w-[170px] mt-0.5">
+                {title || 'Quick Scratchpad'} · Auto-saved
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={historyIdx === 0}
+              title="Undo (Ctrl+Z)"
+              aria-label="Undo"
+              className="p-1.5 rounded-lg border hairline text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={redo}
+              disabled={historyIdx >= history.length - 1}
+              title="Redo (Ctrl+Y)"
+              aria-label="Redo"
+              className="p-1.5 rounded-lg border hairline text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleClear}
+              disabled={!elements.length}
+              title="Clear board (undoable)"
+              aria-label="Clear board"
+              className="p-1.5 rounded-lg border hairline text-[var(--text-body)] hover:text-rose-400 hover:border-rose-500/35 disabled:opacity-35 transition cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPng}
+              title="Download as PNG"
+              aria-label="Download PNG"
+              className="px-2 py-1.5 rounded-lg border hairline text-[11px] font-medium text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] flex items-center gap-1 transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">PNG</span>
+            </button>
+            {docked && (
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                aria-label={expanded ? 'Dock whiteboard to right sidebar' : 'Expand whiteboard fullscreen'}
+                title={expanded ? 'Dock to side' : 'Expand fullscreen'}
+                className="p-1.5 rounded-lg border hairline text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition cursor-pointer"
+              >
+                {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close whiteboard"
+              title="Close Whiteboard"
+              className="p-1.5 rounded-lg bg-[var(--bg-hover)] text-[var(--text-primary)] hover:bg-rose-500/15 hover:text-rose-400 transition cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
 
-        {/* Drawing Tools */}
-        <div className="flex items-center gap-0.5 p-1 rounded-xl border hairline bg-[var(--bg-subtle)] overflow-x-auto">
+        {/* Drawing Tools Row */}
+        <div className="flex items-center justify-center gap-0.5 p-1 rounded-xl border hairline bg-[var(--bg-subtle)] overflow-x-auto">
           {TOOLS.map((t) => {
             const active = tool === t.id;
             return (
@@ -636,7 +758,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
                 title={`${t.label} (${t.shortcut})`}
                 aria-label={t.label}
                 aria-pressed={active}
-                className={`p-2 rounded-lg transition cursor-pointer shrink-0 ${
+                className={`p-1.5 rounded-lg transition cursor-pointer shrink-0 ${
                   active
                     ? 'bg-indigo-500 text-white shadow-sm'
                     : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
@@ -646,58 +768,6 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
               </button>
             );
           })}
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={undo}
-            disabled={historyIdx === 0}
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo"
-            className="p-2 rounded-lg border hairline text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
-          >
-            <Undo2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={redo}
-            disabled={historyIdx >= history.length - 1}
-            title="Redo (Ctrl+Y)"
-            aria-label="Redo"
-            className="p-2 rounded-lg border hairline text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
-          >
-            <Redo2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleClear}
-            disabled={!elements.length}
-            title="Clear board (undoable)"
-            aria-label="Clear board"
-            className="p-2 rounded-lg border hairline text-[var(--text-body)] hover:text-rose-400 hover:border-rose-500/35 disabled:opacity-35 transition cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadPng}
-            title="Download as PNG"
-            className="px-2.5 py-1.5 rounded-lg border hairline text-xs font-medium text-[var(--text-body)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">PNG</span>
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close whiteboard"
-            title="Close (Esc)"
-            className="p-2 rounded-lg bg-[var(--bg-hover)] text-[var(--text-primary)] hover:bg-rose-500/15 hover:text-rose-400 transition cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
@@ -715,11 +785,11 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
         />
 
         {elements.length === 0 && !draft && !textPos && (
-          <div className="pointer-events-none fixed inset-0 top-28 flex items-center justify-center">
-            <div className={`text-center px-6 py-4 rounded-2xl ${isDarkBoard ? 'text-zinc-500' : 'text-zinc-400'}`}>
-              <p className="font-sketch text-2xl sm:text-3xl mb-1">Sketch ideas, trees, or notes here</p>
-              <p className="font-mono text-[11px]">
-                Pen (P) · Line (L) · Arrow (A) · Square (R) · Circle (O) · Text (T) · Auto-saved
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
+            <div className={`text-center ${isDarkBoard ? 'text-zinc-500' : 'text-zinc-400'}`}>
+              <p className="font-sketch text-xl sm:text-2xl mb-1">Sketch ideas alongside your notes</p>
+              <p className="font-mono text-[10px] leading-relaxed">
+                Pen (P) · Line (L) · Arrow (A) · Square (R) · Circle (O) · Text (T)
               </p>
             </div>
           </div>
@@ -757,8 +827,8 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
         )}
 
         {/* Floating Bottom Style Pill */}
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-1.5rem)] overflow-x-auto">
-          <div className="flex items-center gap-3 px-3 py-2 rounded-full glass-panel border hairline shadow-2xl">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-1rem)] overflow-x-auto">
+          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-full glass-panel border hairline shadow-xl">
             {/* Colors */}
             <div className="flex items-center gap-1.5 shrink-0">
               {palette.map((c) => {
@@ -870,6 +940,6 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </aside>
   );
 };

@@ -27,6 +27,7 @@ interface TopNavProps {
   hasChapters: boolean;
   showRightPanel: boolean;
   showMiniPlayer: boolean;
+  showWhiteboard: boolean;
   hasVideo: boolean;
   onToggleLeftPanel: () => void;
   onToggleRightPanel: () => void;
@@ -61,6 +62,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   hasChapters,
   showRightPanel,
   showMiniPlayer,
+  showWhiteboard,
   hasVideo,
   onToggleLeftPanel,
   onToggleRightPanel,
@@ -290,9 +292,14 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button
           type="button"
           onClick={onOpenWhiteboard}
-          aria-label="Open Whiteboard"
+          aria-label={showWhiteboard ? 'Close Whiteboard' : 'Open Whiteboard'}
+          aria-pressed={showWhiteboard}
           title="Whiteboard (handwriting & shapes)"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border hairline bg-transparent hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer icon-draw-hover"
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer icon-draw-hover ${
+            showWhiteboard
+              ? 'border-indigo-500/45 bg-indigo-500/15 text-[var(--accent)]'
+              : 'hairline bg-transparent hover:bg-[var(--bg-hover)] text-[var(--text-body)] hover:text-[var(--text-primary)]'
+          }`}
         >
           <PenTool className="w-3.5 h-3.5 text-[var(--accent)]" />
           <span className="hidden lg:inline">Board</span>

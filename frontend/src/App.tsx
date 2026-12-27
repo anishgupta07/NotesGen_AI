@@ -55,6 +55,7 @@ export const App: React.FC = () => {
   const [prefillPrompt, setPrefillPrompt] = useState<string | undefined>(undefined);
   const [showMiniPlayer, setShowMiniPlayer] = useState(false);
   const [showWhiteboard, setShowWhiteboard] = useState(false);
+  const leftBeforeBoardRef = useRef(false);
   const [focusMode, setFocusMode] = useState(false);
   const [printMode, setPrintMode] = useState<PrintExportOptions | null>(null);
   const printRestoreRef = useRef<{
@@ -140,10 +141,12 @@ export const App: React.FC = () => {
 
   const hasVideo = Boolean(lecture.activeChat && getLectureVideoId(lecture.activeChat));
 
-  // Keep drawer & mini-player closed when switching or clearing lectures
+  // Keep drawer, mini-player & whiteboard closed when switching or clearing lectures
   useEffect(() => {
     setShowDrawer(false);
     setShowMiniPlayer(false);
+    setShowWhiteboard(false);
+    leftBeforeBoardRef.current = false;
     setPrefillPrompt(undefined);
   }, [lecture.activeChat?.id]);
 
@@ -201,9 +204,35 @@ export const App: React.FC = () => {
   };
 
   const openDrawer = (tab: CompanionTab = 'ask', prompt?: string) => {
+    setShowWhiteboard(false);
+    leftBeforeBoardRef.current = false;
     setCompanionTab(tab);
     setPrefillPrompt(prompt);
     setShowDrawer(true);
+  };
+
+  const toggleWhiteboard = () => {
+    setShowWhiteboard((prev) => {
+      if (!prev) {
+        leftBeforeBoardRef.current = showLeftPanel;
+        setShowLeftPanel(false);
+        setShowDrawer(false);
+        return true;
+      }
+      if (leftBeforeBoardRef.current) {
+        setShowLeftPanel(true);
+        leftBeforeBoardRef.current = false;
+      }
+      return false;
+    });
+  };
+
+  const closeWhiteboard = () => {
+    setShowWhiteboard(false);
+    if (leftBeforeBoardRef.current) {
+      setShowLeftPanel(true);
+      leftBeforeBoardRef.current = false;
+    }
   };
 
   const jumpToChapter = (chapterId: string) => {
@@ -218,7 +247,7 @@ export const App: React.FC = () => {
   const commandActions = useMemo<CommandAction[]>(() => {
     const items: CommandAction[] = [
       { id: 'home', label: 'Back to Home Dashboard', tag: 'Page', run: handleNewNotes },
-      { id: 'whiteboard', label: 'Open Interactive Whiteboard', tag: 'Tool', run: () => setShowWhiteboard(true) },
+      { id: 'whiteboard', label: showWhiteboard ? 'Close Whiteboard Sidebar' : 'Open Whiteboard Sidebar', tag: 'Tool', run: toggleWhiteboard },
       { id: 'library', label: 'Open My Library', tag: 'Page', run: () => { lecture.setActiveChat(null); setActiveNav('library'); } },
       { id: 'bookmarks', label: 'Open Bookmarks', tag: 'Page', run: () => { lecture.setActiveChat(null); setActiveNav('bookmarks'); } },
       { id: 'theme', label: 'Toggle Dark / Warm Editorial Theme', tag: 'Theme', run: () => void toggleTheme() },
@@ -262,7 +291,7 @@ export const App: React.FC = () => {
     }
 
     return items;
-  }, [lecture.activeChat, lecture.chapters, focusMode, hasVideo, session.chats, theme]);
+  }, [lecture.activeChat, lecture.chapters, focusMode, hasVideo, session.chats, theme, showWhiteboard, showLeftPanel]);
 
   if (!session.currentUser) {
     if (session.authPage === 'signup') {
@@ -326,13 +355,16 @@ export const App: React.FC = () => {
         onChangeNotesFont={changeNotesFont}
       />
 
-      <WhiteboardModal
-        isOpen={showWhiteboard}
-        onClose={() => setShowWhiteboard(false)}
-        storageKey={lecture.activeChat?.id || 'global'}
-        title={lecture.activeChat ? getChatTitle(lecture.activeChat) : 'Quick Scratchpad'}
-        appTheme={theme}
-      />
+      {!lecture.activeChat && (
+        <WhiteboardModal
+          isOpen={showWhiteboard}
+          onClose={closeWhiteboard}
+          storageKey="global"
+          title="Quick Scratchpad"
+          appTheme={theme}
+          docked={false}
+        />
+      )}
 
       {/* Home / Library Left Sidebar (hidden while inside a lecture workspace so workspace is a clean 2-pane layout) */}
       {!lecture.activeChat && !focusMode && (
@@ -397,8 +429,10 @@ export const App: React.FC = () => {
           hasChapters={lecture.chapters.length > 0}
           showRightPanel={showDrawer}
           showMiniPlayer={showMiniPlayer}
+          showWhiteboard={showWhiteboard}
           hasVideo={hasVideo}
           onToggleLeftPanel={() => {
+            leftBeforeBoardRef.current = false;
             setFocusMode(false);
             setShowLeftPanel((v) => !v);
           }}
@@ -407,7 +441,7 @@ export const App: React.FC = () => {
             else openDrawer('ask');
           }}
           onToggleMiniPlayer={() => setShowMiniPlayer((v) => !v)}
-          onOpenWhiteboard={() => setShowWhiteboard(true)}
+          onOpenWhiteboard={toggleWhiteboard}
           onOpenCommandPalette={() => setIsCommandOpen(true)}
           focusMode={focusMode}
           onToggleFocusMode={() => setFocusMode((v) => !v)}
@@ -506,7 +540,7 @@ export const App: React.FC = () => {
                 </>
               )}
 
-              <div className="flex-1 min-w-0 h-full overflow-hidden">
+              <div className="relative flex-1 min-w-0 h-full overflow-hidden">
                 <NotesViewer
                   rebuilding={jobs.isSubmittingJob}
                   onRebuild={(chat) =>
@@ -543,16 +577,26 @@ export const App: React.FC = () => {
                   understoodChapters={lecture.activeChat.progress?.understood_chapters || []}
                   bookmarkedConceptIds={lecture.bookmarkedConceptIds}
                 />
+
+                {/* Floating Bottom Action Pill (centered within reading column) */}
+                <BottomActionPill
+                  hasVideo={hasVideo}
+                  onAskAi={() => openDrawer('ask')}
+                  onOpenNotes={() => openDrawer('notes')}
+                  onOpenWhiteboard={toggleWhiteboard}
+                  onToggleWatch={() => setShowMiniPlayer((v) => !v)}
+                  onOpenCommandPalette={() => setIsCommandOpen(true)}
+                />
               </div>
 
-              {/* Floating Bottom Action Pill */}
-              <BottomActionPill
-                hasVideo={hasVideo}
-                onAskAi={() => openDrawer('ask')}
-                onOpenNotes={() => openDrawer('notes')}
-                onOpenWhiteboard={() => setShowWhiteboard(true)}
-                onToggleWatch={() => setShowMiniPlayer((v) => !v)}
-                onOpenCommandPalette={() => setIsCommandOpen(true)}
+              {/* Docked Right-Sidebar Whiteboard (side-by-side with notes) */}
+              <WhiteboardModal
+                isOpen={showWhiteboard}
+                onClose={closeWhiteboard}
+                storageKey={lecture.activeChat.id}
+                title={getChatTitle(lecture.activeChat)}
+                appTheme={theme}
+                docked
               />
 
               {/* Slide-Over 3-Tab Study Companion Drawer (closed by default) */}

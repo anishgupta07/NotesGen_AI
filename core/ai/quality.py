@@ -6,7 +6,7 @@ from difflib import SequenceMatcher
 from pydantic import BaseModel, Field
 
 from core.ai.live_notes import clean_prose, is_looping
-from core.ai.schemas import ChapterGenerationPayload, ContentBlock
+from core.ai.note_schemas import ChapterGenerationPayload, ContentBlock
 
 
 class Replacement(BaseModel):

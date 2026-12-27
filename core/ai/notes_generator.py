@@ -25,7 +25,7 @@ from core.ai.provider_router import (
     log_gemini_generation_meta,
     log_rate_limit_diagnostic,
 )
-from core.ai.schemas import (
+from core.ai.note_schemas import (
     Chapter,
     ChapterGenerationPayload,
     ChapterOutlineItem,

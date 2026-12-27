@@ -73,7 +73,7 @@ const ChatMessageBubble = React.memo<{
   }
 );
 
-interface ChatBoxProps {
+interface TutorChatProps {
   videoTitle: string;
   messages: ChatMessage[];
   onSendMessage: (question: string, options?: { imageBase64?: string; chapterTitle?: string }) => Promise<void>;
@@ -87,7 +87,7 @@ interface ChatBoxProps {
   onSaveFeedbackToNotes?: (text: string) => void;
 }
 
-export const ChatBox: React.FC<ChatBoxProps> = ({
+export const TutorChat: React.FC<TutorChatProps> = ({
   videoTitle,
   theme,
   messages,

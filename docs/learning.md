@@ -170,7 +170,7 @@ flowchart TD
 
 ## 6 · How chapter generation works
 
-Read [chapter graph](../core/graphs/chapters.py), [generator](../core/ai/notes_generator.py), [document types](../core/ai/schemas.py) and [prompt loader](../core/ai/prompts.py).
+Read [chapter graph](../core/graphs/chapters.py), [generator](../core/ai/notes_generator.py), [document types](../core/ai/note_schemas.py) and [prompt loader](../core/ai/prompts.py).
 
 | Concept | Job in this project |
 |---|---|
@@ -244,7 +244,7 @@ Retrieval-augmented generation (RAG) means finding relevant material first, then
 ## 9 · Cost, reliability and startup
 
 - [Provider routing](../core/ai/provider_router.py) separates video understanding from text generation. Gemini can analyze the video. Groq can draft from extracted text, with routing and fallback controlled by configuration. Reusing evidence avoids sending the same video repeatedly.
-- [Usage](../core/db/usage.py) tracks app actions. [Model usage](../core/db/model_usage.py) tracks model consumption. One lecture can require several calls. A cache hit can avoid calls. A failed draft can still cost tokens. The owner exemption for app daily counts does not change a provider's quota.
+- [Usage](../core/db/user_usage.py) tracks app actions. [Model usage](../core/db/llm_usage.py) tracks model consumption. One lecture can require several calls. A cache hit can avoid calls. A failed draft can still cost tokens. The owner exemption for app daily counts does not change a provider's quota.
 - [Configuration](../core/config.py) supplies defaults and environment overrides. [Rate limiting](../core/security/rate_limiter.py) paces calls. Backoff increases the delay between retries, jitter varies it, and a circuit breaker pauses attempts after repeated failures.
 - [Dockerfile](../Dockerfile) builds the React bundle with Node and packages it with the Python backend. [server.py](../server.py) launches Uvicorn. [FastAPI startup](../api/app.py) initializes persistence, checks configuration, recovers jobs, mounts routes and serves the frontend. [main.py](../main.py) is a separate CLI entry point sharing lecture processing.
 - Use [workflow tests](../tests/integration/test_graphs.py), [stream tests](../tests/integration/test_streaming.py) and [limit tests](../tests/integration/test_lecture_limits.py) as examples. Read each test as setup, action, expected result. A fake provider helps test routing predictably. It cannot measure real model accuracy.

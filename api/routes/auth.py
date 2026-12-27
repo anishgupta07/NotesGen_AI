@@ -112,7 +112,7 @@ def health_check():
 def owner_usage(current_user: Dict[str, Any] = Depends(get_current_user)):
     if not is_owner(current_user):
         raise HTTPException(403, "Owner access required.")
-    from core.db.model_usage import report
+    from core.db.llm_usage import report
     return report()
 
 

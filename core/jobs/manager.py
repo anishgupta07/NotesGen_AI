@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 
 from core.ai.evaluator import evaluate_lecture_document
 from core.ai.provider_router import redact_secrets
-from core.ai.schemas import (
+from core.ai.note_schemas import (
     LectureDocument,
     render_lecture_document_to_markdown,
 )

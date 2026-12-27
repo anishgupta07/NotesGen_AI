@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from core.ai.gemini_video import GeminiVideoUnavailableError
-from core.ai.schemas import ChapterGenerationPayload, LectureOutlineResponse
+from core.ai.note_schemas import ChapterGenerationPayload, LectureOutlineResponse
 from core.graphs.lecture import lecture_graph
 from core.graphs.sources import LectureRun
 from core.graphs.tutor import TutorRun, tutor_graph

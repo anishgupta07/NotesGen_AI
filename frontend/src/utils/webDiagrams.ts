@@ -10,7 +10,7 @@ export interface WebDiagram {
 export function inlineDiagram(title: string): WebDiagram | undefined {
   if (!/\bqueues?\b.*\basynchronous\b|\basynchronous\b.*\bqueues?\b/i.test(title)) return;
   return {
-    title: 'Synchronous requests and asynchronous queues', image: '/queue-messaging.svg',
-    source: '/queue-messaging.svg', author: 'NotesGen AI', license: '',
+    title: 'Synchronous requests and asynchronous queues', image: '/examples/queue-messaging.svg',
+    source: '/examples/queue-messaging.svg', author: 'NotesGen AI', license: '',
   };
 }

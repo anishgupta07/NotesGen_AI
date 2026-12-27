@@ -111,6 +111,8 @@ source .venv/bin/activate
 
 ```sh
 python -m pip install -r requirements.txt
+# (requirements.txt is synced from pyproject.toml + uv.lock; after dependency changes run:
+#  uv export --no-hashes --no-dev -o requirements.txt)
 npm ci --prefix frontend
 npm run build --prefix frontend
 python server.py
@@ -174,7 +176,7 @@ flowchart TD
 - **Gemini schema compatibility** — Structured `FlowNode.edgeLabels` uses a typed `FlowEdgeLabel(target, label)` list (avoiding OpenAPI `additional_properties` errors on Gemini's REST endpoint), while the frontend supports both array and dict shapes.
 - **Shared inline tokenizer** — Both TypeScript (`frontend/src/utils/noteQuality.ts`) and Python (`core/ai/quality.py`) run a deterministic single-pass recursive parser for `**bold**`, `` `code` ``, and `==highlight==`, normalizing legacy double-backtick echoes, preserving `x == y` / `2 * 3`, and dropping empty pills.
 
-For a deeper code walkthrough and offline practice lab, see [docs/LEARNING.md](docs/LEARNING.md).
+For a deeper code walkthrough and offline practice lab, see [docs/learning.md](docs/learning.md).
 
 ---
 
@@ -190,9 +192,9 @@ For a deeper code walkthrough and offline practice lab, see [docs/LEARNING.md](d
 ├── core/
 │   ├── config.py                # Env settings, model pools, limits, prompt_version
 │   ├── ai/                      # gemini_video, notes_generator, live_notes, quality,
-│   │                            # prompts, provider_router, schemas, evaluator
+│   │                            # prompts, provider_router, note_schemas, evaluator
 │   ├── db/                      # connection, postgres (psycopg), schema, chats,
-│   │                            # library, users, usage, model_usage, migrate_postgres
+│   │                            # library, users, user_usage, llm_usage
 │   ├── graphs/                  # LangGraph workflows: lecture, sources, chapters, tutor
 │   ├── jobs/                    # manager (queue/checkpoints/resume) & cache
 │   ├── media/                   # youtube_helper, audio_processor, transcriber, pdf_exporter
@@ -202,7 +204,7 @@ For a deeper code walkthrough and offline practice lab, see [docs/LEARNING.md](d
 │                                # guardrail, languages, outline, quality, structured,
 │                                # subjects, tutor, video)
 ├── frontend/
-│   ├── public/                  # Brand icons (favicon.svg, PNG sizes, webmanifest)
+│   ├── public/                  # Brand icons (favicon.svg, PNG sizes, webmanifest, examples/)
 │   ├── src/
 │   │   ├── api/                 # Typed HTTP & SSE clients
 │   │   ├── components/
@@ -213,15 +215,17 @@ For a deeper code walkthrough and offline practice lab, see [docs/LEARNING.md](d
 │   │   │   ├── library/         # LibraryView (folders, bookmarks, revision, practice)
 │   │   │   ├── notes/           # NotesViewer, ContentBlock, RichInlineText, Code/Formula/Source
 │   │   │   ├── settings/        # ThemeSettings & OwnerUsage
-│   │   │   └── study/           # StudyCompanion, ChatBox, RevisionView, PracticeView, VideoPlayer
+│   │   │   └── study/           # StudyCompanion, TutorChat, WhiteboardPanel, RevisionView, PracticeView, VideoPlayer
 │   │   ├── hooks/               # useActiveLecture, useJobStream, useThemePreferences, useWorkspaceSession
+│   │   ├── styles/              # index.css (tokens & @media print), motion.css, auth.css
 │   │   ├── utils/               # noteQuality, flow, flowTheme, diagram, print, study, etc.
-│   │   ├── index.css            # Design tokens (Dark/Light) & @media print rules
 │   │   └── App.tsx              # App shell & Print Mode controller
 │   └── tests/                   # Node --experimental-strip-types unit tests
+├── scripts/
+│   └── migrate_postgres.py      # One-time SQLite → PostgreSQL import script
 ├── tests/                       # pytest unit, integration, and evaluation suites
 ├── docs/
-│   ├── LEARNING.md              # Architecture study guide & offline lab
+│   ├── learning.md              # Architecture study guide & offline lab
 │   └── screenshots/             # README UI screenshots (excluded from Docker image)
 ├── Dockerfile                   # Multi-stage Node 20 + Python 3.11 container
 ├── compose.yaml                 # Local Docker Compose setup
@@ -275,9 +279,9 @@ Preserve `$name` / `${name}` placeholders verbatim (use `$$` for a literal dolla
 For an empty PostgreSQL database, skip this step. To import an existing SQLite database:
 
 ```sh
-python -m core.db.migrate_postgres /private/notesgen.db --check-source
-python -m core.db.migrate_postgres /private/notesgen.db          # dry-run rollback
-python -m core.db.migrate_postgres /private/notesgen.db --apply  # commit migration
+python scripts/migrate_postgres.py /private/notesgen.db --check-source
+python scripts/migrate_postgres.py /private/notesgen.db          # dry-run rollback
+python scripts/migrate_postgres.py /private/notesgen.db --apply  # commit migration
 ```
 
 ---

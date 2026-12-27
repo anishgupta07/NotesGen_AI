@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from core import db
 from core.security.auth import create_access_token
 from core.media.pdf_exporter import generate_lecture_pdf_bytes
-from core.ai.schemas import FlowDiagram
+from core.ai.note_schemas import FlowDiagram
 
 
 def workers():

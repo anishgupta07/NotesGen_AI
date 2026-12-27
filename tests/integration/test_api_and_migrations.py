@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from core.config import reset_settings_cache
 from core.db import get_db_path, init_db
-from core.ai.schemas import (
+from core.ai.note_schemas import (
     ChapterGenerationPayload,
     Concept,
     ContentBlock,

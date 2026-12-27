@@ -3,7 +3,7 @@ import test from 'node:test';
 import { inlineDiagram } from '../src/utils/webDiagrams.ts';
 
 test('only the bundled queue illustration is suggested', () => {
-  assert.equal(inlineDiagram('Motivation Queues Synchronous vs Asynchronous').image, '/queue-messaging.svg');
+  assert.equal(inlineDiagram('Motivation Queues Synchronous vs Asynchronous').image, '/examples/queue-messaging.svg');
   for (const topic of ['TCP handshake', 'WebSocket', 'Hash maps']) {
     assert.equal(inlineDiagram(topic), undefined);
   }

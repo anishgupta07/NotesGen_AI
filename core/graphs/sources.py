@@ -12,7 +12,7 @@ from core.ai.gemini_video import (
     GeminiVideoUnavailableError, analyze_youtube_video_with_gemini,
     format_video_evidence_as_transcript,
 )
-from core.ai.schemas import LectureDocument, SourceMetadata
+from core.ai.note_schemas import LectureDocument, SourceMetadata
 from core.config import get_settings
 from core.db import postgres_enabled
 from core.jobs import manager as jobs

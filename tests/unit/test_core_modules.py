@@ -20,7 +20,7 @@ from core.security.guardrail import check_video_educational, detect_prompt_injec
 from core.media.pdf_exporter import generate_lecture_pdf_bytes
 from core.ai.provider_router import extract_text_from_llm_response, redact_secrets
 from core.security.rate_limiter import ProviderCircuitBreaker, check_user_generation_quota
-from core.ai.schemas import (
+from core.ai.note_schemas import (
     Chapter,
     Concept,
     ContentBlock,

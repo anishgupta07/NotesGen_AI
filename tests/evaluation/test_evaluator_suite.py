@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from core.ai.evaluator import evaluate_lecture_document, evaluate_rag_response
-from core.ai.schemas import (
+from core.ai.note_schemas import (
     Chapter,
     Concept,
     ContentBlock,

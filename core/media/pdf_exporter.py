@@ -24,7 +24,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from core.ai.schemas import FlowDiagram, LectureDocument, format_seconds
+from core.ai.note_schemas import FlowDiagram, LectureDocument, format_seconds
 
 
 _ROLE_PDF_COLORS = {

@@ -10,7 +10,7 @@ from core.ai import notes_generator as notes
 from core.ai.live_notes import RepetitiveOutput, collect_chapter, get_draft
 from core.ai.prompts import detect_subject_template
 from core.ai.quality import QualityRepair, apply_repairs, inspect_chapter, mermaid_source
-from core.ai.schemas import ChapterGenerationPayload, LectureOutlineResponse
+from core.ai.note_schemas import ChapterGenerationPayload, LectureOutlineResponse
 
 
 def outline():
@@ -168,7 +168,7 @@ def test_list_prefixes_are_stripped_and_negative_numbers_kept():
 
 
 def test_architecture_beta_and_flow_role_metadata_supported():
-    from core.ai.schemas import FlowDiagram
+    from core.ai.note_schemas import FlowDiagram
 
     arch = "architecture-beta\nservice api(server)[API]\nservice db(database)[DB]\napi:R -- L:db"
     assert mermaid_source(arch) == arch

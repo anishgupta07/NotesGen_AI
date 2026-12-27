@@ -339,7 +339,7 @@ def extract_and_log_token_usage(
     total_tokens = usage.get("total_tokens") or prompt_tokens + completion_tokens
     if total_tokens and not cache_hit:
         try:
-            from core.db.model_usage import record
+            from core.db.llm_usage import record
             metadata = getattr(response, "response_metadata", None) or {}
             model = metadata.get("model_name") or metadata.get("model") or model_name
             if "gemini" in model.lower():

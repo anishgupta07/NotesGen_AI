@@ -5,7 +5,7 @@ from typing import get_args
 import pytest
 
 from core.ai.prompts import build_chapter_notes_prompt, catalog, render_prompt
-from core.ai.schemas import SubjectTemplate
+from core.ai.note_schemas import SubjectTemplate
 
 
 def test_catalog_is_independent_of_working_directory(tmp_path, monkeypatch):

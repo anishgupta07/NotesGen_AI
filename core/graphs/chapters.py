@@ -14,7 +14,7 @@ from core.ai.quality import compact_points, QualityRepair, apply_repairs, inspec
 from core.ai.prompts import (
     build_chapter_notes_prompt, build_outline_prompt, detect_subject_template, is_cheatsheet, render_prompt,
 )
-from core.ai.schemas import (
+from core.ai.note_schemas import (
     BilingualPayload, Chapter, ChapterGenerationPayload, LectureDocument,
     LectureOutlineResponse, SourceMetadata,
 )

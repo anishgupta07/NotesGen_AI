@@ -74,7 +74,7 @@ def test_real_ffmpeg_uses_only_upload_workspace(isolated_env):
 
 
 def test_daily_limits_exempt_only_configured_owner(isolated_env, monkeypatch):
-    from core.db.usage import record_usage
+    from core.db.user_usage import record_usage
     from core.security.rate_limiter import check_user_generation_quota, get_user_quota_summary
 
     owner = create_user("Owner", "owner@example.org", "unused")["id"]

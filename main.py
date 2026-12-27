@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from core.ai.schemas import render_lecture_document_to_markdown
+from core.ai.note_schemas import render_lecture_document_to_markdown
 from core.graphs.lecture import run_lecture
 from core.media.youtube_helper import normalize_youtube_url
 from core.rag.isolated_engine import build_isolated_vector_store, query_isolated_rag

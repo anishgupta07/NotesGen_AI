@@ -19,6 +19,9 @@ ENV/
 downloades/
 downloads/
 data/
+data/.session-key
+data/notesgen.db
+data/vector_db/*.json
 vector_db/
 
 # Testing & temporary files

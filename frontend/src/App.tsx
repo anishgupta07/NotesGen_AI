@@ -23,7 +23,7 @@ import { ThemeSettings } from './components/settings/ThemeSettings';
 import { BottomActionPill } from './components/study/BottomActionPill';
 import { CompanionTab, StudyCompanion } from './components/study/StudyCompanion';
 import { getLectureVideoId, PipMiniPlayer } from './components/study/VideoPlayer';
-import { type BoardAction, WhiteboardModal } from './components/study/WhiteboardModal';
+import { type BoardAction, WhiteboardPanel } from './components/study/WhiteboardPanel';
 import {
   type BoardViewMode,
   SPLIT_WIDTH_KEY,
@@ -438,7 +438,7 @@ export const App: React.FC = () => {
 
       {!lecture.activeChat && boardMode !== 'notes' && (
         <div className="print:hidden fixed inset-0 z-[140]">
-          <WhiteboardModal
+          <WhiteboardPanel
             lectureId="global"
             lectureTitle="Quick Scratchpad"
             appTheme={theme}
@@ -706,7 +706,7 @@ export const App: React.FC = () => {
                 {/* Progressive Whiteboard Pane (Split or Full) */}
                 {boardMode !== 'notes' && (
                   <div className="print:hidden flex-1 min-w-0 h-full overflow-hidden">
-                    <WhiteboardModal
+                    <WhiteboardPanel
                       lectureId={lecture.activeChat.id}
                       chapterId={lecture.activeChapter?.id}
                       chapterIndex={Math.max(0, lecture.chapters.findIndex((c) => c.id === lecture.activeChapter?.id))}

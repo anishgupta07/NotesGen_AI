@@ -92,4 +92,4 @@ def test_auth_routes_and_builtin_diagram(isolated_env):
     client = TestClient(server.app)
     for route in ["/login", "/signup", "/reset-password"]:
         assert 'id="root"' in client.get(route).text
-    assert "Asynchronous" in client.get("/queue-messaging.svg").text
+    assert "Asynchronous" in client.get("/examples/queue-messaging.svg").text

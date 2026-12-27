@@ -103,7 +103,7 @@ function hitElement(el: BoardElement, pt: Point, pad = 10): boolean {
   return pt.x >= b.minX - pad && pt.x <= b.maxX + pad && pt.y >= b.minY - pad && pt.y <= b.maxY + pad;
 }
 
-interface WhiteboardModalProps {
+interface WhiteboardPanelProps {
   lectureId: string;
   chapterId?: string;
   chapterIndex?: number;
@@ -116,7 +116,7 @@ interface WhiteboardModalProps {
   onActionHandled?: (id: number) => void;
 }
 
-export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
+export const WhiteboardPanel: React.FC<WhiteboardPanelProps> = ({
   lectureId,
   chapterId,
   chapterIndex,

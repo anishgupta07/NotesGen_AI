@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List
 
-from core.ai.schemas import LectureDocument
+from core.ai.note_schemas import LectureDocument
 
 _HINGLISH_MARKERS = {
     "hai",

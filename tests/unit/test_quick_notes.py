@@ -1,5 +1,5 @@
 from core.ai.notes_generator import _covered_topics, _slice_evidence_for_chapter, _trim_repeated_prose
-from core.ai.schemas import Chapter, Concept
+from core.ai.note_schemas import Chapter, Concept
 from core.jobs.cache import build_cache_key
 
 
@@ -50,7 +50,7 @@ def test_unverified_timeline_caches_are_refreshed(isolated_env):
 
 def test_quick_points_preserve_both_languages_without_diagram_repair():
     from core.ai.quality import compact_points, inspect_chapter
-    from core.ai.schemas import ChapterGenerationPayload
+    from core.ai.note_schemas import ChapterGenerationPayload
 
     payload = ChapterGenerationPayload(objectives=["extra"], concepts=[Concept(
         id="a", title="Binary tree", blocks=[

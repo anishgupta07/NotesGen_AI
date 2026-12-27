@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from core.ai import notes_generator as generator
 from core.ai.provider_router import extract_and_log_token_usage
-from core.ai.schemas import BilingualPayload, FlowDiagram, LectureOutlineResponse, SourceMetadata
+from core.ai.note_schemas import BilingualPayload, FlowDiagram, LectureOutlineResponse, SourceMetadata
 from core.media import youtube_helper
 
 

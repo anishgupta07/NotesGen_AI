@@ -10,7 +10,7 @@ import pytest
 from core import db
 from core.jobs import manager as job_manager
 from core.security import accounts
-from core.db.migrate_postgres import ImportConflict, copy_records, migrate, snapshot
+from scripts.migrate_postgres import ImportConflict, copy_records, migrate, snapshot
 from core.rag.isolated_engine import _load_documents
 
 

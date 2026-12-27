@@ -6,7 +6,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from core.ai.notes_generator import generate_structured_lecture
-from core.ai.schemas import LectureDocument
+from core.ai.note_schemas import LectureDocument
 from core.config import get_settings
 from core.graphs import sources
 from core.graphs.sources import LectureRun, LectureState

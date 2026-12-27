@@ -27,7 +27,7 @@ from core.ai.provider_router import (
 )
 from core.security.rate_limiter import ProviderUnavailableError, QuotaExceededError, retry_with_backoff
 from core.ai.quality import strip_inline_markup
-from core.ai.schemas import LectureDocument, format_seconds
+from core.ai.note_schemas import LectureDocument, format_seconds
 
 
 def _get_vector_dir() -> Path:

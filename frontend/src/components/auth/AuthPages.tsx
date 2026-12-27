@@ -4,7 +4,7 @@ import { loginUser, registerUser, removeToken, requestReset, resetPassword } fro
 import type { ThemeMode, User } from '../../types';
 import StudyBuddy from './StudyBuddy';
 import { DotLinesCanvas } from './DotLinesCanvas';
-import './auth.css';
+import '../../styles/auth.css';
 
 type Props = {
   onSuccess: (user: User) => void;

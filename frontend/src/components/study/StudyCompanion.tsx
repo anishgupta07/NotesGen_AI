@@ -3,7 +3,7 @@ import { Check, Clock, Sparkles, Trash2, X } from 'lucide-react';
 import { Bookmark as BookmarkType, Chapter, ChatDetail } from '../../types';
 import { getChatTitle } from '../../utils/chatTitle';
 import { formatSeconds } from '../../utils/formatTime';
-import { ChatBox } from './ChatBox';
+import { TutorChat } from './TutorChat';
 
 export type CompanionTab = 'ask' | 'notes' | 'saved';
 
@@ -168,7 +168,7 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
         {/* Drawer Tab Body */}
         <div className="flex-1 flex flex-col overflow-hidden">
           {activeTab === 'ask' && (
-            <ChatBox
+            <TutorChat
               theme={theme}
               videoTitle={getChatTitle(chat)}
               messages={chat.messages}

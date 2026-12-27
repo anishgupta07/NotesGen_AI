@@ -6,7 +6,7 @@ from string import Template
 
 import yaml
 
-from core.ai.schemas import SubjectTemplate
+from core.ai.note_schemas import SubjectTemplate
 
 PROMPT_DIR = Path(__file__).resolve().parents[2] / "prompts"
 

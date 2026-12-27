@@ -1,14 +1,21 @@
-"""One-time, all-or-nothing SQLite import. Run `python -m core.db.migrate_postgres --help`."""
+"""One-time, all-or-nothing SQLite import. Run `python scripts/migrate_postgres.py --help`."""
 
 from __future__ import annotations
 
 import argparse
 import sqlite3
+import sys
 import tempfile
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 from core import db
+
+
 
 TABLES = (
     "users",

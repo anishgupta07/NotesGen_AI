@@ -27,7 +27,7 @@ from core.db.library import (
     upsert_personal_note,
 )
 from core.db.schema import _has_migration, _record_migration, _table_columns, init_db, initialize_schema
-from core.db.usage import get_daily_usage_count, record_usage, release_chat_usage, reserve_chat_usage
+from core.db.user_usage import get_daily_usage_count, record_usage, release_chat_usage, reserve_chat_usage
 from core.db.users import (
     DuplicateEmail,
     create_user,

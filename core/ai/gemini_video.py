@@ -10,7 +10,7 @@ from google.genai import types
 from langsmith import traceable
 
 from core.config import get_settings
-from core.db.model_usage import record_video
+from core.db.llm_usage import record_video
 from core.ai.prompts import render_prompt
 from core.ai.provider_router import (
     build_thinking_config,
@@ -20,7 +20,7 @@ from core.ai.provider_router import (
     log_rate_limit_diagnostic,
 )
 from core.security.rate_limiter import retry_with_backoff
-from core.ai.schemas import VideoEvidenceExtraction, format_seconds
+from core.ai.note_schemas import VideoEvidenceExtraction, format_seconds
 from core.media.youtube_helper import parse_time_str_to_seconds
 
 logger = logging.getLogger("notesgen.gemini_video")

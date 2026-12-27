@@ -1,10 +1,11 @@
 import React from 'react';
-import { NotebookPen, Play, Sparkles } from 'lucide-react';
+import { NotebookPen, PenTool, Play, Sparkles } from 'lucide-react';
 
 interface BottomActionPillProps {
   hasVideo: boolean;
   onAskAi: () => void;
   onOpenNotes: () => void;
+  onOpenWhiteboard: () => void;
   onToggleWatch: () => void;
   onOpenCommandPalette: () => void;
 }
@@ -13,16 +14,17 @@ export const BottomActionPill: React.FC<BottomActionPillProps> = ({
   hasVideo,
   onAskAi,
   onOpenNotes,
+  onOpenWhiteboard,
   onToggleWatch,
   onOpenCommandPalette,
 }) => {
   return (
-    <div className="print:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-xl">
-      <div className="h-[52px] px-2.5 rounded-full glass-panel border hairline shadow-2xl flex items-center gap-2">
+    <div className="print:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-2xl">
+      <div className="h-[52px] px-2.5 rounded-full glass-panel border hairline shadow-2xl flex items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={onAskAi}
-          className="flex-1 h-9 px-3.5 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-left text-xs sm:text-sm text-[var(--text-muted)] transition truncate cursor-pointer"
+          className="flex-1 h-9 px-3.5 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-left text-xs sm:text-sm text-[var(--text-muted)] transition truncate cursor-pointer icon-spark-hover"
         >
           <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0" />
           <span className="truncate">Ask AI about this lecture...</span>
@@ -32,10 +34,20 @@ export const BottomActionPill: React.FC<BottomActionPillProps> = ({
           type="button"
           onClick={onOpenNotes}
           title="Open Notes"
-          className="h-9 px-3 rounded-full hover:bg-[var(--bg-hover)] flex items-center gap-1.5 text-xs font-medium text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer"
+          className="h-9 px-2.5 sm:px-3 rounded-full hover:bg-[var(--bg-hover)] flex items-center gap-1.5 text-xs font-medium text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer"
         >
           <NotebookPen className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Notes</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenWhiteboard}
+          title="Open Whiteboard (handwriting & shapes)"
+          className="h-9 px-2.5 sm:px-3 rounded-full hover:bg-[var(--bg-hover)] flex items-center gap-1.5 text-xs font-medium text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer icon-draw-hover"
+        >
+          <PenTool className="w-3.5 h-3.5 text-[var(--accent)]" />
+          <span className="hidden sm:inline">Board</span>
         </button>
 
         {hasVideo && (

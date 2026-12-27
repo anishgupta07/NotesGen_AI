@@ -8,6 +8,7 @@ import {
   Minimize2,
   Moon,
   PanelLeft,
+  PenTool,
   Play,
   Settings,
   Sparkles,
@@ -30,6 +31,7 @@ interface TopNavProps {
   onToggleLeftPanel: () => void;
   onToggleRightPanel: () => void;
   onToggleMiniPlayer: () => void;
+  onOpenWhiteboard: () => void;
   onOpenCommandPalette: () => void;
   focusMode: boolean;
   onToggleFocusMode: () => void;
@@ -63,6 +65,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   onToggleLeftPanel,
   onToggleRightPanel,
   onToggleMiniPlayer,
+  onOpenWhiteboard,
   onOpenCommandPalette,
   focusMode,
   onToggleFocusMode,
@@ -197,7 +200,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               aria-label="Open Study Companion drawer"
               title="Open Study Companion Drawer"
               onClick={onToggleRightPanel}
-              className="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-xs font-medium text-[var(--accent)] transition cursor-pointer"
+              className="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-xs font-medium text-[var(--accent)] transition cursor-pointer icon-spark-hover"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Study Companion</span>
@@ -286,6 +289,17 @@ export const TopNav: React.FC<TopNavProps> = ({
 
         <button
           type="button"
+          onClick={onOpenWhiteboard}
+          aria-label="Open Whiteboard"
+          title="Whiteboard (handwriting & shapes)"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border hairline bg-transparent hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer icon-draw-hover"
+        >
+          <PenTool className="w-3.5 h-3.5 text-[var(--accent)]" />
+          <span className="hidden lg:inline">Board</span>
+        </button>
+
+        <button
+          type="button"
           onClick={onOpenCommandPalette}
           aria-label="Open command palette"
           title="Command Palette (⌘K)"
@@ -301,7 +315,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           onClick={onToggleTheme}
           aria-label="Toggle light or dark theme"
           title="Toggle Theme"
-          className="p-2 rounded-lg border hairline hover:bg-[var(--bg-hover)] text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer"
+          className="p-2 rounded-lg border hairline hover:bg-[var(--bg-hover)] text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer icon-spin-hover"
         >
           {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
@@ -322,7 +336,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             onClick={onOpenSettings}
             aria-label="Workspace settings"
             title="Settings"
-            className="p-2 rounded-lg border hairline hover:bg-[var(--bg-hover)] text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer"
+            className="p-2 rounded-lg border hairline hover:bg-[var(--bg-hover)] text-[var(--text-body)] hover:text-[var(--text-primary)] transition cursor-pointer icon-spin-hover"
           >
             <Settings className="w-4 h-4" />
           </button>

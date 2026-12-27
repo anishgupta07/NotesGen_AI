@@ -23,6 +23,7 @@ import { ThemeSettings } from './components/settings/ThemeSettings';
 import { BottomActionPill } from './components/study/BottomActionPill';
 import { CompanionTab, StudyCompanion } from './components/study/StudyCompanion';
 import { getLectureVideoId, PipMiniPlayer } from './components/study/VideoPlayer';
+import { WhiteboardModal } from './components/study/WhiteboardModal';
 import { useActiveLecture } from './hooks/useActiveLecture';
 import { useJobStream } from './hooks/useJobStream';
 import { useThemePreferences } from './hooks/useThemePreferences';
@@ -53,6 +54,7 @@ export const App: React.FC = () => {
   const [companionTab, setCompanionTab] = useState<CompanionTab>('ask');
   const [prefillPrompt, setPrefillPrompt] = useState<string | undefined>(undefined);
   const [showMiniPlayer, setShowMiniPlayer] = useState(false);
+  const [showWhiteboard, setShowWhiteboard] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [printMode, setPrintMode] = useState<PrintExportOptions | null>(null);
   const printRestoreRef = useRef<{
@@ -216,6 +218,7 @@ export const App: React.FC = () => {
   const commandActions = useMemo<CommandAction[]>(() => {
     const items: CommandAction[] = [
       { id: 'home', label: 'Back to Home Dashboard', tag: 'Page', run: handleNewNotes },
+      { id: 'whiteboard', label: 'Open Interactive Whiteboard', tag: 'Tool', run: () => setShowWhiteboard(true) },
       { id: 'library', label: 'Open My Library', tag: 'Page', run: () => { lecture.setActiveChat(null); setActiveNav('library'); } },
       { id: 'bookmarks', label: 'Open Bookmarks', tag: 'Page', run: () => { lecture.setActiveChat(null); setActiveNav('bookmarks'); } },
       { id: 'theme', label: 'Toggle Dark / Warm Editorial Theme', tag: 'Theme', run: () => void toggleTheme() },
@@ -323,6 +326,14 @@ export const App: React.FC = () => {
         onChangeNotesFont={changeNotesFont}
       />
 
+      <WhiteboardModal
+        isOpen={showWhiteboard}
+        onClose={() => setShowWhiteboard(false)}
+        storageKey={lecture.activeChat?.id || 'global'}
+        title={lecture.activeChat ? getChatTitle(lecture.activeChat) : 'Quick Scratchpad'}
+        appTheme={theme}
+      />
+
       {/* Home / Library Left Sidebar (hidden while inside a lecture workspace so workspace is a clean 2-pane layout) */}
       {!lecture.activeChat && !focusMode && (
         <>
@@ -396,6 +407,7 @@ export const App: React.FC = () => {
             else openDrawer('ask');
           }}
           onToggleMiniPlayer={() => setShowMiniPlayer((v) => !v)}
+          onOpenWhiteboard={() => setShowWhiteboard(true)}
           onOpenCommandPalette={() => setIsCommandOpen(true)}
           focusMode={focusMode}
           onToggleFocusMode={() => setFocusMode((v) => !v)}
@@ -538,6 +550,7 @@ export const App: React.FC = () => {
                 hasVideo={hasVideo}
                 onAskAi={() => openDrawer('ask')}
                 onOpenNotes={() => openDrawer('notes')}
+                onOpenWhiteboard={() => setShowWhiteboard(true)}
                 onToggleWatch={() => setShowMiniPlayer((v) => !v)}
                 onOpenCommandPalette={() => setIsCommandOpen(true)}
               />

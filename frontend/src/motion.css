@@ -132,11 +132,36 @@
     animation: ng-fade 0.2s ease-out;
   }
   .ng-pop,
-  .animate-pop {
-    animation: popScale 0.26s ease-out forwards;
+  .animate-pop,
+  .icon-pop {
+    animation: popScale 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
   .ng-workspace button:enabled:active {
     scale: 0.98;
+  }
+  .ng-workspace button svg:not(.animate-spin):not(.animate-pulse),
+  .ng-workspace a svg:not(.animate-spin):not(.animate-pulse) {
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s ease, opacity 0.18s ease;
+    transform-origin: center;
+  }
+  .ng-workspace button:hover:enabled svg:not(.animate-spin):not(.animate-pulse),
+  .ng-workspace a:hover svg:not(.animate-spin):not(.animate-pulse) {
+    transform: scale(1.1) translateY(-0.5px);
+  }
+  .ng-workspace button.icon-spin-hover:hover:enabled svg:not(.animate-spin) {
+    transform: rotate(75deg) scale(1.08);
+  }
+  .ng-workspace button.icon-spark-hover:hover:enabled svg:not(.animate-spin) {
+    transform: rotate(-14deg) scale(1.16);
+  }
+  .ng-workspace button.icon-draw-hover:hover:enabled svg:not(.animate-spin) {
+    transform: rotate(-12deg) translateY(-1px) scale(1.12);
+  }
+  .ng-workspace button.icon-nudge-hover:hover:enabled svg:not(.animate-spin) {
+    transform: translateX(1.5px) scale(1.08);
+  }
+  .ng-workspace [role="tab"][aria-selected="true"] svg:not(.animate-spin) {
+    animation: popScale 0.26s cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 

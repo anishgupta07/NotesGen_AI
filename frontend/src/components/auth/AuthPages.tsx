@@ -3,6 +3,7 @@ import { ArrowRight, Check, Circle, Eye, EyeOff, Loader2, MailCheck, Moon, Sun }
 import { loginUser, registerUser, removeToken, requestReset, resetPassword } from '../../api';
 import type { ThemeMode, User } from '../../types';
 import StudyBuddy from './StudyBuddy';
+import { DotLinesCanvas } from './DotLinesCanvas';
 import './auth.css';
 
 type Props = {
@@ -102,6 +103,8 @@ function AccountPage({ initial, onSuccess, notice, theme = 'dark', onToggleTheme
         <div className="ambient-orb orb-2" />
         <div className="ambient-orb orb-3" />
       </div>
+
+      <DotLinesCanvas theme={theme} />
 
       {onToggleTheme && (
         <button

@@ -1,5 +1,5 @@
 import { languageLabels } from '../../types';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -65,6 +65,52 @@ const SUBJECT_BADGES = [
   { cls: 'bg-emerald-500/12 text-emerald-400 border-emerald-500/25', bar: '#10B981' },
   { cls: 'bg-amber-500/12 text-amber-400 border-amber-500/25', bar: '#F59E0B' },
 ];
+
+const TYPEWRITER_WORDS = ['Understand.', 'Master.', 'Remember.', 'Visualize.'];
+
+function useTypewriter(words: string[]): string {
+  const [text, setText] = useState(words[0]);
+  const [wordIdx, setWordIdx] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setText(words[0]);
+      return;
+    }
+
+    const current = words[wordIdx % words.length];
+    let delay = deleting ? 55 : 95;
+
+    if (!deleting && text === current) {
+      delay = 1900;
+    } else if (deleting && text === '') {
+      delay = 320;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (!deleting && text === current) {
+        setDeleting(true);
+      } else if (deleting && text === '') {
+        setDeleting(false);
+        setWordIdx((i) => (i + 1) % words.length);
+      } else {
+        setText(
+          deleting
+            ? current.slice(0, Math.max(0, text.length - 1))
+            : current.slice(0, text.length + 1)
+        );
+      }
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [text, wordIdx, deleting, words]);
+
+  return text;
+}
 
 export const HeroInput: React.FC<HeroInputProps> = ({
   onStartYouTube,
@@ -189,6 +235,8 @@ export const HeroInput: React.FC<HeroInputProps> = ({
     (inputMode === 'upload' && !selectedFile) ||
     (inputMode === 'playlist' && (!playlistData ? !playlistUrl.trim() : selectedPlaylistUrls.size === 0));
 
+  const typedWord = useTypewriter(TYPEWRITER_WORDS);
+
   return (
     <div className="ng-home max-w-5xl w-full mx-auto px-5 sm:px-8 py-10 pb-20 text-[var(--text-primary)]">
       {/* Hero Header */}
@@ -202,11 +250,20 @@ export const HeroInput: React.FC<HeroInputProps> = ({
           <span>Multimodal Lecture Intelligence</span>
         </div>
 
-        <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight leading-[1.1] mb-4">
+        <h1
+          aria-label="Don't just watch. Understand."
+          className="font-display text-4xl sm:text-5xl font-bold tracking-tight leading-[1.1] mb-4"
+        >
           Don&apos;t just watch.
           <br />
-          <span className="bg-gradient-to-r from-indigo-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">
-            Understand.
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center justify-center min-h-[1.15em]"
+          >
+            <span className="bg-gradient-to-r from-indigo-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">
+              {typedWord}
+            </span>
+            <span className="inline-block w-[3px] h-[0.82em] ml-1 rounded-full bg-emerald-400 animate-pulse" />
           </span>
         </h1>
 

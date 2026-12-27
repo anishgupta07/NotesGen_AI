@@ -8,6 +8,14 @@ selection: |-
   B. Internal working diagram: `flowchart TD` with a decision diamond `{Cache Hit?}`, labeled `Yes` and `No` paths, and the actual result of each branch. Show changes before and after if helpful.
   C. Communication diagram: `sequenceDiagram` with `actor` and `participant` declarations, `->>` requests, `-->>` replies, and `alt` / `else` / `end` for alternative outcomes.
   D. Cloud/system icon view: `architecture-beta` when depicting real cloud/service/database/disk topologies with clean icons (only simple valid connections).
+  E. Data structure diagrams (DSA — ALWAYS use real Mermaid `diagram` blocks or `table`/`dry_run`, NEVER ASCII art with `/` or `\` slashes inside prose):
+     - Binary Tree / BST / Heap / Trie: `flowchart TD` with circle nodes `((val))` and `-->|L|` / `-->|R|` labeled edges (include unique `NULL` leaf ids only if explaining pointer mechanics).
+     - Linked List: `flowchart LR` (`n1["3 | next"] --> n2["5 | next"] --> nil(["NULL"])`, or `<-->` for doubly linked).
+     - Stack: `flowchart TD` inside `subgraph Stack` showing `TOP`.
+     - Queue / Deque: `flowchart LR` inside `subgraph Queue` showing `FRONT` and `REAR`.
+     - Hash Map: `flowchart LR` mapping buckets to chained key-value nodes.
+     - Graphs: `flowchart TD`/`LR` with circular nodes `((A))` and `-->|w|` / `---|w|` weighted edges.
+     - Arrays / Matrices / Sliding Window / DP tables: use `table` or `dry_run` blocks instead of Mermaid.
   Select only the views that add distinct information. Never invent components to fill a view.
   Use unique ASCII ids, quote special labels in flowcharts, and close every `subgraph` and `alt`.
   Keep diagram syntax in English.

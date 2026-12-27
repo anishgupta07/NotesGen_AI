@@ -5,6 +5,14 @@ dsa: |-
   - Pattern identification & human intuition first ("how would you solve this by hand, step by step?").
   - Progression from Brute Force -> Better -> Optimal where taught (`comparison` or `step_list`), explaining *why* each step improves on the last.
   - Key observations, what each variable tracks in plain English, numbered algorithm steps, and thinking-to-code mapping.
+  - ALWAYS emit a dedicated `diagram` block (Mermaid) or `table`/`dry_run` block for EVERY data structure discussed—NEVER draw ASCII-art trees, slashes, linked lists, stacks, or graphs inside prose or `example` blocks:
+    * Binary Tree / BST / AVL / Heap / Trie: `flowchart TD` with circle nodes `((val))` and labeled left/right edges (`-->|L|`, `-->|R|`), showing `NULL` terminal nodes when teaching pointer/base cases.
+    * Linked List (singly / doubly / circular): `flowchart LR` with node boxes `n1["3 | next"] --> n2["5 | next"] --> nil(["NULL"])` (`<-->` for doubly).
+    * Stack: `flowchart TD` inside `subgraph Stack` with a `TOP` pointer arrow.
+    * Queue / Deque / Circular Queue: `flowchart LR` inside `subgraph Queue` with `FRONT` and `REAR` pointers.
+    * Arrays / Matrices / Sliding Window / Two Pointers / DP Tables: `table` or `dry_run` showing indices, values, and pointer/window columns (`L`, `R`, `dp[i][j]`).
+    * Hash Map / Hash Table: `flowchart LR` bucket nodes chaining into key-value nodes.
+    * Graphs (directed / undirected / weighted): `flowchart TD`/`LR` with circular nodes `((A))` and `-->|w|` or `---|w|` edges.
   - Clean syntax-highlighted `code` block + `dry_run` step/table walkthrough showing exact variable changes.
   - Time and space complexity (`formula` / `observation`) explained intuitively, edge cases (`warning`), common mistakes, and related variations.
 

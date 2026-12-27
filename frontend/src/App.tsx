@@ -410,7 +410,7 @@ export const App: React.FC = () => {
   return (
     <div
       data-theme={printMode ? 'light' : theme}
-      className="ng-workspace relative flex h-screen w-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] dot-grid antialiased"
+      className="ng-workspace relative flex h-dvh w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] dot-grid antialiased"
     >
       {/* Drifting Ambient Mesh Glow */}
       <div className="ambient-bg print:hidden" aria-hidden="true">
@@ -496,7 +496,7 @@ export const App: React.FC = () => {
         </>
       )}
 
-      <div className="relative z-10 flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+      <div className="relative z-10 flex-1 flex flex-col min-w-0 h-dvh overflow-hidden">
         <TopNav
           quota={session.quota}
           onQuotaUpdate={session.setQuota}
@@ -604,7 +604,7 @@ export const App: React.FC = () => {
                     className="print:hidden fixed inset-0 z-30 bg-black/40 lg:hidden"
                     onClick={() => setShowLeftPanel(false)}
                   />
-                  <div className="print:hidden fixed inset-y-14 left-0 z-40 w-[280px] lg:static lg:z-auto shrink-0 h-[calc(100vh-3.5rem)] lg:h-full overflow-hidden shadow-xl lg:shadow-none">
+                  <div className="print:hidden fixed inset-y-14 left-0 z-40 w-[min(280px,86vw)] lg:static lg:z-auto shrink-0 h-[calc(100dvh-3.5rem)] lg:h-full overflow-hidden shadow-xl lg:shadow-none">
                     <ChapterNavigation
                       key={lecture.activeChat.id}
                       chapters={lecture.chapters}

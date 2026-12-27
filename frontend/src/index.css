@@ -119,6 +119,18 @@
     color: var(--text-primary);
     font-family: 'Inter', sans-serif;
     transition: background-color 0.28s ease, color 0.28s ease;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior-y: none;
+  }
+
+  /* Prevent Android/iOS auto-zoom when focusing small text inputs */
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
   }
 
   h1,
@@ -262,6 +274,7 @@
   #root,
   .ng-workspace,
   .ng-workspace .h-screen,
+  .ng-workspace .h-dvh,
   .ng-workspace main,
   #ws-main-scroll,
   .overflow-hidden,

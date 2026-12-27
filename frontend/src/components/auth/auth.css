@@ -411,7 +411,7 @@
 
 @media (max-width: 840px) {
   .ng-account {
-    padding: 16px;
+    padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   }
   .account-shell {
     grid-template-columns: 100%;
@@ -419,8 +419,8 @@
     border-radius: 22px;
   }
   .study-stage {
-    min-height: 220px;
-    padding: 20px;
+    min-height: 200px;
+    padding: 18px;
   }
   .buddy {
     scale: 0.62;
@@ -430,7 +430,14 @@
     text-align: center;
   }
   .account-panel {
-    padding: 24px;
+    padding: 22px 20px;
+  }
+  .account-panel input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .account-submit {
+    min-height: 46px;
   }
 }
 

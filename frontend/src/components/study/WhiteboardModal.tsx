@@ -785,7 +785,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
       </div>
 
       {/* Canvas Stage */}
-      <div ref={stageRef} className="relative flex-1 overflow-hidden">
+      <div ref={stageRef} className="relative flex-1 overflow-hidden overscroll-none">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
@@ -880,16 +880,16 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
         )}
 
         {/* Minimal Floating Bottom Pill Toolbar */}
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 max-w-[calc(100%-1rem)]">
-          <div className="flex items-center gap-0.5 px-2 py-1.5 rounded-full glass-panel border hairline shadow-2xl">
-            <button
-              type="button"
-              onClick={() => setTool('select')}
-              title="Select (V)"
-              aria-label="Select"
-              aria-pressed={tool === 'select'}
-              className={`p-2 rounded-full transition cursor-pointer ${tool === 'select' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
-            >
+        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 sm:gap-2 max-w-[calc(100%-0.75rem)]">
+          <div className="flex items-center gap-0.5 px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-full glass-panel border hairline shadow-2xl">
+      <button
+        type="button"
+        onClick={() => setTool('select')}
+        title="Select (V)"
+        aria-label="Select"
+        aria-pressed={tool === 'select'}
+        className={`p-1.5 sm:p-1.5 sm:p-2 rounded-full transition cursor-pointer ${tool === 'select' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+      >
               <MousePointer2 className="w-3.5 h-3.5" />
             </button>
             <button
@@ -898,7 +898,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
               title="Pen (P)"
               aria-label="Pen"
               aria-pressed={tool === 'pen'}
-              className={`p-2 rounded-full transition cursor-pointer ${tool === 'pen' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+              className={`p-1.5 sm:p-2 rounded-full transition cursor-pointer ${tool === 'pen' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
             >
               <PenTool className="w-3.5 h-3.5" />
             </button>
@@ -913,7 +913,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
                 title="Shapes (R/O/D/L)"
                 aria-label="Shapes"
                 aria-pressed={isShapeActive}
-                className={`p-2 rounded-full transition cursor-pointer ${isShapeActive ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+                className={`p-1.5 sm:p-2 rounded-full transition cursor-pointer ${isShapeActive ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
               >
                 {activeShapeIcon}
               </button>
@@ -949,7 +949,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
               title="Arrow (A)"
               aria-label="Arrow"
               aria-pressed={tool === 'arrow'}
-              className={`p-2 rounded-full transition cursor-pointer ${tool === 'arrow' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+              className={`p-1.5 sm:p-2 rounded-full transition cursor-pointer ${tool === 'arrow' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
@@ -959,7 +959,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
               title="Text (T)"
               aria-label="Text"
               aria-pressed={tool === 'text'}
-              className={`p-2 rounded-full transition cursor-pointer ${tool === 'text' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+              className={`p-1.5 sm:p-2 rounded-full transition cursor-pointer ${tool === 'text' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
             >
               <Type className="w-3.5 h-3.5" />
             </button>
@@ -969,7 +969,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
               title="Eraser (E)"
               aria-label="Eraser"
               aria-pressed={tool === 'eraser'}
-              className={`p-2 rounded-full transition cursor-pointer ${tool === 'eraser' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
+              className={`p-1.5 sm:p-2 rounded-full transition cursor-pointer ${tool === 'eraser' ? 'bg-indigo-500 text-white' : 'text-[var(--text-body)] hover:bg-[var(--bg-hover)]'}`}
             >
               <Eraser className="w-3.5 h-3.5" />
             </button>
@@ -982,7 +982,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
               disabled={historyIdx === 0}
               title="Undo (Ctrl+Z)"
               aria-label="Undo"
-              className="p-2 rounded-full text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-full text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
             >
               <Undo2 className="w-3.5 h-3.5" />
             </button>
@@ -992,7 +992,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
               disabled={historyIdx >= history.length - 1}
               title="Redo (Ctrl+Y)"
               aria-label="Redo"
-              className="p-2 rounded-full text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-full text-[var(--text-body)] hover:bg-[var(--bg-hover)] disabled:opacity-35 transition cursor-pointer"
             >
               <Redo2 className="w-3.5 h-3.5" />
             </button>
@@ -1003,7 +1003,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({
                 onClick={() => setMoreMenuOpen((v) => !v)}
                 aria-label="More board actions"
                 title="More actions"
-                className="p-2 rounded-full text-[var(--text-body)] hover:bg-[var(--bg-hover)] transition cursor-pointer"
+                className="p-1.5 sm:p-2 rounded-full text-[var(--text-body)] hover:bg-[var(--bg-hover)] transition cursor-pointer"
               >
                 <MoreHorizontal className="w-3.5 h-3.5" />
               </button>

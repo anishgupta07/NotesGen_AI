@@ -25,13 +25,13 @@ export const VideoStrip: React.FC<VideoStripProps> = ({ chat, currentSeconds, on
   const title = getChatTitle(chat);
 
   return (
-    <div className="print:hidden elevated-card rounded-2xl p-2.5 sm:p-3 flex items-center gap-3.5">
+    <div className="print:hidden elevated-card rounded-2xl p-2.5 sm:p-3 flex items-center gap-2.5 sm:gap-3.5">
       <button
         type="button"
         onClick={onOpenPlayer}
         title="Open mini-player"
         aria-label="Open lecture video player"
-        className="relative w-[84px] h-[48px] shrink-0 rounded-lg overflow-hidden border hairline group cursor-pointer"
+        className="relative w-[68px] h-[40px] sm:w-[84px] sm:h-[48px] shrink-0 rounded-lg overflow-hidden border hairline group cursor-pointer"
       >
         <svg viewBox="0 0 84 48" className="w-full h-full block" aria-hidden="true">
           <defs>
@@ -55,7 +55,7 @@ export const VideoStrip: React.FC<VideoStripProps> = ({ chat, currentSeconds, on
         <div className="flex items-center justify-between gap-2 mb-1">
           <span className="text-xs sm:text-sm font-semibold truncate text-[var(--text-primary)]">
             {title}
-            {channel && <span className="text-[var(--text-muted)] font-normal"> · {channel}</span>}
+            {channel && <span className="hidden sm:inline text-[var(--text-muted)] font-normal"> · {channel}</span>}
           </span>
           <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0 tabular-nums">
             {formatSeconds(currentSeconds)}
@@ -73,9 +73,10 @@ export const VideoStrip: React.FC<VideoStripProps> = ({ chat, currentSeconds, on
       <button
         type="button"
         onClick={onOpenPlayer}
-        className="shrink-0 px-3 py-1.5 rounded-lg bg-[var(--bg-hover)] hover:bg-indigo-500/15 hover:text-[var(--accent)] text-xs font-medium text-[var(--text-primary)] transition cursor-pointer"
+        className="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[var(--bg-hover)] hover:bg-indigo-500/15 hover:text-[var(--accent)] text-[11px] sm:text-xs font-medium text-[var(--text-primary)] transition cursor-pointer"
       >
-        Open Player
+        <span className="sm:hidden">Play</span>
+        <span className="hidden sm:inline">Open Player</span>
       </button>
     </div>
   );
@@ -127,7 +128,7 @@ export const PipMiniPlayer: React.FC<PipMiniPlayerProps> = ({
 
   return (
     <div
-      className="print:hidden fixed bottom-20 right-5 z-40 w-[min(320px,calc(100vw-2rem))] rounded-2xl overflow-hidden elevated-card animate-enter"
+      className="print:hidden fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 sm:right-5 z-40 w-[min(320px,calc(100vw-1.5rem))] rounded-2xl overflow-hidden elevated-card animate-enter"
       role="region"
       aria-label="Floating lecture video player"
     >

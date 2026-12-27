@@ -121,7 +121,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const hasSavedItems = Boolean(activeChat?.bookmarks?.length);
 
   return (
-    <header className="print:hidden h-14 border-b hairline glass-panel px-2.5 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-20 select-none">
+    <header className="print:hidden h-14 pt-[env(safe-area-inset-top)] box-content border-b hairline glass-panel px-2 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 shrink-0 z-20 select-none">
       <div className="flex items-center gap-2 min-w-0">
         {activeChat ? (
           hasChapters && (
@@ -175,7 +175,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         {activeChat && (
           <>
             {hasVideo && (
@@ -227,7 +227,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 aria-expanded={pdfMenuOpen}
                 onClick={() => setPdfMenuOpen((v) => !v)}
                 disabled={exporting}
-                className="px-2.5 py-1.5 rounded-lg border hairline bg-transparent hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-body)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                className="px-2 sm:px-2.5 py-1.5 rounded-lg border hairline bg-transparent hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-body)] hover:text-[var(--text-primary)] hidden sm:flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
                 title="Export PDF"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -353,7 +353,11 @@ export const TopNav: React.FC<TopNavProps> = ({
           ⌘K
         </button>
 
-        {user && <UsageButton key={user.id} quota={quota} onUpdate={onQuotaUpdate} />}
+        {user && (
+          <div className={activeChat ? 'hidden sm:block' : 'block'}>
+            <UsageButton key={user.id} quota={quota} onUpdate={onQuotaUpdate} />
+          </div>
+        )}
 
         <button
           type="button"

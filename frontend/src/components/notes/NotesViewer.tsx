@@ -268,8 +268,8 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
 
   return (
     <div className="ng-fade h-full flex flex-col bg-transparent text-[var(--text-primary)] overflow-hidden">
-      <div id="ws-main-scroll" className={`flex-1 overflow-y-auto ${fontClass}`}>
-        <div className="max-w-3xl mx-auto px-5 sm:px-8 py-8 pb-32">
+      <div id="ws-main-scroll" className={`flex-1 overflow-y-auto overscroll-y-contain ${fontClass}`}>
+        <div className="max-w-3xl mx-auto px-4 sm:px-8 py-6 sm:py-8 pb-[calc(8rem+env(safe-area-inset-bottom))]">
           {/* Single-Line Segmented Mode Tabs */}
           <div className="print:hidden flex items-center justify-between flex-wrap gap-3 mb-7">
             <div
@@ -286,7 +286,7 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
                     role="tab"
                     aria-selected={active}
                     onClick={() => onChangeTab(tab.id)}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                    className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-indigo-500 text-white shadow-sm'
                         : 'text-[var(--text-body)] hover:text-[var(--text-primary)]'

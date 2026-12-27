@@ -102,7 +102,7 @@ export const StudyCompanion: React.FC<StudyCompanionProps> = ({
         id="study-companion"
         aria-label="Study Companion"
         aria-hidden={!visible}
-        className={`print:hidden drawer-panel fixed inset-y-0 right-0 z-50 w-full max-w-[400px] glass-panel border-l hairline shadow-2xl flex flex-col text-[var(--text-primary)] ${
+        className={`print:hidden drawer-panel fixed inset-y-0 right-0 z-50 w-full sm:max-w-[400px] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] glass-panel border-l hairline shadow-2xl flex flex-col text-[var(--text-primary)] ${
           visible ? 'is-open' : 'pointer-events-none'
         }`}
       >

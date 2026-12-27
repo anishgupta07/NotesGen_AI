@@ -105,7 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         }));
 
   return (
-    <aside className="w-[264px] h-screen glass-panel border-r hairline text-[var(--text-primary)] flex flex-col p-4 shrink-0 select-none">
+    <aside className="w-[264px] max-w-[86vw] h-dvh pb-[env(safe-area-inset-bottom)] glass-panel border-r hairline text-[var(--text-primary)] flex flex-col p-4 shrink-0 select-none">
       {/* Brand + Collapse */}
       <div className="flex items-center justify-between mb-5 px-1">
         <button

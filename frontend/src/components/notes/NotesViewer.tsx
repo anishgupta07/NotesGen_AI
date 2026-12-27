@@ -29,6 +29,7 @@ import { DiagramBlock, VisualOutline } from '../diagrams/DiagramBlock';
 import { conceptOutline, diagramSource, isDiagram } from '../../utils/diagram';
 import { WebDiagrams } from '../diagrams/WebDiagrams';
 import { ContentBlock } from './ContentBlock';
+import { CodeBlock } from './CodeBlock';
 import { RichInlineText } from './RichInlineText';
 import { PracticeView } from '../study/PracticeView';
 import { RevisionView } from '../study/RevisionView';
@@ -212,9 +213,10 @@ export const NotesViewer: React.FC<NotesViewerProps> = ({
           );
         }
         return (
-          <pre className="p-4 rounded-xl bg-[#09090B] border hairline text-[#F4F4F5] overflow-x-auto text-xs font-mono my-3">
-            <code>{children}</code>
-          </pre>
+          <CodeBlock
+            code={String(children).replace(/\n$/, '')}
+            language={className?.replace(/^language-/, '') || null}
+          />
         );
       },
     }),

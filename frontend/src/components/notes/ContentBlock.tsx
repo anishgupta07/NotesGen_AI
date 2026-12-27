@@ -14,8 +14,10 @@ import { ContentBlock as ContentBlockType, ThemeMode, Concept } from '../../type
 import { CodeBlock } from './CodeBlock';
 import { FlowDiagram } from '../diagrams/FlowDiagram';
 import { DiagramBlock } from '../diagrams/DiagramBlock';
+import { AsciiTreeDiagram } from '../diagrams/AsciiTreeDiagram';
 import { FormulaBlock } from './FormulaBlock';
-import { hasProseLoop, stripListPrefix } from '../../utils/noteQuality';
+import { splitExampleContent } from '../../utils/asciiTree';
+import { hasProseLoop, normalizeTextKey, stripListPrefix } from '../../utils/noteQuality';
 import { RepeatedText } from './RepeatedText';
 import { RichInlineText } from './RichInlineText';
 import { formatSeconds } from '../../utils/formatTime';
@@ -377,8 +379,10 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
 
   if (block.type === 'paragraph' && !isProblemContext) {
     if (!block.content?.trim()) return null;
+    const segments = splitExampleContent(block.content);
+    const hasEmbeddedVisual = segments.some((s) => s.kind !== 'text');
     return (
-      <div className="my-2.5 max-w-[65ch] text-[15px] leading-[1.75] text-[var(--text-body)]">
+      <div className="my-2.5 max-w-[65ch] text-[15px] leading-[1.75] text-[var(--text-body)] space-y-2">
         {(block.title || showBadge || showTimestamp) && (
           <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
             {block.title && (
@@ -387,7 +391,32 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             {renderMeta()}
           </div>
         )}
-        <p className="whitespace-pre-line"><RichInlineText text={stripRawTags(block.content)} /></p>
+        {hasEmbeddedVisual ? (
+          segments.map((seg, idx) => {
+            if (seg.kind === 'tree') {
+              return <AsciiTreeDiagram key={idx} root={seg.root} theme={theme} label={block.title || undefined} />;
+            }
+            if (seg.kind === 'pre') {
+              return seg.language ? (
+                <CodeBlock key={idx} code={seg.text} language={seg.language} />
+              ) : (
+                <pre
+                  key={idx}
+                  className="ng-print-card my-2 rounded-xl border hairline bg-[#0B0B10] text-zinc-100 p-3.5 overflow-x-auto text-xs font-mono whitespace-pre leading-relaxed"
+                >
+                  <code>{seg.text}</code>
+                </pre>
+              );
+            }
+            return (
+              <p key={idx} className="whitespace-pre-line">
+                <RichInlineText text={stripRawTags(seg.lines.join('\n'))} />
+              </p>
+            );
+          })
+        ) : (
+          <p className="whitespace-pre-line"><RichInlineText text={stripRawTags(block.content)} /></p>
+        )}
       </div>
     );
   }
@@ -450,20 +479,39 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
     );
   }
 
-  // Dedicated scannable timeline layout for Worked Examples with highlighted Result footer strip.
+  // Dedicated scannable timeline layout for Worked Examples with vector ASCII-tree parsing & Result footer strip.
   if (block.type === 'example') {
-    const rawLines = [
-      ...(block.content ? block.content.split(/\n+/) : []),
-      ...(block.items || []),
-    ]
-      .map((line) => stripListPrefix(stripRawTags(line)))
-      .filter(Boolean);
-    if (!rawLines.length) return null;
+    const rawCombined = [block.content || '', ...(block.items || [])].filter(Boolean).join('\n');
+    if (!rawCombined.trim()) return null;
 
     const isResultLine = (line: string) =>
       /^(?:==\s*)?(?:\*\*)?(?:result|outcome|final result|takeaway)\s*:/i.test(line);
-    const resultLines = rawLines.filter(isResultLine);
-    const beatLines = rawLines.filter((l) => !isResultLine(l));
+
+    const segments = splitExampleContent(rawCombined, block.title || '');
+    const seenResults = new Set<string>();
+    const resultLines: string[] = [];
+    const bodySegments = segments
+      .map((seg) => {
+        if (seg.kind !== 'text') return seg;
+        const keptLines: string[] = [];
+        for (const rawLine of seg.lines) {
+          const cleaned = stripListPrefix(stripRawTags(rawLine));
+          if (!cleaned) continue;
+          if (isResultLine(cleaned)) {
+            const key = normalizeTextKey(cleaned);
+            if (key && !seenResults.has(key)) {
+              seenResults.add(key);
+              resultLines.push(cleaned);
+            }
+          } else {
+            keptLines.push(cleaned);
+          }
+        }
+        return keptLines.length ? { kind: 'text' as const, lines: keptLines } : null;
+      })
+      .filter((seg): seg is NonNullable<typeof seg> => seg !== null);
+
+    if (!bodySegments.length && !resultLines.length) return null;
 
     return (
       <div className="ng-print-card my-4 rounded-2xl border border-indigo-500/25 bg-indigo-500/[0.04] overflow-hidden">
@@ -476,23 +524,45 @@ export const ContentBlock: React.FC<ContentBlockProps> = ({
             {renderMeta()}
           </div>
 
-          {beatLines.length > 1 ? (
-            <ol className="relative ml-2 border-l-2 border-indigo-500/30 pl-4 space-y-2.5">
-              {beatLines.map((beat, idx) => (
-                <li key={idx} className="ng-print-step relative text-sm leading-[1.7] text-[var(--text-body)]">
-                  <span
-                    aria-hidden="true"
-                    className="absolute -left-[21px] top-2 w-2.5 h-2.5 rounded-full bg-indigo-500 ring-4 ring-[var(--bg-canvas)]"
-                  />
-                  {hasProseLoop(beat) ? <RepeatedText text={beat} /> : <RichInlineText text={beat} />}
-                </li>
-              ))}
-            </ol>
-          ) : beatLines[0] ? (
-            <p className="text-sm leading-[1.7] text-[var(--text-body)]">
-              <RichInlineText text={beatLines[0]} />
-            </p>
-          ) : null}
+          <div className="space-y-3">
+            {bodySegments.map((seg, sIdx) => {
+              if (seg.kind === 'tree') {
+                return <AsciiTreeDiagram key={sIdx} root={seg.root} theme={theme} label={block.title || 'Example tree'} />;
+              }
+              if (seg.kind === 'pre') {
+                return seg.language ? (
+                  <CodeBlock key={sIdx} code={seg.text} language={seg.language} />
+                ) : (
+                  <pre
+                    key={sIdx}
+                    className="ng-diagram-card my-2 rounded-xl border border-indigo-500/20 bg-[#0B0B10] text-zinc-100 p-3.5 overflow-x-auto text-xs font-mono whitespace-pre leading-relaxed"
+                  >
+                    <code>{seg.text}</code>
+                  </pre>
+                );
+              }
+              if (seg.lines.length > 1 || bodySegments.length > 1) {
+                return (
+                  <ol key={sIdx} className="relative ml-2 border-l-2 border-indigo-500/30 pl-4 space-y-2.5">
+                    {seg.lines.map((beat, idx) => (
+                      <li key={idx} className="ng-print-step relative text-sm leading-[1.7] text-[var(--text-body)]">
+                        <span
+                          aria-hidden="true"
+                          className="absolute -left-[21px] top-2 w-2.5 h-2.5 rounded-full bg-indigo-500 ring-4 ring-[var(--bg-canvas)]"
+                        />
+                        {hasProseLoop(beat) ? <RepeatedText text={beat} /> : <RichInlineText text={beat} />}
+                      </li>
+                    ))}
+                  </ol>
+                );
+              }
+              return (
+                <p key={sIdx} className="text-sm leading-[1.7] text-[var(--text-body)]">
+                  <RichInlineText text={seg.lines[0]} />
+                </p>
+              );
+            })}
+          </div>
         </div>
 
         {resultLines.length > 0 && (

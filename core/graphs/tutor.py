@@ -27,6 +27,9 @@ class TutorRun:
     user_id: str | None
     streaming: bool
     chat: dict | None
+    image_bytes: bytes | None = None
+    image_mime: str | None = None
+    chapter_title: str | None = None
     evidence: str = ""
     answer: str | Iterator[str] = ""
 
@@ -47,7 +50,7 @@ def screen(state: TutorState, runtime: Runtime[TutorRun]):
 def retrieve(state: TutorState, runtime: Runtime[TutorRun]):
     run = runtime.context
     docs = engine._load_documents(run.chat_id, user_id=run.user_id, chat=run.chat)
-    query = run.question
+    query = f"{run.chapter_title} {run.question}".strip() if run.chapter_title else run.question
     if len(query.split()) <= 6 and ":" not in query:
         previous = " ".join(m.get("content", "")[:120] for m in run.history[-2:])
         query = f"{run.video_title} {previous} {query}".strip()
@@ -63,7 +66,15 @@ def answer(state: TutorState, runtime: Runtime[TutorRun]):
     run = runtime.context
     # The caller consumes the iterator. Never buffer or replay a visible stream.
     run.answer = engine._answer_from_context(
-        run.question, run.video_title, run.language, run.history, run.evidence, run.streaming
+        run.question,
+        run.video_title,
+        run.language,
+        run.history,
+        run.evidence,
+        run.streaming,
+        image_bytes=run.image_bytes,
+        image_mime=run.image_mime,
+        chapter_title=run.chapter_title,
     )
     return {}
 

@@ -21,6 +21,7 @@ from core.ai.provider_router import (
     extract_text_from_llm_response,
     get_text_llm,
     invoke_gemini_text,
+    invoke_gemini_vision,
     setup_langsmith_tracing,
     stream_text,
 )
@@ -198,16 +199,41 @@ def _tutor_response(
     user_id: Optional[str] = None,
     streaming: bool = False,
     chat: Optional[Dict[str, Any]] = None,
+    image_bytes: Optional[bytes] = None,
+    image_mime: Optional[str] = None,
+    chapter_title: Optional[str] = None,
 ):
     """Answer user doubts strictly grounded in the active lecture with source citations and injection protection."""
     from core.graphs.tutor import TutorRun, tutor_graph
 
-    run = TutorRun(chat_id, question, video_title, language, recent_history or [], user_id, streaming, chat)
+    run = TutorRun(
+        chat_id,
+        question,
+        video_title,
+        language,
+        recent_history or [],
+        user_id,
+        streaming,
+        chat,
+        image_bytes=image_bytes,
+        image_mime=image_mime,
+        chapter_title=chapter_title,
+    )
     tutor_graph.invoke({}, context=run)
     return run.answer
 
 
-def _answer_from_context(clean_question, video_title, language, recent_history, context_str, streaming):
+def _answer_from_context(
+    clean_question,
+    video_title,
+    language,
+    recent_history,
+    context_str,
+    streaming,
+    image_bytes: Optional[bytes] = None,
+    image_mime: Optional[str] = None,
+    chapter_title: Optional[str] = None,
+):
     history_context = ""
     if recent_history:
         history_lines = [
@@ -221,12 +247,37 @@ def _answer_from_context(clean_question, video_title, language, recent_history, 
         lang_rule=render_prompt("tutor", language_key(language)),
         history_context=history_context, context=context_str,
     )
+    settings = get_settings()
+
+    if image_bytes and image_mime:
+        if not settings.has_gemini():
+            raise ProviderUnavailableError("Sketch review requires Gemini vision to be configured on the server.")
+        chapter_line = f"Active chapter: {sanitize_untrusted_text(chapter_title, 160)}\n" if chapter_title else ""
+        vision_prompt = (
+            f"{chapter_line}"
+            "The learner attached a snapshot of their whiteboard sketch for this lecture. "
+            "Critique the sketch directly against the lecture concepts: call out what is accurate, "
+            "missing layers/connections, single points of failure, race/stale-read/eviction risks, "
+            "or DSA trace mistakes, and suggest concrete next improvements.\n\n"
+            f"Learner question: {clean_question}"
+        )
+        answer_text, _ = retry_with_backoff(
+            lambda: invoke_gemini_vision(
+                system_prompt=system_prompt,
+                user_prompt=vision_prompt,
+                image_bytes=image_bytes,
+                image_mime=image_mime,
+                step_name="Whiteboard Sketch Review",
+            ),
+            provider="gemini",
+            max_attempts=2,
+        )
+        return answer_text
+
     messages = [
         SystemMessage(content=system_prompt),
         HumanMessage(content=clean_question),
     ]
-
-    settings = get_settings()
     try:
         llm = get_text_llm(temperature=0.2, max_tokens=1500)
         provider = "groq" if settings.has_groq() else "gemini"

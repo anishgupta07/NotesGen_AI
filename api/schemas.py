@@ -111,3 +111,5 @@ class PracticeAttemptRequest(BaseModel):
 
 class ChatMessageRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
+    image_base64: Optional[str] = Field(default=None, max_length=3_000_000)
+    chapter_title: Optional[str] = Field(default=None, max_length=200)

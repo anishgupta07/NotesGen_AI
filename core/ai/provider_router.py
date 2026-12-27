@@ -263,6 +263,46 @@ def invoke_gemini_text(
     raise RuntimeError(f"All Gemini models failed: {redact_secrets(str(last_err))}")
 
 
+def invoke_gemini_vision(
+    system_prompt: str,
+    user_prompt: str,
+    image_bytes: bytes,
+    image_mime: str,
+    temperature: float = 0.25,
+    max_tokens: int = 1500,
+    step_name: str = "Sketch Review",
+) -> Tuple[str, str]:
+    """Invoke Gemini multimodal vision for whiteboard sketch critique."""
+    from google.genai import types
+
+    settings = get_settings()
+    if not settings.has_gemini():
+        raise ValueError("Sketch review requires Gemini vision to be configured on the server.")
+    client = get_gemini_client(timeout_ms=45000)
+    last_err: Optional[Exception] = None
+    part = types.Part.from_bytes(data=image_bytes, mime_type=image_mime)
+
+    for model_name in settings.get_gemini_model_candidates(light=False):
+        try:
+            resp = client.models.generate_content(
+                model=model_name,
+                contents=[part, user_prompt],
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    temperature=temperature,
+                    max_output_tokens=max_tokens,
+                ),
+            )
+            extract_and_log_token_usage(resp, model_name=model_name, step_name=step_name)
+            return (resp.text or "").strip(), model_name
+        except Exception as exc:
+            last_err = exc
+            log_rate_limit_diagnostic(exc, model_name)
+            continue
+
+    raise RuntimeError(f"All Gemini vision models failed: {redact_secrets(str(last_err))}")
+
+
 def extract_and_log_token_usage(
     response: Any,
     model_name: str = "Unknown",

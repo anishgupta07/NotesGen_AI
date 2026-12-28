@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   FolderOpen,
+  Info,
   Link2,
   ListVideo,
   Loader2,
@@ -430,6 +431,32 @@ export const HeroInput: React.FC<HeroInputProps> = ({
             </button>
           </div>
         )}
+
+        {/* Video Length & Upload Limit Note */}
+        <p className="mb-4 -mt-1.5 flex items-start sm:items-center gap-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 sm:mt-0 text-[var(--accent)]" />
+          {inputMode === 'upload' ? (
+            <span>
+              Up to <strong className="font-semibold text-[var(--text-body)]">60 min</strong> and{' '}
+              <strong className="font-semibold text-[var(--text-body)]">50 MB</strong> per file. Best accuracy in{' '}
+              <strong className="font-semibold text-[var(--text-body)]">5–30 min</strong> clips.
+            </span>
+          ) : (
+            <span>
+              Up to <strong className="font-semibold text-[var(--text-body)]">60 min</strong> per video. Best detail in{' '}
+              <strong className="font-semibold text-[var(--text-body)]">5–10 min</strong> (code/board) or{' '}
+              <strong className="font-semibold text-[var(--text-body)]">10–30 min</strong> — use{' '}
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(true)}
+                className="font-medium text-[var(--accent)] hover:underline cursor-pointer"
+              >
+                Advanced → Time range
+              </button>{' '}
+              for longer lectures.
+            </span>
+          )}
+        </p>
 
         {/* Controls Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">

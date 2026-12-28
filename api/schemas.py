@@ -36,6 +36,10 @@ class PlaylistDiscoverRequest(BaseModel):
     url: str
 
 
+class VideoInspectRequest(BaseModel):
+    url: str
+
+
 class GenerateNotesRequest(BaseModel):
     url: str
     language: str = "english"

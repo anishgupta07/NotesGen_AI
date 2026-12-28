@@ -15,7 +15,7 @@ from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from api.dependencies import get_current_user
-from api.schemas import GenerateNotesRequest, PlaylistDiscoverRequest, PlaylistQueueRequest
+from api.schemas import GenerateNotesRequest, PlaylistDiscoverRequest, PlaylistQueueRequest, VideoInspectRequest
 from core.ai.live_notes import get_draft
 from core.ai.provider_router import redact_secrets
 from core.config import get_settings
@@ -30,7 +30,7 @@ from core.jobs.manager import (
     resume_job,
 )
 from core.media.audio_processor import cleanup_upload, get_downloads_dir, validate_uploaded_media_filename
-from core.media.youtube_helper import discover_playlist_videos
+from core.media.youtube_helper import discover_playlist_videos, fetch_video_oembed_metadata, normalize_youtube_url
 from core.security.rate_limiter import QuotaExceededError
 
 logger = logging.getLogger("notesgen.api.jobs")
@@ -116,6 +116,33 @@ async def _enqueue_upload_or_raise(
     except Exception:
         await run_in_threadpool(cleanup_upload, temp_path)
         raise
+
+
+@router.post("/api/videos/inspect")
+def api_inspect_video(
+    req: VideoInspectRequest,
+    _current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Fetch public YouTube metadata (title, channel, duration) without invoking any LLM."""
+    try:
+        norm = normalize_youtube_url(req.url)
+        if norm.kind != "video" or not norm.video_id:
+            raise ValueError("Please provide a valid YouTube video URL.")
+        meta = fetch_video_oembed_metadata(norm.canonical_url)
+        return {
+            "video_id": norm.video_id,
+            "canonical_url": norm.canonical_url,
+            "title": meta.get("title"),
+            "channel": meta.get("channel"),
+            "duration_seconds": meta.get("duration_seconds"),
+            "thumbnail_url": meta.get("thumbnail_url"),
+            "public": meta.get("public", True),
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.warning("Video inspect error: %s", redact_secrets(str(exc)))
+        raise HTTPException(status_code=400, detail="Unable to load video metadata.")
 
 
 @router.post("/api/playlists/discover")

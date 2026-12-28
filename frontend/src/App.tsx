@@ -7,6 +7,7 @@ import {
   deleteFolderApi,
   discoverPlaylist,
   fetchFolders,
+  inspectVideo,
   renameFolderApi,
   updateChatSession,
 } from './api';
@@ -826,7 +827,7 @@ export const App: React.FC = () => {
               <HeroInput
                 onStartYouTube={jobs.handleStartYouTube}
                 onDiscoverPlaylist={discoverPlaylist}
-                onStartPlaylistQueue={jobs.handleStartPlaylistQueue}
+                onInspectVideo={inspectVideo}
                 onStartUpload={jobs.handleStartUpload}
                 isSubmitting={jobs.isSubmittingJob}
                 recentChats={session.chats}

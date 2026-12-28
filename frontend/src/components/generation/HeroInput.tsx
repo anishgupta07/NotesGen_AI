@@ -9,6 +9,7 @@ import {
   ListVideo,
   Loader2,
   Play,
+  Scissors,
   SlidersHorizontal,
   Sparkles,
   Upload,
@@ -19,11 +20,20 @@ import {
   Folder,
   LanguageMode,
   PlaylistDiscovery,
+  PlaylistVideoItem,
   PracticeAttempt,
   StudyStyleMode,
 } from '../../types';
 import { getChatTitle } from '../../utils/chatTitle';
-import { formatSeconds } from '../../utils/formatTime';
+import {
+  STARTED_PARTS_KEY,
+  STUDY_QUEUE_KEY,
+  type StudyQueueState,
+  type VideoInspectResult,
+  type VideoPart,
+  extractYouTubeVideoId,
+} from '../../utils/studyQueue';
+import { StudyQueueCard } from './StudyQueueCard';
 
 interface HeroInputProps {
   onStartYouTube: (payload: {
@@ -37,13 +47,7 @@ interface HeroInputProps {
     folder_id?: string;
   }) => void;
   onDiscoverPlaylist: (url: string) => Promise<PlaylistDiscovery>;
-  onStartPlaylistQueue: (payload: {
-    urls: string[];
-    language: LanguageMode;
-    style: StudyStyleMode;
-    subject_hint?: string;
-    folder_id?: string;
-  }) => void;
+  onInspectVideo?: (url: string) => Promise<VideoInspectResult>;
   onStartUpload: (
     file: File,
     language: LanguageMode,
@@ -116,7 +120,7 @@ function useTypewriter(words: string[]): string {
 export const HeroInput: React.FC<HeroInputProps> = ({
   onStartYouTube,
   onDiscoverPlaylist,
-  onStartPlaylistQueue,
+  onInspectVideo,
   onStartUpload,
   isSubmitting,
   recentChats,
@@ -128,10 +132,51 @@ export const HeroInput: React.FC<HeroInputProps> = ({
   const [inputMode, setInputMode] = useState<'youtube' | 'playlist' | 'upload'>('youtube');
   const [url, setUrl] = useState('');
   const [playlistUrl, setPlaylistUrl] = useState('');
-  const [playlistData, setPlaylistData] = useState<PlaylistDiscovery | null>(null);
-  const [selectedPlaylistUrls, setSelectedPlaylistUrls] = useState<Set<string>>(new Set());
   const [discoveringPlaylist, setDiscoveringPlaylist] = useState(false);
   const [playlistError, setPlaylistError] = useState<string | null>(null);
+  const [inspectingVideo, setInspectingVideo] = useState(false);
+  const [videoInfo, setVideoInfo] = useState<VideoInspectResult | null>(null);
+  const [inspectError, setInspectError] = useState<string | null>(null);
+
+  const [queue, setQueue] = useState<StudyQueueState | null>(() => {
+    try {
+      const raw = localStorage.getItem(STUDY_QUEUE_KEY);
+      return raw ? (JSON.parse(raw) as StudyQueueState) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [savedPlaylistBack, setSavedPlaylistBack] = useState<Extract<StudyQueueState, { kind: 'playlist' }> | null>(null);
+  const [startedPartKeys, setStartedPartKeys] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem(STARTED_PARTS_KEY);
+      return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      return new Set();
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (queue) localStorage.setItem(STUDY_QUEUE_KEY, JSON.stringify(queue));
+      else localStorage.removeItem(STUDY_QUEUE_KEY);
+    } catch {
+      // Ignore quota errors
+    }
+  }, [queue]);
+
+  const markPartStarted = (key: string) => {
+    setStartedPartKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      try {
+        localStorage.setItem(STARTED_PARTS_KEY, JSON.stringify(Array.from(next)));
+      } catch {
+        // Ignore quota errors
+      }
+      return next;
+    });
+  };
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [language, setLanguage] = useState<LanguageMode>('english');
@@ -171,17 +216,37 @@ export const HeroInput: React.FC<HeroInputProps> = ({
         folderId || undefined
       );
     } else if (inputMode === 'playlist') {
-      if (!playlistData) {
-        await handleFetchPlaylist();
-      } else if (selectedPlaylistUrls.size > 0) {
-        onStartPlaylistQueue({
-          urls: Array.from(selectedPlaylistUrls),
-          language,
-          style,
-          subject_hint: subjectHint.trim() || playlistData.title,
-          folder_id: folderId || undefined,
+      await handleFetchPlaylist();
+    }
+  };
+
+  const handleInspectForParts = async (targetUrl = url.trim()) => {
+    if (!onInspectVideo || !targetUrl) return;
+    setInspectingVideo(true);
+    setInspectError(null);
+    try {
+      const info = await onInspectVideo(targetUrl);
+      setVideoInfo(info);
+      const dur = info.duration_seconds ?? 0;
+      if (dur > 0) {
+        const defaultSlice: 10 | 15 | 20 = dur > 3600 ? 15 : 10;
+        setSavedPlaylistBack(null);
+        setQueue({
+          kind: 'parts',
+          title: info.title || 'Lecture Video',
+          sourceUrl: info.canonical_url,
+          videoId: info.video_id,
+          durationSeconds: dur,
+          sliceMinutes: defaultSlice,
+          savedAt: new Date().toISOString(),
         });
+      } else {
+        setInspectError('Could not detect duration automatically — use Advanced → Time range instead.');
       }
+    } catch (err: unknown) {
+      setInspectError(err instanceof Error ? err.message : 'Could not inspect video length');
+    } finally {
+      setInspectingVideo(false);
     }
   };
 
@@ -191,22 +256,62 @@ export const HeroInput: React.FC<HeroInputProps> = ({
     setPlaylistError(null);
     try {
       const data = await onDiscoverPlaylist(playlistUrl.trim());
-      setPlaylistData(data);
-      setSelectedPlaylistUrls(new Set(data.videos.slice(0, 2).map((v) => v.url)));
+      const nextQueue: Extract<StudyQueueState, { kind: 'playlist' }> = {
+        kind: 'playlist',
+        title: data.title,
+        sourceUrl: playlistUrl.trim(),
+        videos: data.videos,
+        savedAt: new Date().toISOString(),
+      };
+      setSavedPlaylistBack(nextQueue);
+      setQueue(nextQueue);
     } catch (err: unknown) {
       setPlaylistError(err instanceof Error ? err.message : 'Could not load playlist');
-      setPlaylistData(null);
     } finally {
       setDiscoveringPlaylist(false);
     }
   };
 
-  const togglePlaylistItem = (itemUrl: string) => {
-    setSelectedPlaylistUrls((prev) => {
-      const next = new Set(prev);
-      if (next.has(itemUrl)) next.delete(itemUrl);
-      else next.add(itemUrl);
-      return next;
+  const handleGeneratePlaylistVideo = (video: PlaylistVideoItem) => {
+    onStartYouTube({
+      url: video.url,
+      language,
+      style,
+      timeline_mode: 'full',
+      subject_hint: subjectHint.trim() || (queue?.kind === 'playlist' ? queue.title : undefined),
+      folder_id: folderId || undefined,
+    });
+  };
+
+  const handleSplitPlaylistVideo = (video: PlaylistVideoItem) => {
+    if (queue?.kind === 'playlist') setSavedPlaylistBack(queue);
+    const dur = video.duration_seconds ?? 0;
+    if (!dur) return;
+    setQueue({
+      kind: 'parts',
+      title: video.title,
+      sourceUrl: video.url,
+      videoId: video.video_id,
+      durationSeconds: dur,
+      sliceMinutes: dur > 3600 ? 15 : 10,
+      savedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleGeneratePart = (
+    partsQueue: Extract<StudyQueueState, { kind: 'parts' }>,
+    part: VideoPart
+  ) => {
+    markPartStarted(part.key);
+    onStartYouTube({
+      url: partsQueue.sourceUrl,
+      language,
+      style,
+      timeline_mode: 'custom',
+      start_time: part.startTime,
+      end_time: part.endTime,
+      subject_hint: subjectHint.trim() || partsQueue.title,
+      folder_id: folderId || undefined,
     });
   };
 
@@ -234,7 +339,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
     isSubmitting ||
     (inputMode === 'youtube' && !url.trim()) ||
     (inputMode === 'upload' && !selectedFile) ||
-    (inputMode === 'playlist' && (!playlistData ? !playlistUrl.trim() : selectedPlaylistUrls.size === 0));
+    (inputMode === 'playlist' && (!playlistUrl.trim() || discoveringPlaylist));
 
   const typedWord = useTypewriter(TYPEWRITER_WORDS);
 
@@ -325,23 +430,50 @@ export const HeroInput: React.FC<HeroInputProps> = ({
 
         {/* Input Zone */}
         {inputMode === 'youtube' && (
-          <div className="mb-4 ng-enter">
-            <div className="relative flex items-center">
-              <Link2 className="w-4 h-4 text-[var(--text-muted)] absolute left-4 pointer-events-none" />
-              <input
-                type="url"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="Paste a public YouTube lecture URL (e.g., https://www.youtube.com/watch?v=...)"
-                className="w-full pl-11 pr-4 py-3 rounded-xl text-sm border hairline bg-[var(--bg-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
-                required
-              />
+          <div className="mb-4 space-y-2 ng-enter">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <div className="relative flex-1 flex items-center">
+                <Link2 className="w-4 h-4 text-[var(--text-muted)] absolute left-4 pointer-events-none" />
+                <input
+                  type="url"
+                  value={url}
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    setVideoInfo(null);
+                    setInspectError(null);
+                  }}
+                  placeholder="Paste a public YouTube lecture URL (e.g., https://www.youtube.com/watch?v=...)"
+                  className="w-full pl-11 pr-4 py-3 rounded-xl text-sm border hairline bg-[var(--bg-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                  required
+                />
+              </div>
+              {onInspectVideo && (
+                <button
+                  type="button"
+                  onClick={() => void handleInspectForParts()}
+                  disabled={inspectingVideo || !extractYouTubeVideoId(url)}
+                  title="Check video duration and split long lectures into 10/15/20 min parts"
+                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-hover)] border hairline hover:border-indigo-500/40 text-xs font-semibold cursor-pointer disabled:opacity-40 flex items-center justify-center gap-1.5 transition shrink-0"
+                >
+                  {inspectingVideo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Scissors className="w-3.5 h-3.5 text-[var(--accent)]" />}
+                  <span>Split parts</span>
+                </button>
+              )}
             </div>
+            {videoInfo && (
+              <p className="text-[11px] font-mono text-[var(--emerald)]">
+                Loaded: {videoInfo.title || 'YouTube lecture'}
+                {videoInfo.duration_seconds ? ` · ${Math.round(videoInfo.duration_seconds / 60)} min` : ''}
+              </p>
+            )}
+            {inspectError && (
+              <p className="text-xs text-rose-500 dark:text-rose-400">{inspectError}</p>
+            )}
           </div>
         )}
 
         {inputMode === 'playlist' && (
-          <div className="mb-4 space-y-3 ng-enter">
+          <div className="mb-4 space-y-2 ng-enter">
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1 flex items-center">
                 <Link2 className="w-4 h-4 text-[var(--text-muted)] absolute left-4 pointer-events-none" />
@@ -350,9 +482,7 @@ export const HeroInput: React.FC<HeroInputProps> = ({
                   value={playlistUrl}
                   onChange={(e) => {
                     setPlaylistUrl(e.target.value);
-                    setPlaylistData(null);
                     setPlaylistError(null);
-                    setSelectedPlaylistUrls(new Set<string>());
                   }}
                   placeholder="Paste a public YouTube playlist URL (?list=...)"
                   className="w-full pl-11 pr-4 py-2.5 rounded-xl text-sm border hairline bg-[var(--bg-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
@@ -360,49 +490,20 @@ export const HeroInput: React.FC<HeroInputProps> = ({
               </div>
               <button
                 type="button"
-                onClick={handleFetchPlaylist}
+                onClick={() => void handleFetchPlaylist()}
                 disabled={discoveringPlaylist || !playlistUrl.trim()}
-                className="px-4 py-2.5 rounded-xl bg-[var(--bg-hover)] border hairline hover:border-indigo-500/40 text-xs font-semibold cursor-pointer disabled:opacity-40 flex items-center justify-center gap-1.5 transition"
+                className="px-4 py-2.5 rounded-xl bg-[var(--bg-hover)] border hairline hover:border-indigo-500/40 text-xs font-semibold cursor-pointer disabled:opacity-40 flex items-center justify-center gap-1.5 transition shrink-0"
               >
                 {discoveringPlaylist && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Load Lectures</span>
+                <span>Load Queue</span>
               </button>
             </div>
             {playlistError && (
               <div className="text-xs text-rose-500 dark:text-rose-400">{playlistError}</div>
             )}
-            {playlistData && (
-              <div className="rounded-xl border hairline bg-[var(--bg-subtle)] p-3 space-y-2 max-h-56 overflow-y-auto">
-                <div className="text-xs font-semibold flex items-center justify-between">
-                  <span>{playlistData.title}</span>
-                  <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                    {selectedPlaylistUrls.size} selected
-                  </span>
-                </div>
-                {playlistData.videos.map((v, idx) => (
-                  <label
-                    key={v.video_id}
-                    className="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer text-xs transition"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <input
-                        type="checkbox"
-                        checked={selectedPlaylistUrls.has(v.url)}
-                        onChange={() => togglePlaylistItem(v.url)}
-                        className="accent-indigo-500"
-                      />
-                      <span className="font-mono text-[11px] text-[var(--text-muted)]">{idx + 1}.</span>
-                      <span className="truncate">{v.title}</span>
-                    </div>
-                    {typeof v.duration_seconds === 'number' && (
-                      <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0">
-                        {formatSeconds(v.duration_seconds)}
-                      </span>
-                    )}
-                  </label>
-                ))}
-              </div>
-            )}
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Playlists load into a saved queue below—nothing runs automatically until you click <strong className="text-[var(--text-body)]">Generate</strong> on a video.
+            </p>
           </div>
         )}
 
@@ -507,8 +608,8 @@ export const HeroInput: React.FC<HeroInputProps> = ({
           >
             {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             <span>
-              {inputMode === 'playlist' && playlistData
-                ? `Generate Selected (${selectedPlaylistUrls.size})`
+              {inputMode === 'playlist'
+                ? 'Load Playlist Queue'
                 : 'Generate Notes'}
             </span>
           </button>
@@ -589,6 +690,31 @@ export const HeroInput: React.FC<HeroInputProps> = ({
           </div>
         )}
       </form>
+
+      {/* Saved Manual Study Queue (Playlist or Long-Video Parts) */}
+      {queue && (
+        <StudyQueueCard
+          queue={queue}
+          savedPlaylistBack={savedPlaylistBack}
+          startedPartKeys={startedPartKeys}
+          recentChats={recentChats}
+          isSubmitting={isSubmitting}
+          onChangeSliceMinutes={(mins) =>
+            setQueue((prev) => (prev && prev.kind === 'parts' ? { ...prev, sliceMinutes: mins } : prev))
+          }
+          onSplitPlaylistVideo={handleSplitPlaylistVideo}
+          onBackToPlaylist={() => {
+            if (savedPlaylistBack) setQueue(savedPlaylistBack);
+          }}
+          onGenerateVideo={handleGeneratePlaylistVideo}
+          onGeneratePart={handleGeneratePart}
+          onOpenChat={onSelectChat}
+          onClearQueue={() => {
+            setQueue(null);
+            setSavedPlaylistBack(null);
+          }}
+        />
+      )}
 
       {/* Metrics Strip */}
       {recentChats.length > 0 && (

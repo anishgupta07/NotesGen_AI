@@ -5,9 +5,18 @@ import {
   PlaylistDiscovery,
   StudyStyleMode,
 } from '../types';
+import type { VideoInspectResult } from '../utils/studyQueue';
 import { API_BASE, HttpError, InvalidSession, apiRequest, getAuthHeaders, readSseEvents } from './client';
 
 const TERMINAL_STATUSES = ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED'];
+
+export function inspectVideo(url: string): Promise<VideoInspectResult> {
+  return apiRequest<VideoInspectResult>(
+    '/videos/inspect',
+    { method: 'POST', body: JSON.stringify({ url }) },
+    'Failed to check video length'
+  );
+}
 
 export function discoverPlaylist(url: string): Promise<PlaylistDiscovery> {
   return apiRequest<PlaylistDiscovery>(

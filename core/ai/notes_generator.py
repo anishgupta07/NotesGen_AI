@@ -375,7 +375,57 @@ def _build_or_restore_outline(
             job_id=job_id,
         )
         if not part.chapters:
-            raise ValueError(f"No chapters identified for excerpt {index + 1}.")
+            if len(window.strip()) < 40:
+                raise ValueError(f"No chapters identified for excerpt {index + 1}.")
+            logger.warning(
+                "Outline returned empty chapters for excerpt %d/%d; retrying with stronger model.",
+                index + 1,
+                len(windows),
+            )
+            retry_note = (
+                "\n\nIMPORTANT: Your previous response returned an empty chapters array. "
+                "Return at least 1 chapter covering this non-empty lecture excerpt. "
+                "If it is one continuous topic or has coarse timestamps, emit 1 single chapter spanning its timestamps."
+            )
+            part = _invoke_structured_json(
+                system_prompt=outline_prompt + retry_note,
+                user_prompt=render_prompt("outline", "evidence", title=source.title or "Unknown", window=window),
+                schema_cls=LectureOutlineResponse,
+                step_name=f"Chapter Outline Retry {index + 1}/{len(windows)}",
+                light=False,
+                job_id=job_id,
+            )
+        if not part.chapters:
+            stamps = list(_STAMP.finditer(window))
+            win_start = parse_time_str_to_seconds(stamps[0][1]) if stamps else source.rangeStart
+            win_end = (
+                parse_time_str_to_seconds(stamps[-1][2] or stamps[-1][1])
+                if stamps
+                else (source.rangeEnd or source.durationSeconds or win_start + 600)
+            )
+            if win_end <= win_start:
+                win_end = max(source.rangeEnd or source.durationSeconds or 0, win_start + 60)
+            fallback_title = part.title or source.title or f"Lecture Part {index + 1}"
+            logger.warning(
+                "Synthesizing single fallback chapter for excerpt %d/%d (%ss-%ss).",
+                index + 1,
+                len(windows),
+                win_start,
+                win_end,
+            )
+            part = part.model_copy(
+                update={
+                    "chapters": [
+                        ChapterOutlineItem(
+                            id=f"chapter-{len(sources) + 1}",
+                            title=fallback_title[:120],
+                            startTime=win_start,
+                            endTime=win_end,
+                            topicSummary="Full lecture excerpt covered continuously.",
+                        )
+                    ]
+                }
+            )
         if outline is None:
             outline = part.model_copy(update={"chapters": []})
         limit = source.rangeEnd or source.durationSeconds

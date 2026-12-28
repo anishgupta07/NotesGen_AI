@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 
 from api.dependencies import enforce_auth_rate_limit, get_current_user, is_owner, public_user_payload
 from api.schemas import (
@@ -93,6 +93,11 @@ def update_preferences(
         notes_font_preference=req.notes_font_preference,
     )
     return public_user_payload(updated)
+
+
+@router.head("/api/health", include_in_schema=False)
+def health_check_head():
+    return Response(status_code=200)
 
 
 @router.get("/api/health")
